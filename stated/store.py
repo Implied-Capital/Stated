@@ -1732,14 +1732,20 @@ class RecordStore:
 
     def _source_key(self, source_id: str, *, held: bool = True) -> int:
         """Key of a Source whose text this database holds or, with `held` False, whose text is known at all."""
-        query = f"""SELECT s.source_key FROM {'source_content' if held else 'source_text'} s
-                    JOIN records r ON r.record_key = s.source_key WHERE r.id = ? AND {self._seen('r')}"""
-        row = self._db.execute(query, (source_id,)).fetchone()
-        if row is None and isinstance(source_id, str) and len(source_id) >= 8:
-            row = self._db.execute(query, (self.resolve_id(source_id),)).fetchone()
-        if row is None:
-            raise self._missing(source_id)
-        return row[0]
+        # Each table is asked by key. Asked through the source_text view in a join, SQLite reads every row of
+        # both, which on a layer of very many documents is the whole of their text.
+        for table in ("source_content",) if held else ("source_content", "withheld_sources"):
+            query = f"""SELECT s.source_key FROM records r JOIN {table} s ON s.source_key = r.record_key
+                        WHERE r.id = ? AND {self._seen('r')}"""
+            row = self._db.execute(query, (source_id,)).fetchone()
+            if row is None and isinstance(source_id, str) and len(source_id) >= 8:
+                try:
+                    row = self._db.execute(query, (self.resolve_id(source_id),)).fetchone()
+                except KeyError:
+                    row = None
+            if row is not None:
+                return row[0]
+        raise self._missing(source_id)
 
     def _insert_record(self, kind: str, text: str, encoded: str, author_id: str,
                        record_id: str | None = None) -> Record:
