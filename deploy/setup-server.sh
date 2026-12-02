@@ -38,7 +38,8 @@ fi
 
 id stated > /dev/null 2>&1 || useradd --system --home-dir "$home" --create-home --shell /usr/sbin/nologin stated
 [ -x "$home/venv/bin/python" ] || python3 -m venv "$home/venv"
-"$home/venv/bin/pip" install --quiet --upgrade "git+https://github.com/zmccormick7/Stated@$ref"
+# Reinstalled each time: every commit has the same version number, so pip would otherwise keep the one it has.
+"$home/venv/bin/pip" install --quiet --force-reinstall "git+https://github.com/zmccormick7/Stated@$ref"
 if [ ! -f /etc/stated.env ]; then
     printf 'LD_LIBRARY_PATH=/opt/sqlite/lib\n# OPENAI_API_KEY=\n' > /etc/stated.env
     chmod 600 /etc/stated.env
