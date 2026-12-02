@@ -99,7 +99,7 @@ Record searches return at most 10 hits by default. Connections cover both direct
 | `GET /v1/companies?cik=CIK` or `?q=WORDS` | Entities by an exact `cik` attribute, or by words of their name. |
 | `GET /v1/companies/ID/filings` | The Sources about a company, newest first, as records without their text. `since=DATE` keeps those published after it; `limit` is up to 1000, and `has_more` reports more. |
 | `GET /v1/filings/ID/text` | A Source's text, or the bytes from `start` to `end`, with `bytes` and `sha256` of the whole text. |
-| `GET /v1/search?q=QUESTION&company=ID` | The passages nearest the question inside one company's documents, or inside named ones with `filing=ID`, repeated. |
+| `GET /v1/search?q=QUESTION&company=ID` | The passages nearest the question inside one company's documents, or inside named ones with `filing=ID`, repeated. With `between=N`, also the passages lying between hits fewer than N apart, which cutting excerpts needs. |
 
 Every request takes `as_of=DATE` and is answered as a reader on that date would be: a filing published later is not found by any of them. A search returns the first-stage candidates, chosen as a local `search-documents` chooses them; the caller scores them and cuts excerpts. Embedding the question uses the server's `OPENAI_API_KEY` or `OPENROUTER_API_KEY`.
 
@@ -111,7 +111,9 @@ A research folder can know a document without holding its text: a Source publish
 
 Fetched text is kept in `text-cache` beside the database, one file a document, up to `STATED_TEXT_CACHE_MB` megabytes (default 1000). Past that, the texts read least recently are removed and fetched again when wanted. A citation records the Source and a byte range, not a copy in the cache, so it stays when the text is removed: `cited-by` still finds it, and the quote kept with the citation is unchanged.
 
-Only text is read from a service so far. Listing a company's documents uses the records the folder holds, and `search-documents` searches only text the folder holds.
+`search-documents` covers such documents too. For the ones whose text the folder does not hold, the service makes the first stage of the search, inside the named documents or the company's, and returns its candidates with the passages between them; they join the candidates from documents held in the folder, and scoring and cutting excerpts happen in the folder as for any search. The question goes to the service, which may log it. A passage returned for a document the folder does not show at its cutoff is dropped. Excerpts from a service are shown as it sent them; a citation is always resolved against the document's whole text, which is checked against its hash. Without `STATED_SERVICE`, a search covers only documents held in the folder.
+
+Listing a company's documents never asks a service: it uses the records the folder holds.
 
 ## Citations
 

@@ -6,7 +6,9 @@ session makes of documents it did not write, for a research folder that does not
     GET /v1/companies/ID/filings?since=DATE       the Sources about one, newest first, without their text
     GET /v1/filings/ID/text?start=N&end=N         a Source's text or a byte range of it, with the whole text's hash
     GET /v1/search?q=QUESTION&company=ID          the passages nearest a question, inside one company's
-                                                  documents or inside named ones (&filing=ID, repeated)
+                                                  documents or inside named ones (&filing=ID, repeated);
+                                                  with &between=N, also the passages lying between hits
+                                                  fewer than N apart, which cutting excerpts needs
 
 Every call takes `as_of`, a date, and answers as a reader on that date would be answered: the store applies the
 cutoff, so a filing published later is not found, by any call. Nothing is written to the database. A search
@@ -70,7 +72,7 @@ class Library:
                     "bytes": size, "sha256": sha256}
 
     def search(self, query: str, *, as_of: str | None, company: str | None = None, filings: tuple[str, ...] = (),
-               limit: int = 50) -> dict:
+               limit: int = 50, between: int | None = None) -> dict:
         if not isinstance(query, str) or not query.strip():
             raise ValueError("q must be a question")
         if (company is None) == (not filings):
@@ -78,10 +80,12 @@ class Library:
         with RecordStore(self.db_path, as_of=as_of) as db:
             source_ids = db.source_ids_about(company) if company is not None else tuple(db.resolve_id(f) for f in filings)
             found, stage_one = candidates(db, query, source_ids=source_ids, embedder=self.embedder, limit=limit)
+            intervening = () if between is None else db._rse_intervening_passages(found, between)
         self._record({"at": datetime.now(UTC).isoformat(timespec="seconds"), "as_of": as_of, "company": company,
                       "filings": list(filings), "query": query, "passages": len(found), "stage_one": stage_one})
-        return {"stage_one": stage_one, "passages": [
-            {"source_id": s.source_id, "start_byte": s.start_byte, "end_byte": s.end_byte, "text": s.text} for s in found]}
+        plain = lambda segments: [{"source_id": s.source_id, "start_byte": s.start_byte, "end_byte": s.end_byte,
+                                   "text": s.text} for s in segments]
+        return {"stage_one": stage_one, "passages": plain(found), "intervening": plain(intervening)}
 
     def _record(self, entry: dict) -> None:
         if self.log is not None:
@@ -125,7 +129,8 @@ class Handler(BaseHTTPRequestHandler):
             if parts == ["v1", "search"]:
                 return self._json(library.search(one("q"), as_of=as_of, company=one("company"),
                                                  filings=tuple(asked.get("filing", ())),
-                                                 limit=_whole(one("limit"), "limit") or 50))
+                                                 limit=_whole(one("limit"), "limit") or 50,
+                                                 between=_whole(one("between"), "between")))
         except KeyError as error:  # Unknown, or published after the cutoff: the message says which.
             return self._error(HTTPStatus.NOT_FOUND, str(error.args[0]) if error.args else "not found")
         except ValueError as error:

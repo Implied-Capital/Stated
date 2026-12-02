@@ -87,21 +87,52 @@ class TextCache:
                 total -= size
 
 
-def fetch_text(address: str, source_id: str, *, as_of: str | None = None, open_url=urlopen) -> bytes:
-    """A Source's whole text from a service, as UTF-8. KeyError when the service does not have it or does not
-    show it at the cutoff; RuntimeError when the service cannot be reached or answers with something else."""
-    url = f"{address}/v1/filings/{quote(source_id, safe='')}/text" + (f"?{urlencode({'as_of': as_of})}" if as_of else "")
+def _ask(address: str, path: str, query: dict, missing: str, open_url=urlopen) -> dict:
+    """A service's answer to one read. KeyError(missing) when it has nothing by that name, or does not show it
+    at the cutoff; RuntimeError when it cannot be reached or answers with something else."""
+    query = {name: value for name, value in query.items() if value is not None}
+    url = f"{address}{path}" + (f"?{urlencode(query, doseq=True)}" if query else "")
     try:
         with open_url(Request(url, headers=_AGENT), timeout=60) as response:
-            return json.loads(response.read())["text"].encode("utf-8")
+            answer = json.loads(response.read())
     except HTTPError as error:
         if error.code == 404:
-            raise KeyError(source_id) from None
-        raise RuntimeError(f"{url} answered HTTP {error.code}") from None
+            raise KeyError(missing) from None
+        try:
+            said = json.loads(error.read())["error"]
+        except (ValueError, KeyError, TypeError):
+            said = f"HTTP {error.code}"
+        raise RuntimeError(f"{address} refused the request: {said}") from None
     except (URLError, TimeoutError) as error:
-        raise RuntimeError(f"could not reach {address} for the text of {source_id}: {getattr(error, 'reason', error)}") from None
-    except (ValueError, KeyError, TypeError, AttributeError):
-        raise RuntimeError(f"{url} did not answer with a document's text") from None
+        raise RuntimeError(f"could not reach {address}: {getattr(error, 'reason', error)}") from None
+    except ValueError:
+        answer = None
+    if not isinstance(answer, dict):
+        raise RuntimeError(f"{url} did not answer as a Stated service does")
+    return answer
+
+
+def fetch_text(address: str, source_id: str, *, as_of: str | None = None, open_url=urlopen) -> bytes:
+    """A Source's whole text from a service, as UTF-8."""
+    answer = _ask(address, f"/v1/filings/{quote(source_id, safe='')}/text", {"as_of": as_of}, source_id, open_url)
+    if not isinstance(answer.get("text"), str):
+        raise RuntimeError(f"{address} did not answer with the text of {source_id}")
+    return answer["text"].encode("utf-8")
+
+
+def search(address: str, query: str, *, as_of: str | None = None, company: str | None = None,
+           filings: tuple[str, ...] = (), limit: int = 50, between: int | None = None, open_url=urlopen):
+    """The first stage of a search, made by a service: the candidate passages inside one company's documents or
+    inside named ones, the passages between hits fewer than `between` apart, and how the candidates were
+    chosen. Each passage is (source_id, start_byte, end_byte, text). The service keeps the question."""
+    answer = _ask(address, "/v1/search", {"q": query, "as_of": as_of, "company": company, "filing": list(filings) or None,
+                                          "limit": limit, "between": between}, company or ", ".join(filings), open_url)
+    try:
+        cut = lambda name: tuple((p["source_id"], int(p["start_byte"]), int(p["end_byte"]), str(p["text"]))
+                                 for p in answer.get(name) or ())
+        return cut("passages"), cut("intervening"), str(answer["stage_one"])
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError(f"{address} did not answer the search as a Stated service does") from None
 
 
 def text_elsewhere(database: Path, source_id: str, digest: str, size: int, *, as_of: str | None = None) -> bytes | None:
