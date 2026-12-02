@@ -187,12 +187,19 @@ CREATE TRIGGER source_content_fixed BEFORE UPDATE ON source_content BEGIN
     SELECT RAISE(ABORT, 'source text is fixed; ingest a new Source');
 END;
 
--- Sources whose text a published layer withholds (Source attributes.redistributable is false). The
--- hash lets a workspace that holds the document verify and supply the text itself.
+-- Sources whose text this database does not hold: a published layer withholds it (Source
+-- attributes.redistributable is false), or it is kept elsewhere and read from there. The hash lets whoever
+-- holds the document verify and supply the text, and the length says which byte ranges of it exist.
 CREATE TABLE withheld_sources (
     source_key INTEGER PRIMARY KEY REFERENCES records (record_key),
-    text_sha256 TEXT NOT NULL CHECK (length(text_sha256) = 64)
+    text_sha256 TEXT NOT NULL CHECK (length(text_sha256) = 64),
+    text_bytes INTEGER NOT NULL CHECK (text_bytes > 0)
 );
+-- Every Source whose text is known, held here or not: what a citation can point into.
+CREATE VIEW source_text AS
+    SELECT source_key, text_sha256, length(text_utf8) AS text_bytes, 1 AS held FROM source_content
+    UNION ALL
+    SELECT source_key, text_sha256, text_bytes, 0 FROM withheld_sources;
 
 CREATE TABLE document_context (
     source_key INTEGER PRIMARY KEY REFERENCES source_content (source_key),
@@ -287,11 +294,12 @@ END;
 
 -- Reverse citations: which records cite which source ranges. Derived from each record's
 -- attributes.citations and rewritten in the same transaction as every record write.
--- Entries that do not name an ingested Source and a valid byte range are not indexed.
+-- Entries that do not name a Source whose text is known and a valid byte range of it are not indexed. A
+-- citation belongs to the Source, not to the copy of its text, so it stays when the text is not held here.
 CREATE TABLE citations (
     record_key INTEGER NOT NULL REFERENCES records (record_key),
     ordinal INTEGER NOT NULL CHECK (ordinal >= 0),
-    source_key INTEGER NOT NULL REFERENCES source_content (source_key),
+    source_key INTEGER NOT NULL REFERENCES records (record_key),
     start_byte INTEGER NOT NULL CHECK (start_byte >= 0),
     end_byte INTEGER NOT NULL CHECK (end_byte > start_byte),
     PRIMARY KEY (record_key, ordinal)
@@ -305,14 +313,14 @@ CREATE VIEW record_citations AS
            json_extract(r.attributes, c.fullkey || '.end_byte') AS end_byte
     FROM records r JOIN json_each(r.attributes, '$.citations') c
     JOIN records cited ON cited.id = json_extract(r.attributes, c.fullkey || '.source_id')
-    JOIN source_content s ON s.source_key = cited.record_key
+    JOIN source_text s ON s.source_key = cited.record_key
     WHERE json_type(r.attributes, '$.citations') = 'array' AND c.type = 'object'
       AND json_type(r.attributes, c.fullkey || '.start_byte') = 'integer'
       AND json_type(r.attributes, c.fullkey || '.end_byte') = 'integer'
       AND json_extract(r.attributes, c.fullkey || '.start_byte') >= 0
       AND json_extract(r.attributes, c.fullkey || '.end_byte')
           > json_extract(r.attributes, c.fullkey || '.start_byte')
-      AND json_extract(r.attributes, c.fullkey || '.end_byte') <= length(s.text_utf8);
+      AND json_extract(r.attributes, c.fullkey || '.end_byte') <= s.text_bytes;
 
 CREATE TRIGGER citations_insert AFTER INSERT ON records BEGIN
     INSERT INTO citations SELECT * FROM record_citations WHERE record_key = new.record_key;

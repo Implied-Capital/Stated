@@ -18,7 +18,7 @@ from uuid import uuid4
 from .chunking import split_ranges
 
 
-_SCHEMA_VERSION = 21
+_SCHEMA_VERSION = 22
 
 
 @dataclass(frozen=True)
@@ -986,10 +986,10 @@ class RecordStore:
             return content.read(end_byte - start_byte).decode("utf-8")
 
     def source_fingerprint(self, source_id: str) -> tuple[str, int]:
-        """The SHA-256 of a Source's whole text and its length in bytes: what a copy held elsewhere is
-        checked against."""
-        return tuple(self._db.execute("SELECT text_sha256, length(text_utf8) FROM source_content WHERE source_key = ?",
-                                      (self._source_key(source_id),)).fetchone())
+        """The SHA-256 of a Source's whole text and its length in bytes, whether or not the text is held
+        here: what a copy held elsewhere is checked against."""
+        return tuple(self._db.execute("SELECT text_sha256, text_bytes FROM source_text WHERE source_key = ?",
+                                      (self._source_key(source_id, held=False),)).fetchone())
 
     def locate_source_text(self, source_id: str, quote: str, *,
                            limit: int = 10) -> tuple[SourceSegment, ...]:
@@ -1521,9 +1521,8 @@ class RecordStore:
         if type(start_byte) is not int or (end_byte is not None and type(end_byte) is not int):
             raise ValueError("byte offsets must be integers")
         _check_limit(limit)
-        source_key = self._source_key(source_id)
-        length = self._db.execute("SELECT length(text_utf8) FROM source_content WHERE source_key = ?",
-                                  (source_key,)).fetchone()[0]
+        source_key = self._source_key(source_id, held=False)  # Citations stay when the text is held elsewhere.
+        length = self._db.execute("SELECT text_bytes FROM source_text WHERE source_key = ?", (source_key,)).fetchone()[0]
         end_byte = length if end_byte is None else min(end_byte, length)  # "To the end" needs no length.
         if not 0 <= start_byte < end_byte:
             raise ValueError("byte range is outside source text")
@@ -1685,8 +1684,9 @@ class RecordStore:
             row = self._db.execute(query, (self.resolve_id(record_id),)).fetchone()
         return row[0]
 
-    def _source_key(self, source_id: str) -> int:
-        query = f"""SELECT s.source_key FROM source_content s
+    def _source_key(self, source_id: str, *, held: bool = True) -> int:
+        """Key of a Source whose text this database holds or, with `held` False, whose text is known at all."""
+        query = f"""SELECT s.source_key FROM {'source_content' if held else 'source_text'} s
                     JOIN records r ON r.record_key = s.source_key WHERE r.id = ? AND {self._seen('r')}"""
         row = self._db.execute(query, (source_id,)).fetchone()
         if row is None and isinstance(source_id, str) and len(source_id) >= 8:

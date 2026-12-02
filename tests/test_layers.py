@@ -135,13 +135,19 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(published.read_document_context(self.terms.id).title, "Delivery terms")
             self.assertEqual(published.search_records("backlog")[0].id, self.finding.id)
             self.assertEqual([c.record.id for c in published.cited_by(self.terms.id).citations], [self.finding.id])
-            # The withheld transcript keeps its record and hash but not its text, passages or citations.
+            # The withheld transcript keeps its record, its hash and length, and the citations into it, but not
+            # its text or passages.
             self.assertEqual(published.read(self.call.id).attributes, {"redistributable": False})
             with self.assertRaises(KeyError):
                 published.read_source_text(self.call.id)
             self.assertEqual(published._db.execute(
                 """SELECT text_sha256 FROM withheld_sources w JOIN records r ON r.record_key = w.source_key
                    WHERE r.id = ?""", (self.call.id,)).fetchone()[0], sha256(b"We see deferrals ahead.").hexdigest())
+            self.assertEqual(published.source_fingerprint(self.call.id), (sha256(b"We see deferrals ahead.").hexdigest(), 23))
+            cited, = published.cited_by(self.call.id).citations
+            self.assertEqual((cited.record.id, cited.start_byte, cited.end_byte), (self.finding.id, 7, 16))
+            with self.assertRaises(ValueError):  # A range past the end of the text it does not hold.
+                published.cited_by(self.call.id, start_byte=23)
             self.assertEqual(published._db.execute("SELECT count(*) FROM passages").fetchone()[0], 1)
             # Sealed: nothing can be added to a published file.
             with self.assertRaises(sqlite3.IntegrityError):
@@ -278,6 +284,8 @@ class AttachTests(unittest.TestCase):
             with self.assertRaises(KeyError):  # No text, so nothing derived from it either.
                 read(self.terms.id)
         self.assertEqual(self.subscriber.read(cite.id).attributes["citations"][0]["source_id"], self.terms.id)
+        # The citation is of the Source, not of the copy of its text, so it is still found from the Source.
+        self.assertIn(cite.id, [c.record.id for c in self.subscriber.cited_by(self.terms.id).citations])
         self.assertEqual(self.subscriber._db.execute("SELECT count(*) FROM passages").fetchone()[0], 0)
         # A different text under the same Source ID can never replace the fixed copy.
         other = RecordStore(self.directory / "other.sqlite", layer="base")
