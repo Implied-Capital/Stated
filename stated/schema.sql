@@ -311,19 +311,23 @@ CREATE INDEX citations_by_source ON citations (source_key, start_byte);
 
 CREATE VIEW record_citations AS
     -- Read fields by path from the whole document: non-object entries yield NULL, not errors.
-    SELECT r.record_key, c.key AS ordinal, s.source_key,
+    SELECT r.record_key, c.key AS ordinal, cited.record_key AS source_key,
            json_extract(r.attributes, c.fullkey || '.start_byte') AS start_byte,
            json_extract(r.attributes, c.fullkey || '.end_byte') AS end_byte
     FROM records r JOIN json_each(r.attributes, '$.citations') c
     JOIN records cited ON cited.id = json_extract(r.attributes, c.fullkey || '.source_id')
-    JOIN source_text s ON s.source_key = cited.record_key
     WHERE json_type(r.attributes, '$.citations') = 'array' AND c.type = 'object'
       AND json_type(r.attributes, c.fullkey || '.start_byte') = 'integer'
       AND json_type(r.attributes, c.fullkey || '.end_byte') = 'integer'
       AND json_extract(r.attributes, c.fullkey || '.start_byte') >= 0
       AND json_extract(r.attributes, c.fullkey || '.end_byte')
           > json_extract(r.attributes, c.fullkey || '.start_byte')
-      AND json_extract(r.attributes, c.fullkey || '.end_byte') <= s.text_bytes;
+      -- The length of the cited text, asked of each table by key: joined through source_text, every row of
+      -- both would be read for each record written. A record that is not a Source with known text gives NULL,
+      -- and the entry is not indexed.
+      AND json_extract(r.attributes, c.fullkey || '.end_byte') <= coalesce(
+          (SELECT length(s.text_utf8) FROM source_content s WHERE s.source_key = cited.record_key),
+          (SELECT w.text_bytes FROM withheld_sources w WHERE w.source_key = cited.record_key));
 
 CREATE TRIGGER citations_insert AFTER INSERT ON records BEGIN
     INSERT INTO citations SELECT * FROM record_citations WHERE record_key = new.record_key;
