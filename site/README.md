@@ -6,7 +6,7 @@
 
 The icons sit beside it. `favicon.svg` and `favicon.ico` (16, 32 and 48 px) use a cut of the mark for small sizes, with the gap between the blocks widened to whole pixels so it stays open; the SVG turns light when the browser is in dark mode. `apple-touch-icon.png` (180 px) uses the mark unchanged.
 
-`describe-dont-predict.pdf` is the note "Describe, Don't Predict: LLM Agents as Point-in-Time State Builders" (Nov 4, 2026), linked from the backtests section.
+`task-design-lookahead-bias.pdf` is the paper "Describe, Don't Predict: Task Design as a Lever for Controlling Lookahead Bias" (December 2026), linked from the header of both pages and from the backtests section. `describe-dont-predict.pdf` is the earlier note "Describe, Don't Predict: LLM Agents as Point-in-Time State Builders" (Nov 4, 2026); no page links it now, and it stays at its address for links already shared.
 
 `robots.txt` lets every crawler and agent read the whole site, and `sitemap.xml` names its two pages. The file is there so a fetcher that asks for it first gets a plain yes; without it the host answers that request with an error now and then, which a careful fetcher takes as a no.
 
