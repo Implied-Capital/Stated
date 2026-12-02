@@ -18,7 +18,7 @@ from uuid import uuid4
 from .chunking import split_ranges
 
 
-_SCHEMA_VERSION = 22
+_SCHEMA_VERSION = 23
 
 
 @dataclass(frozen=True)
@@ -56,6 +56,7 @@ class Layer:
     content_sha256: str | None = None  # Set for published layers, over their canonical contents.
     exported_at: str | None = None
     keyword_index: bool = True  # Whether its passages can be found by their words.
+    catalog: bool = False  # Whether it names its documents without carrying their text, which a service holds.
 
 
 @dataclass(frozen=True)
@@ -337,10 +338,10 @@ class RecordStore:
     def layers(self) -> tuple[Layer, ...]:
         """The workspace's own layer first, then attached layers in attachment order."""
         rows = self._db.execute(
-            """SELECT name, version, writable, content_sha256, exported_at, keyword_index FROM layers
+            """SELECT name, version, writable, content_sha256, exported_at, keyword_index, catalog FROM layers
                ORDER BY writable DESC, layer_key""").fetchall()
         return tuple(Layer(row["name"], row["version"], bool(row["writable"]), row["content_sha256"],
-                           row["exported_at"], bool(row["keyword_index"])) for row in rows)
+                           row["exported_at"], bool(row["keyword_index"]), bool(row["catalog"])) for row in rows)
 
     def start_own_layer(self, name: str = "workspace") -> bool:
         """Give a published layer file a writable layer of its own, so that the file becomes a workspace

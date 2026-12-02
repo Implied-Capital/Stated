@@ -185,7 +185,7 @@ def _open_published(path: str | Path):
         if published.execute("PRAGMA user_version").fetchone()[0] != _SCHEMA_VERSION:
             raise ValueError(f"{path} does not use schema format {_SCHEMA_VERSION}")
         manifests = published.execute(
-            "SELECT layer_key, name, version, writable, content_sha256, keyword_index FROM layers").fetchall()
+            "SELECT layer_key, name, version, writable, content_sha256, keyword_index, catalog FROM layers").fetchall()
         if len(manifests) != 1 or manifests[0]["writable"] or not manifests[0]["content_sha256"]:
             raise ValueError(f"{path} is not a published layer file: it must hold exactly one sealed layer")
     except BaseException:
@@ -217,8 +217,8 @@ def attach_layer(store, path: str | Path) -> LayerAttachment:
             raise ValueError(f"a layer named {name!r} is this workspace's own layer")
         existing = db.execute("SELECT layer_key FROM layers WHERE name = ?", (name,)).fetchone()
         if existing is None:
-            key = db.execute("INSERT INTO layers (name, version, writable, keyword_index) VALUES (?, ?, 0, ?)",
-                             (name, version, manifest["keyword_index"])).lastrowid
+            key = db.execute("INSERT INTO layers (name, version, writable, keyword_index, catalog) VALUES (?, ?, 0, ?, ?)",
+                             (name, version, manifest["keyword_index"], manifest["catalog"])).lastrowid
         else:
             key = existing["layer_key"]
         ids = json.dumps([row["id"] for row in snapshot.records])
@@ -357,6 +357,9 @@ def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
     are added with their text, passages and embeddings. One it holds is rewritten only when its kind, text
     or attributes differ, and its document text, which is fixed, is never replaced. Nothing is removed, and
     nothing already held is read again, so a day's documents join a very large layer in seconds.
+
+    A catalog takes the same change files as the layer it names: each new document is added by its record,
+    hash and length, and its text, passages and embeddings are left in the file.
     """
     if not isinstance(follows, str) or not follows.strip():
         raise ValueError("follows must be the version the change file was made to follow")
@@ -369,7 +372,7 @@ def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
         with db:
             db.execute("BEGIN IMMEDIATE")
             own = db.execute("SELECT layer_key FROM layers WHERE writable = 1").fetchone()
-            layer = db.execute("SELECT layer_key, version, content_sha256 FROM layers WHERE name = ? AND writable = 0",
+            layer = db.execute("SELECT layer_key, version, content_sha256, catalog FROM layers WHERE name = ? AND writable = 0",
                                (name,)).fetchone()
             if own is None or layer is None:
                 raise ValueError(f"this workspace has no attached layer named {name!r} to bring forward")
@@ -377,14 +380,16 @@ def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
                 raise ValueError(f"{path} follows version {follows} of {name}, and this workspace holds {layer['version']}")
             key = layer["layer_key"]
             space, theirs = (c.execute("SELECT model, dimensions FROM vector_space").fetchone() for c in (db, published))
-            if theirs is not None and space is None:
+            if layer["catalog"]:
+                pass  # A catalog holds no vectors, so it has no vector space to keep.
+            elif theirs is not None and space is None:
                 db.execute("INSERT INTO vector_space (space, model, dimensions) VALUES (1, ?, ?)", tuple(theirs))
             elif theirs is not None and tuple(space) != tuple(theirs):
                 raise ValueError(f"{path} holds embeddings of {theirs['model']}, and this workspace holds {space['model']}")
             db.execute("UPDATE layers SET writable = 0")  # The layer accepts writes only inside this transaction.
             db.execute("UPDATE layers SET writable = 1 WHERE layer_key = ?", (key,))
             try:
-                records, changed = _add_records(db, published, key, path)
+                records, changed = _add_records(db, published, key, path, catalog=bool(layer["catalog"]))
                 links = _add_links(db, published, key)
                 chained = sha256(f"{layer['content_sha256']}\n{manifest['content_sha256']}".encode()).hexdigest()
                 db.execute("UPDATE layers SET version = ?, content_sha256 = ?, exported_at = ? WHERE layer_key = ?",
@@ -398,20 +403,27 @@ def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
     return LayerAttachment(name, version, chained, records, links, review)
 
 
-def _add_records(db: sqlite3.Connection, published: sqlite3.Connection, key: int, path) -> tuple[dict[str, int], list[str]]:
-    """Add the change file's records the layer lacks, each Source with its text, and rewrite those that differ."""
+def _add_records(db: sqlite3.Connection, published: sqlite3.Connection, key: int, path, *,
+                 catalog: bool = False) -> tuple[dict[str, int], list[str]]:
+    """Add the change file's records the layer lacks, each Source with its text, and rewrite those that differ.
+    Into a catalog, a Source goes with the hash and length of its text and nothing else of it."""
     added, changed, touched = 0, [], []
     for row in published.execute(
             "SELECT record_key, id, kind, text, attributes, author_id, created_by, updated_at, as_of FROM records ORDER BY record_key"):
         held = db.execute("SELECT record_key, layer_key, kind, text, attributes FROM records WHERE id = ?", (row["id"],)).fetchone()
-        text = published.execute("SELECT text_utf8, text_sha256 FROM source_content WHERE source_key = ?", (row["record_key"],)).fetchone()
+        text = published.execute("SELECT text_utf8, text_sha256, length(text_utf8) AS text_bytes FROM source_content WHERE source_key = ?",
+                                 (row["record_key"],)).fetchone()
         if held is None:
             mine = db.execute(
                 """INSERT INTO records (id, kind, text, attributes, author_id, created_by, updated_at, as_of, layer_key)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""", (*tuple(row)[1:9], key)).lastrowid
             added += 1
+            if text is not None and catalog:
+                db.execute("INSERT INTO withheld_sources (source_key, text_sha256, text_bytes) VALUES (?, ?, ?)", (mine, *text[1:]))
+                touched.append((mine,))
+                continue
             if text is not None:
-                db.execute("INSERT INTO source_content (source_key, text_utf8, text_sha256) VALUES (?, ?, ?)", (mine, *text))
+                db.execute("INSERT INTO source_content (source_key, text_utf8, text_sha256) VALUES (?, ?, ?)", (mine, *text[:2]))
             for withheld in published.execute("SELECT text_sha256, text_bytes FROM withheld_sources WHERE source_key = ?", (row["record_key"],)):
                 db.execute("INSERT INTO withheld_sources (source_key, text_sha256, text_bytes) VALUES (?, ?, ?)", (mine, *withheld))
             for passage in published.execute(
@@ -430,7 +442,7 @@ def _add_records(db: sqlite3.Connection, published: sqlite3.Connection, key: int
             raise ValueError(f"record {row['id']} in {path} already exists in another layer of this workspace")
         else:
             mine = held["record_key"]
-            had = db.execute("SELECT text_sha256 FROM source_content WHERE source_key = ?", (mine,)).fetchone()
+            had = db.execute("SELECT text_sha256 FROM source_text WHERE source_key = ?", (mine,)).fetchone()
             if text is not None and had is not None and had[0] != text["text_sha256"]:
                 raise ValueError(f"Source {row['id']} text differs from the attached copy; source text is fixed")
             if tuple(held)[2:] == (row["kind"], row["text"], row["attributes"]):

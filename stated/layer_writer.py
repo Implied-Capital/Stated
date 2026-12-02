@@ -23,11 +23,13 @@ from .store import RecordStore, _date, _refuse_refs
 
 class LayerWriter:
     def __init__(self, path: str | Path, *, name: str, version: str, author_id: str, written: str | None = None,
-                 keyword_index: bool = True):
+                 keyword_index: bool = True, catalog: bool = False):
         """Start a layer file at `path`, which must not exist. `written` is the time every row is stamped with
         (default: now); giving it makes the same inputs produce the same file. Without `keyword_index` the
         layer's passages are not indexed by their words, which keeps a very large layer about a third
-        smaller; they are then found by embedding, so every document should be given its vectors."""
+        smaller; they are then found by embedding, so every document should be given its vectors. A `catalog`
+        names every document without carrying its text, for folders that read the text from a service; it
+        takes the same documents, in the same calls, as the layer it is the catalog of."""
         if not isinstance(version, str) or not version.strip():
             raise ValueError("version must be a nonblank string")
         if not isinstance(author_id, str) or not author_id.strip():
@@ -43,7 +45,8 @@ class LayerWriter:
         self._db = self._store._db
         # The file is built once and discarded if the build fails, so each commit need not reach the disk.
         self._db.execute("PRAGMA synchronous = OFF")
-        self._db.execute("UPDATE layers SET keyword_index = ?", (int(bool(keyword_index)),))
+        self._db.execute("UPDATE layers SET keyword_index = ?, catalog = ?", (int(bool(keyword_index)), int(bool(catalog))))
+        self._catalog = bool(catalog)
         self._sources = self._withheld = 0
 
     def _insert(self, record_id: str, kind: str, text: str, attributes: dict | None, as_of: str) -> int:
@@ -69,17 +72,17 @@ class LayerWriter:
 
     def source(self, record_id: str, description: str, document_text: str, *, attributes: dict[str, object],
                about: Iterable[str] = (), ranges: Iterable[tuple[int, int]] | None = None,
-               vectors: Iterable[bytes] | None = None, model: str | None = None, held: bool = True) -> None:
+               vectors: Iterable[bytes] | None = None, model: str | None = None, held: bool | None = None) -> None:
         """Add a document: a Source with its text, linked `about` each record named, split into passages, each
         with its embedding when `vectors` (one a passage, of `model`) are given.
 
         `attributes.published` is required: it is the date from which a reader sees the document and its links.
         `ranges` are the passages' byte ranges; left out, the text is split as `chunk` splits it.
 
-        With `held` False the file names the document without carrying it: the record and its links, and the
-        hash and length of `document_text`, but no text, passages or vectors. A layer written this way is a
-        catalog, for a folder that reads the text from a service. The record is the one the same call writes
-        with the text, so the two files agree on every ID.
+        With `held` False, as for every document of a catalog, the file names the document without carrying
+        it: the record and its links, and the hash and length of `document_text`, but no text, passages or
+        vectors, and any `ranges` and `vectors` given are left out. The record is the one the same call
+        writes with the text, so a layer and its catalog agree on every ID.
         """
         published = attributes.get("published") if isinstance(attributes, dict) else None
         if not isinstance(published, str) or _date(published[:10]) is None:
@@ -87,8 +90,9 @@ class LayerWriter:
         if not isinstance(document_text, str) or not document_text:
             raise ValueError("document_text must be a nonempty string")
         content = document_text.encode("utf-8")
-        if not held and (ranges is not None or vectors is not None):
-            raise ValueError("a document written without its text has no passages or vectors")
+        if held and self._catalog:
+            raise ValueError("a catalog carries no document's text")
+        held = not self._catalog if held is None else held
         with self._db:
             self._db.execute("BEGIN IMMEDIATE")
             key = self._insert(record_id, "Source", description, attributes, published[:10])

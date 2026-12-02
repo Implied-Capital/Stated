@@ -80,6 +80,35 @@ class LayerChangeTests(unittest.TestCase):
         with RecordStore(self.path, as_of="2026-11-24") as then:  # A reader before the filing does not see it.
             self.assertEqual(then.source_ids_about(ACME), (REPORT,))
 
+    def test_a_catalog_takes_the_same_change_file_without_the_text(self):
+        catalog = LayerWriter(self.directory / "catalog-1.sqlite", name="base", version="2026.11.24", author_id="builder",
+                              written="2026-11-25T00:00:00+00:00", keyword_index=False, catalog=True)
+        catalog.entity(ACME, "Acme Corp", {"cik": "0000000001"})
+        self.document(catalog, REPORT, "Acme Corp 10-K filed 2024-02-01", "Net sales rose.\n\nCosts fell.", "2024-02-01T21:05:00Z", [ACME])
+        catalog.seal()
+        folder = self.directory / "hosted.sqlite"
+        shutil.copy(self.directory / "catalog-1.sqlite", folder)
+        change = self.day()  # The file a folder holding the documents takes, text and vectors included.
+        with RecordStore(folder) as db:
+            db.start_own_layer("fund")
+            applied = db.apply_layer_changes(change.path, follows="2026.11.24")
+            self.assertEqual((applied.version, applied.records["added"], applied.links["added"]), ("2026.11.25", 2, 2))
+            self.assertEqual([(layer.name, layer.version, layer.catalog) for layer in db.layers()],
+                             [("fund", "", False), ("base", "2026.11.25", True)])
+            text = "Acme and Bolt agreed to merge.".encode()
+            self.assertEqual(db.source_fingerprint(LETTER), (sha256(text).hexdigest(), len(text)))
+            self.assertEqual([r.id for r in db.sources_about(BOLT).records], [LETTER])
+            with self.assertRaises(KeyError):  # Named, not held: its text is a service's to give.
+                db.read_source_text(LETTER)
+            counts = [db._db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+                      for table in ("source_content", "passages", "passage_vectors", "vector_space")]
+            self.assertEqual(counts, [0, 0, 0, 0])
+            again = self.day("base-3.sqlite", "2026.11.26", acme="Acme Corporation")  # The same document, sent again.
+            self.assertEqual(db.apply_layer_changes(again.path, follows="2026.11.25").records, {"added": 0, "updated": 1, "removed": 0, "kept": 0})
+        with RecordStore(self.path) as full:  # The folder that holds the documents takes the text as before.
+            full.apply_layer_changes(change.path, follows="2026.11.24")
+            self.assertEqual(full.read_source_text(LETTER), text.decode())
+
     def test_a_file_is_applied_only_to_the_version_it_follows(self):
         change = self.day()
         with RecordStore(self.path) as db:

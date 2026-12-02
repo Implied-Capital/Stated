@@ -23,7 +23,7 @@ Run `stated COMMAND --help` for flags and the expected payload fields. Positiona
 | Command | Purpose |
 | --- | --- |
 | `init [--layer NAME]` | Create or open the database. `--layer` names the workspace's own layer when creating it (default `workspace`) and is ignored for an existing database. Run on a published layer file, such as the [base layer](base-layer.md), it gives the file a layer for your work, so the file becomes a workspace built on the layer it holds. |
-| `layers` | List layers: the workspace's own writable layer first, then any attached read-only layers, each with its `version`, `content_sha256` and `exported_at` when published. |
+| `layers` | List layers: the workspace's own writable layer first, then any attached read-only layers, each with its `version`, `content_sha256` and `exported_at` when published. `catalog` is true for a layer that names its documents without holding their text, which is read from a service. |
 | `export-layer PATH --version LABEL` | Publish the workspace's own layer as a new database file at PATH (never overwritten). |
 | `attach-layer PATH` | Attach a published layer file as a read-only layer, or bring an attached layer to the file's version. |
 | `pull [--from ADDRESS]` | Bring the base layer to its latest published version: download what has been added since the version held and add it. |
