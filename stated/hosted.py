@@ -1,0 +1,120 @@
+"""Text of Sources a database knows but does not hold, read from a service and kept in a cache of limited size.
+
+A research folder need not hold the documents it reads. A Source in `withheld_sources` has its record, its
+text's hash and its length, and nothing else; its text is asked of a service (`stated serve`, at the address in
+$STATED_SERVICE), checked against that hash, and kept as a file named for the hash in `text-cache` beside the
+database. The cache holds up to $STATED_TEXT_CACHE_MB megabytes (default 1000): past that, the texts read least
+recently are removed, and read from the service again when wanted. Nothing in the database points at the cache,
+so a citation into a document does not depend on its text being there.
+
+The cutoff is the database's to apply: a caller asks for a Source only after its own store has found the record
+at its cutoff. The date is passed to the service as well, which refuses what it would not show a reader then.
+"""
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlencode
+from urllib.request import Request, urlopen
+
+_AGENT = {"User-Agent": "stated"}
+DEFAULT_CACHE_MB = 1000
+
+
+def service_address() -> str | None:
+    """Where document text is read from, or None when this environment names no service."""
+    address = os.environ.get("STATED_SERVICE", "").strip().rstrip("/")
+    if not address:
+        return None
+    if not address.startswith(("http://", "https://")):
+        raise ValueError("STATED_SERVICE must be an http or https address")
+    return address
+
+
+def cache_limit() -> int:
+    """The most bytes of text the cache keeps."""
+    given = os.environ.get("STATED_TEXT_CACHE_MB", "").strip()
+    try:
+        megabytes = float(given) if given else DEFAULT_CACHE_MB
+    except ValueError:
+        megabytes = -1
+    if not megabytes >= 0:
+        raise ValueError("STATED_TEXT_CACHE_MB must be a number of megabytes, 0 or more")
+    return int(megabytes * 1_000_000)
+
+
+class TextCache:
+    """Whole texts as files named for their SHA-256. Safe for several processes at once: a file appears complete
+    or not at all, and one removed while another process wanted it is simply fetched again."""
+
+    def __init__(self, directory: str | Path, *, limit: int):
+        self.directory, self.limit = Path(directory), limit
+
+    def read(self, digest: str) -> bytes | None:
+        path = self.directory / digest
+        try:
+            body = path.read_bytes()
+            os.utime(path)  # Read now, so removed last.
+        except FileNotFoundError:
+            return None
+        return body if sha256(body).hexdigest() == digest else None  # A damaged file is fetched again.
+
+    def write(self, digest: str, body: bytes) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=self.directory, prefix=".part-", delete=False) as part:
+            part.write(body)
+        os.replace(part.name, self.directory / digest)
+        self._trim(keep=digest)
+
+    def _trim(self, keep: str) -> None:
+        """Remove the texts read least recently until the cache is within its limit, sparing the one just written."""
+        held = []
+        for path in self.directory.iterdir():
+            try:
+                if not path.name.startswith(".part-"):
+                    held.append((path.stat().st_mtime, path.name, path.stat().st_size, path))
+            except FileNotFoundError:
+                pass
+        total = sum(size for _, _, size, _ in held)
+        for _, name, size, path in sorted(held):
+            if total <= self.limit:
+                break
+            if name != keep:
+                path.unlink(missing_ok=True)
+                total -= size
+
+
+def fetch_text(address: str, source_id: str, *, as_of: str | None = None, open_url=urlopen) -> bytes:
+    """A Source's whole text from a service, as UTF-8. KeyError when the service does not have it or does not
+    show it at the cutoff; RuntimeError when the service cannot be reached or answers with something else."""
+    url = f"{address}/v1/filings/{quote(source_id, safe='')}/text" + (f"?{urlencode({'as_of': as_of})}" if as_of else "")
+    try:
+        with open_url(Request(url, headers=_AGENT), timeout=60) as response:
+            return json.loads(response.read())["text"].encode("utf-8")
+    except HTTPError as error:
+        if error.code == 404:
+            raise KeyError(source_id) from None
+        raise RuntimeError(f"{url} answered HTTP {error.code}") from None
+    except (URLError, TimeoutError) as error:
+        raise RuntimeError(f"could not reach {address} for the text of {source_id}: {getattr(error, 'reason', error)}") from None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise RuntimeError(f"{url} did not answer with a document's text") from None
+
+
+def text_elsewhere(database: Path, source_id: str, digest: str, size: int, *, as_of: str | None = None) -> bytes | None:
+    """The text of a Source the database does not hold, from the cache or else the service, or None when no
+    service is named. Text that does not match the hash and length the database holds is refused and not kept."""
+    address = service_address()
+    if address is None:
+        return None
+    cache = TextCache(database.parent / "text-cache", limit=cache_limit())
+    body = cache.read(digest)
+    if body is None:
+        body = fetch_text(address, source_id, as_of=as_of)
+        if len(body) != size or sha256(body).hexdigest() != digest:
+            raise ValueError(f"{address} gave text for {source_id} that does not match the hash this database holds for it")
+        cache.write(digest, body)
+    return body
