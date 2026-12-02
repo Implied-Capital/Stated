@@ -197,6 +197,12 @@ def _parser():
     ui.add_argument("--contact", metavar="TEXT", help="Your name and email, kept beside the database and sent only to "
                                                       "SEC.gov, which requires one to fetch filings.")
     ui.add_argument("--no-open", dest="open_browser", action="store_false", help="Do not open the page in a browser.")
+    served = command("serve", "serve", "Answer reads of this database over HTTP until interrupted, each at the "
+                     "cutoff the caller names: companies, their filings, a filing's text, and searches.")
+    served.add_argument("--host", default="127.0.0.1", help="The address to listen on (default: this machine only).")
+    served.add_argument("--port", type=int, default=8766)
+    served.add_argument("--log", metavar="FILE", help="Append each search to this file, one JSON object a line: its "
+                                                      "time, cutoff, scope and question. Without it, none is kept.")
     listing = command("list", "list_records", "List records in creation order; continue with --after LAST_ID.")
     listing.add_argument("--full", action="store_true", help="Return complete records instead of previews.")
     listing.add_argument("--kind")
@@ -414,6 +420,13 @@ def main(argv=None):
             return serve(given, harness_name=options["harness"], port=options["port"], base=options["base"],
                          contact=options["contact"], open_browser=options["open_browser"])
         except (OSError, ValueError, sqlite3.Error) as error:
+            print(json.dumps({"error": str(error)}), file=sys.stderr)
+            return 1
+    if options["method"] == "serve":
+        from .serve import serve
+        try:
+            return serve(given or "research.sqlite", host=options["host"], port=options["port"], log=options["log"])
+        except (OSError, RuntimeError, ValueError, sqlite3.Error) as error:
             print(json.dumps({"error": str(error)}), file=sys.stderr)
             return 1
     path = Path(given or "research.sqlite")
