@@ -8,6 +8,9 @@ CREATE TABLE layers (
     -- Whether the layer's passages are in the keyword index. A layer of very many documents can go without
     -- one: its passages are then found by their embeddings, inside named documents or one company's.
     keyword_index INTEGER NOT NULL DEFAULT 1 CHECK (keyword_index IN (0, 1)),
+    -- Whether the layer is a catalog: it names its documents by record, hash and length and carries none of
+    -- their text, passages or embeddings, which a service holds. What is added to it later is added the same way.
+    catalog INTEGER NOT NULL DEFAULT 0 CHECK (catalog IN (0, 1)),
     -- The manifest of a published layer: set on the sealed layer in an exported file and kept when
     -- that file is attached. A layer brought forward by a change file then holds the hash of its
     -- previous hash and the change file's, which names the same contents without reading them again.
