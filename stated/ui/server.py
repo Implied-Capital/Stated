@@ -168,10 +168,11 @@ def _is_the_database(path: Path) -> bool:
         return False
 
 
-def prepare_workspace(db_path: Path | None, *, base: Path | None = None) -> tuple[Path, list[str]]:
+def prepare_workspace(db_path: Path | None, *, base: Path | None = None, catalog_from: str | None = None) -> tuple[Path, list[str]]:
     """The database the UI will use, set up on first run. A base file made to be the database itself becomes
     it, and is given a layer for the user's own work; a smaller one, given or found beside the database, is
-    attached. Returns the path and lines describing what happened."""
+    attached. With neither and `catalog_from`, an address, a new database starts from the catalog listed there,
+    whose documents a service holds. Returns the path and lines describing what happened."""
     notes = []
     if db_path is None:
         db_path = Path("research.sqlite") if Path("research.sqlite").is_file() else DEFAULT_WORKSPACE / "research.sqlite"
@@ -185,6 +186,18 @@ def prepare_workspace(db_path: Path | None, *, base: Path | None = None) -> tupl
         shutil.move(base, db_path)  # Moved, not copied: the file is tens of gigabytes.
         notes.append(f"Created your research folder at {db_path.parent}: {Path(base).resolve()} is now {db_path}")
         base = None
+    if not db_path.is_file() and base is None and catalog_from is not None and not db_path.with_name("base.sqlite").is_file():
+        from ..hosted import service_address
+        from ..pull import start_from_catalog
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            started = start_from_catalog(db_path, catalog_from, layer="fund")
+        except ValueError as error:
+            raise ValueError(f"{error}. To start with no base layer, run with --empty") from None
+        notes.append(f"Created your research folder at {db_path.parent} on the {started.layer} layer's catalog, version {started.version}")
+        notes.append(f"Filings are read from {service_address() or 'no service (STATED_SERVICE=0)'} as your agents open and search "
+                     "them, and up to 1 GB of their text is kept here. That service logs the questions searched. To keep "
+                     "everything on this machine, start from the full base file with --base: see the base layer guide")
     if not db_path.is_file():
         db_path.parent.mkdir(parents=True, exist_ok=True)
         with RecordStore(db_path, layer="fund"):
@@ -206,7 +219,7 @@ def prepare_workspace(db_path: Path | None, *, base: Path | None = None) -> tupl
     return db_path, notes
 
 
-def serve(db_path=None, *, harness_name="claude-code", port=8765, base=None, contact=None, open_browser=True) -> int:
+def serve(db_path=None, *, harness_name="claude-code", port=8765, base=None, contact=None, open_browser=True, empty=False) -> int:
     """Run the Features view until interrupted, setting the workspace up on first run and installing the bundled
     skills for the harness that feature runs use; returns the exit status."""
     if harness_name not in HARNESSES:
@@ -214,7 +227,9 @@ def serve(db_path=None, *, harness_name="claude-code", port=8765, base=None, con
     harness = HARNESSES[harness_name]()
     if not SKILLS.is_dir():
         raise ValueError(f"the bundled skills are missing from {SKILLS}")
-    db_path, notes = prepare_workspace(None if db_path is None else Path(db_path), base=None if base is None else Path(base))
+    from ..pull import BASE
+    db_path, notes = prepare_workspace(None if db_path is None else Path(db_path), base=None if base is None else Path(base),
+                                       catalog_from=None if empty else BASE)
     for note in notes:
         print(note)
     if contact is not None:

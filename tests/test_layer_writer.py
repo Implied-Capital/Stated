@@ -1,3 +1,5 @@
+from unittest.mock import patch
+import os
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
@@ -66,7 +68,7 @@ class LayerWriterTests(unittest.TestCase):
             self.assertEqual([r.id for r in named.sources_about(ACME).records], [REPORT])
             with RecordStore(self.directory / "catalog.sqlite", as_of="2024-01-31") as earlier:
                 self.assertEqual(earlier.sources_about(ACME).records, ())
-            with self.assertRaises(KeyError):
+            with patch.dict(os.environ, {"STATED_SERVICE": "0"}), self.assertRaises(KeyError):
                 named.read_source_text(REPORT)
             self.assertEqual(named._db.execute("SELECT count(*) FROM passages").fetchone()[0], 0)
             self.assertEqual(named.layers()[0].content_sha256, digest(named._db, 1))

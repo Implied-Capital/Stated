@@ -82,8 +82,47 @@ def _unfetched(url: str, error: Exception) -> ValueError:
     return ValueError(f"could not fetch {url}: {error}")
 
 
-def _download(url: str, digest: str, path: Path, open_url) -> None:
-    """Save a change file, unpacked if gzipped, having checked the bytes served against the hash listed."""
+def start_from_catalog(path: str | Path, address: str = BASE, *, layer: str = "workspace", open_url=urlopen) -> LayerPull:
+    """Start a research database at `path`, which must not exist, from the catalog listed at an address: the
+    layer's documents by record, hash and length, whose text a service holds. The database gets a layer of its
+    own named `layer`, and the catalog is brought to the latest version listed."""
+    from .layers import _open_published
+    from .store import RecordStore
+
+    path = Path(path)
+    if path.exists():
+        raise ValueError(f"{path} already exists; a catalog starts a new database")
+    if os.environ.get("STATED_FETCH", "").strip() == "0":
+        raise ValueError("fetching from the web is off in this session: it reads only what the graph holds (STATED_FETCH=0)")
+    address = address.rstrip("/") + "/"
+    try:
+        with open_url(Request(address + "versions.json", headers=_AGENT), timeout=60) as response:
+            entries = json.loads(response.read(5_000_000))["versions"]
+        file = next(entry["catalog"] for entry in entries if "follows" not in entry and entry.get("catalog"))
+    except (URLError, TimeoutError) as error:
+        raise _unfetched(address + "versions.json", error) from None
+    except (ValueError, KeyError, TypeError, StopIteration):
+        raise ValueError(f"{address}versions.json lists no catalog to start from") from None
+    url = urljoin(address, file)
+    if not url.startswith(address):
+        raise ValueError(f"{address}versions.json names a file outside its own address: {file}")
+    part = path.with_name(path.name + ".part")
+    try:
+        _download(url, None, part, open_url)
+        published, manifest = _open_published(part)
+        published.close()
+        if not manifest["catalog"]:
+            raise ValueError(f"{url} is not a catalog")
+        part.replace(path)
+    finally:
+        part.unlink(missing_ok=True)
+    with RecordStore(path) as store:
+        store.start_own_layer(layer)
+        return pull(store, address, open_url=open_url)
+
+
+def _download(url: str, digest: str | None, path: Path, open_url) -> None:
+    """Save a file, unpacked if gzipped, having checked the bytes served against the hash listed, if one is."""
     found, unpack = sha256(), zlib.decompressobj(wbits=31) if url.endswith(".gz") else None
     try:
         with open_url(Request(url, headers=_AGENT), timeout=60) as response, path.open("wb") as file:
@@ -94,5 +133,5 @@ def _download(url: str, digest: str, path: Path, open_url) -> None:
                 file.write(unpack.flush())
     except (URLError, TimeoutError, zlib.error) as error:
         raise _unfetched(url, error) from None
-    if found.hexdigest() != digest:
+    if digest is not None and found.hexdigest() != digest:
         raise ValueError(f"{url} does not match the hash its list gives; nothing of it was applied")
