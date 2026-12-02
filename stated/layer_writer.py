@@ -69,12 +69,17 @@ class LayerWriter:
 
     def source(self, record_id: str, description: str, document_text: str, *, attributes: dict[str, object],
                about: Iterable[str] = (), ranges: Iterable[tuple[int, int]] | None = None,
-               vectors: Iterable[bytes] | None = None, model: str | None = None) -> None:
+               vectors: Iterable[bytes] | None = None, model: str | None = None, held: bool = True) -> None:
         """Add a document: a Source with its text, linked `about` each record named, split into passages, each
         with its embedding when `vectors` (one a passage, of `model`) are given.
 
         `attributes.published` is required: it is the date from which a reader sees the document and its links.
         `ranges` are the passages' byte ranges; left out, the text is split as `chunk` splits it.
+
+        With `held` False the file names the document without carrying it: the record and its links, and the
+        hash and length of `document_text`, but no text, passages or vectors. A layer written this way is a
+        catalog, for a folder that reads the text from a service. The record is the one the same call writes
+        with the text, so the two files agree on every ID.
         """
         published = attributes.get("published") if isinstance(attributes, dict) else None
         if not isinstance(published, str) or _date(published[:10]) is None:
@@ -82,11 +87,17 @@ class LayerWriter:
         if not isinstance(document_text, str) or not document_text:
             raise ValueError("document_text must be a nonempty string")
         content = document_text.encode("utf-8")
+        if not held and (ranges is not None or vectors is not None):
+            raise ValueError("a document written without its text has no passages or vectors")
         with self._db:
             self._db.execute("BEGIN IMMEDIATE")
             key = self._insert(record_id, "Source", description, attributes, published[:10])
-            self._db.execute("INSERT INTO source_content (source_key, text_utf8, text_sha256) VALUES (?, ?, ?)",
-                             (key, content, sha256(content).hexdigest()))
+            if held:
+                self._db.execute("INSERT INTO source_content (source_key, text_utf8, text_sha256) VALUES (?, ?, ?)",
+                                 (key, content, sha256(content).hexdigest()))
+            else:
+                self._db.execute("INSERT INTO withheld_sources (source_key, text_sha256, text_bytes) VALUES (?, ?, ?)",
+                                 (key, sha256(content).hexdigest(), len(content)))
             for other in dict.fromkeys(about):
                 found = self._db.execute("SELECT record_key FROM records WHERE id = ?", (other,)).fetchone()
                 if found is None:
@@ -97,6 +108,9 @@ class LayerWriter:
                        updated_at, as_of, layer_key) VALUES (?, ?, ?, 'about', '', ?, ?, ?, ?, 1)""",
                     (str(uuid5(NAMESPACE_URL, f"stated:link:{record_id}:about:{other}")), key, found[0],
                      self._author, self._author, self._written, published[:10]))
+        if not held:
+            self._withheld += 1
+            return
         self._store.set_passages(record_id, split_ranges(document_text) if ranges is None else ranges)
         if vectors is not None:
             if not isinstance(model, str):
@@ -114,4 +128,5 @@ class LayerWriter:
                              (self._version, content_sha256, self._written))
         self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         self._store.close()
-        return LayerExport(str(self.path), self._name, self._version, records, links, self._sources, 0, content_sha256)
+        return LayerExport(str(self.path), self._name, self._version, records, links, self._sources, self._withheld,
+                           content_sha256)

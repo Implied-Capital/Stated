@@ -46,6 +46,28 @@ class LayerWriterTests(unittest.TestCase):
             with self.assertRaises(sqlite3.IntegrityError):  # The file holds no layer that takes writes.
                 db.create("Finding", text="Mine", author_id="agent")
 
+    def test_a_catalog_names_the_same_documents_without_their_text(self):
+        self.write()
+        catalog = LayerWriter(self.directory / "catalog.sqlite", name="base", version="2026.11", author_id="builder",
+                              written="2026-11-25T00:00:00+00:00", keyword_index=False)
+        catalog.entity(ACME, "Acme Corp", {"cik": "0000000001"})
+        catalog.source(REPORT, "Acme Corp 10-K filed 2024-02-01", "Net sales rose.\n\nCosts fell.", about=[ACME],
+                       attributes={"published": "2024-02-01T21:05:00Z", "form": "10-K"}, held=False)
+        with self.assertRaisesRegex(ValueError, "no passages or vectors"):
+            catalog.source(LETTER, "Acme Corp 8-K filed 2024-06-03", "A letter to holders.", held=False,
+                           attributes={"published": "2024-06-03"}, ranges=[(0, 20)])
+        export = catalog.seal()
+        self.assertEqual((export.records, export.links, export.sources, export.withheld), (2, 1, 0, 1))
+        with RecordStore(self.path) as full, RecordStore(self.directory / "catalog.sqlite") as named:
+            self.assertEqual(named.read(REPORT), full.read(REPORT))  # The same record, ID and stamps included.
+            self.assertEqual(named.source_fingerprint(REPORT), full.source_fingerprint(REPORT))
+            self.assertEqual([r.id for r in named.sources_about(ACME).records], [REPORT])
+            self.assertEqual([r.id for r in RecordStore(self.directory / "catalog.sqlite", as_of="2024-01-31").sources_about(ACME).records], [])
+            with self.assertRaises(KeyError):
+                named.read_source_text(REPORT)
+            self.assertEqual(named._db.execute("SELECT count(*) FROM passages").fetchone()[0], 0)
+            self.assertEqual(named.layers()[0].content_sha256, digest(named._db, 1))
+
     def test_a_reader_at_a_date_sees_a_document_and_its_link_from_the_day_it_was_published(self):
         self.write()
         with RecordStore(self.path, as_of="2024-03-31") as then:
