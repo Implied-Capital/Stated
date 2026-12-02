@@ -105,6 +105,16 @@ Every request takes `as_of=DATE` and is answered as a reader on that date would 
 
 With `--log FILE`, each search is appended to the file as one JSON object: when it was made, its cutoff, the company or filings searched, the question, and how many passages came back. It records nothing about who asked. Without `--log`, no search is kept. Anyone running a service for others should tell them their questions are logged.
 
+### Running it on a server
+
+[`deploy/setup-server.sh`](../deploy/setup-server.sh) sets up an Ubuntu 24.04 machine to serve a base file: a SQLite new enough for Stated, Stated itself, the service under systemd listening on the machine only, a daily `stated pull`, a firewall, and, given a name, Caddy answering for it over HTTPS. Run it as root; it can be run again.
+
+```bash
+STATED_REF=<commit> STATED_BASE_URL=https://data.statedlabs.com/base/base-<version>.sqlite.zst STATED_DOMAIN=<name> sh setup-server.sh
+```
+
+The machine needs room for the unpacked base, about 40 GB. Searches need a key to embed each question: put `OPENAI_API_KEY` in `/etc/stated.env` and restart the service. Searches are logged to `/srv/stated/queries.jsonl`.
+
 ### Reading text from a service
 
 A research folder can know a document without holding its text: a Source published without text keeps its record, its text's hash and its length. With `STATED_SERVICE` set to a service's address, such as `http://127.0.0.1:8766`, `source-text`, `locate` and citations read that text from the service. Each text is checked against the hash the folder holds, and one that does not match is refused. The folder's own cutoff is applied first, so nothing is asked for a document a session cannot see.
