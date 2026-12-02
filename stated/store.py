@@ -18,7 +18,7 @@ from uuid import uuid4
 from .chunking import split_ranges
 
 
-_SCHEMA_VERSION = 23
+_SCHEMA_VERSION = 24
 
 
 @dataclass(frozen=True)

@@ -169,7 +169,7 @@ with RecordStore("research.sqlite") as db:
 
 The optional `kind` filter applies before the result limit. The default limit is 10 and the maximum is 1,000; results have no pagination or truncation flag yet. Invalid kinds, limits or non-string queries raise `ValueError`. SQLite triggers keep the index synchronized in the same transaction as each record write, so updated text replaces earlier searchable text immediately after commit.
 
-This uses schema format 23. Databases created by earlier implementations must be recreated; no migration is performed.
+This uses schema format 24. Databases created by earlier implementations must be recreated; no migration is performed.
 
 ## Ingest source text
 
