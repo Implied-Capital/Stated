@@ -51,6 +51,9 @@ def _parser():
                    "that file a workspace built on the layer.")
     init.add_argument("--layer", default="workspace",
                       help="Name of the workspace's own layer when creating the database (default: workspace).")
+    init.add_argument("--catalog", action="store_true",
+                      help="Create the database from the base layer's catalog: every covered company and filing by "
+                           "record, with the text read from the base layer's service, which logs the questions searched.")
     command("layers", "layers", "List the workspace's own layer and any attached layers.")
     export = command("export-layer", "export_layer",
                      "Publish the workspace's own layer as a new database file that other workspaces can attach.",
@@ -194,6 +197,9 @@ def _parser():
     ui.add_argument("--base", metavar="FILE", help="A published base layer file to start from. On first run the base of every filing becomes "
                                                 "the research database itself and is moved into place; a small layer is "
                                                 "attached, or updated to.")
+    ui.add_argument("--empty", action="store_true", help="Start a new research folder with no base layer. Without this or "
+                                                         "--base, a new folder starts from the base layer's catalog and "
+                                                         "reads filings from its service, which logs the questions searched.")
     ui.add_argument("--contact", metavar="TEXT", help="Your name and email, kept beside the database and sent only to "
                                                       "SEC.gov, which requires one to fetch filings.")
     ui.add_argument("--no-open", dest="open_browser", action="store_false", help="Do not open the page in a browser.")
@@ -418,7 +424,7 @@ def main(argv=None):
         from .ui.server import serve
         try:
             return serve(given, harness_name=options["harness"], port=options["port"], base=options["base"],
-                         contact=options["contact"], open_browser=options["open_browser"])
+                         contact=options["contact"], open_browser=options["open_browser"], empty=options["empty"])
         except (OSError, ValueError, sqlite3.Error) as error:
             print(json.dumps({"error": str(error)}), file=sys.stderr)
             return 1
@@ -482,6 +488,10 @@ def main(argv=None):
             raise ValueError("JSON input must not repeat arguments supplied by the command")
         out = options.pop("out", None)
         own = options.pop("layer", "workspace")
+        started = None
+        if options.pop("catalog", False):
+            from .pull import start_from_catalog
+            started = start_from_catalog(path, layer=own)
         with RecordStore(path, layer=own, as_of=as_of) as db:
             # Positional IDs may be unique prefixes of 8+ characters, like the short IDs in reports.
             for name in ("record_id", "source_id", "from_id", "to_id", "link_id", "model_id", "keep_id", "duplicate_id",
@@ -496,7 +506,7 @@ def main(argv=None):
                 full = options.pop("full", True)
                 result = (getattr(db, method)(**options, **payload) if method
                           else {"database": str(path.resolve())})
-                if method is None and db.start_own_layer(own):  # init on a published layer file.
+                if method is None and (db.start_own_layer(own) or started):  # init on a published layer file, or from a catalog.
                     result["built_on"] = [{"layer": layer.name, "version": layer.version} for layer in db.layers()[1:]]
                 if not full:
                     result = _compact(db, method, result, options)

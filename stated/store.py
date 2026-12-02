@@ -823,15 +823,16 @@ class RecordStore:
         return space and space["model"]
 
     def text_held(self, source_ids: Iterable[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
-        """Split Sources, by full ID, into those whose text this database holds and those it knows by hash
-        alone, whose text is read from a service. A Source it has no text for at all counts with the first, so
-        that reading it fails as it always has."""
+        """Split Sources, by full ID, into those whose text this database holds and those a catalog names,
+        whose text a service holds. A Source it has no text for otherwise, such as one a publisher withheld,
+        counts with the first, so that reading it fails as it always has."""
         ids = tuple(dict.fromkeys(self.resolve_id(source_id) for source_id in source_ids))
         elsewhere = set()
         for start in range(0, len(ids), 500):
             chunk = ids[start:start + 500]
             elsewhere.update(row[0] for row in self._db.execute(
                 f"""SELECT r.id FROM withheld_sources w JOIN records r ON r.record_key = w.source_key
+                    JOIN layers y ON y.layer_key = r.layer_key AND y.catalog = 1
                     WHERE r.id IN ({','.join('?' * len(chunk))})""", chunk))
         return tuple(i for i in ids if i not in elsewhere), tuple(i for i in ids if i in elsewhere)
 
@@ -1011,13 +1012,14 @@ class RecordStore:
             return content.read(end_byte - start_byte).decode("utf-8")
 
     def _text_elsewhere(self, source_id: str) -> bytes:
-        """The whole text of a Source this database knows but does not hold, from the service this environment
-        names. Raises the KeyError a missing Source raises when there is no such Source at the cutoff, or no
-        service to ask."""
+        """The whole text of a Source of a catalog, which names it without holding it, from the service that
+        holds the catalog's documents. Raises the KeyError a missing Source raises when there is no such Source
+        at the cutoff, when it is not a catalog's, or when reading from a service is off."""
         try:
             row = self._db.execute(
                 """SELECT r.id, w.text_sha256, w.text_bytes FROM withheld_sources w
-                   JOIN records r ON r.record_key = w.source_key WHERE w.source_key = ?""",
+                   JOIN records r ON r.record_key = w.source_key
+                   JOIN layers y ON y.layer_key = r.layer_key AND y.catalog = 1 WHERE w.source_key = ?""",
                 (self._source_key(source_id, held=False),)).fetchone()
         except KeyError:
             row = None

@@ -1,9 +1,10 @@
 """Text of Sources a database knows but does not hold, read from a service and kept in a cache of limited size.
 
-A research folder need not hold the documents it reads. A Source in `withheld_sources` has its record, its
-text's hash and its length, and nothing else; its text is asked of a service (`stated serve`, at the address in
-$STATED_SERVICE), checked against that hash, and kept as a file named for the hash in `text-cache` beside the
-database. The cache holds up to $STATED_TEXT_CACHE_MB megabytes (default 1000): past that, the texts read least
+A research folder need not hold the documents it reads. One started from a catalog (a layer that names its
+documents by record, hash and length, as the base layer's catalog does) has nothing else of them; a document's
+text is asked of a service (`stated serve`), checked against that hash, and kept as a file named for the hash in
+`text-cache` beside the database. The service is the base layer's own unless $STATED_SERVICE names another, such
+as one a firm runs for itself over the downloaded base; $STATED_SERVICE=0 asks none. The cache holds up to $STATED_TEXT_CACHE_MB megabytes (default 1000): past that, the texts read least
 recently are removed, and read from the service again when wanted. Nothing in the database points at the cache,
 so a citation into a document does not depend on its text being there.
 
@@ -21,13 +22,15 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 _AGENT = {"User-Agent": "stated"}
+SERVICE = "https://api.statedlabs.com"  # The service that holds the base layer's documents. It logs the questions searched.
 DEFAULT_CACHE_MB = 1000
 
 
 def service_address() -> str | None:
-    """Where document text is read from, or None when this environment names no service."""
-    address = os.environ.get("STATED_SERVICE", "").strip().rstrip("/")
-    if not address:
+    """Where a catalog's documents are read from: $STATED_SERVICE, else the base layer's own service. None when
+    $STATED_SERVICE is 0, which turns reading from a service off."""
+    address = (os.environ.get("STATED_SERVICE", "").strip() or SERVICE).rstrip("/")
+    if address == "0":
         return None
     if not address.startswith(("http://", "https://")):
         raise ValueError("STATED_SERVICE must be an http or https address")

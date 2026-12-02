@@ -15,25 +15,41 @@ This guide covers what the base layer holds, how to start from it and keep it cu
 | Filing labels | On each Source: the time the SEC accepted it (`published`), the company's name and tickers on the filing day, `form`, `document`, `accession`, `filed`, the `period` it reports on, a report's `fiscal_year` and `fiscal_period`, an 8-K's `items`, and its address on sec.gov (`url`). A label the filing's own data does not bear out is left empty, so one that is present can be relied on. |
 | Passages and embeddings | Every document split into passages of up to 2,000 characters, each with its embedding by OpenAI's `text-embedding-3-small`, so a search needs no indexing on your machine. |
 
-A version is named for a filing day. `2026.11.24`, the file to download, holds everything filed up to 24 November 2026. Each later version adds the filings published since the one before and is named for the last filing day that had ended when it was made. It can include filings the SEC accepted that evening, which the SEC dates the next business day.
+A version is named for a filing day. `2026.12.01`, the version to start from, holds everything filed up to 1 December 2026. Each later version adds the filings published since the one before and is named for the last filing day that had ended when it was made. It can include filings the SEC accepted that evening, which the SEC dates the next business day.
 
 Nothing in it was written by an agent or a model. A script builds it from the dataset, and the same inputs give the same file. It holds no findings, summaries, feature definitions or feature values: those are yours to make.
 
 ## Start from it
 
-The base is too large to copy into another database, so it becomes your research database, and your own work goes in a layer beside it in the same file. The download is about 11 GB and opens out to about 34 GB.
+There are two ways to hold the base, and they hold the same companies and filings under the same IDs.
+
+**Read it from the service (the default).** A new research folder starts from the base's catalog: every company and every filing by record, with its labels and the hash and length of its text. The catalog is about 130 MB to download and about 600 MB on disk. A filing's text is fetched from Stated's service the first time a session opens it, checked against the hash in the catalog, and kept beside the database in `text-cache`, which holds up to 1 GB before the texts read least recently are dropped (`STATED_TEXT_CACHE_MB` changes the limit).
 
 ```bash
-curl -O https://data.statedlabs.com/base/base-2026.11.24.sqlite.zst
-zstd -d base-2026.11.24.sqlite.zst
-stated ui --base base-2026.11.24.sqlite
+stated ui                           # the first run starts ~/Stated this way
+stated --db FILE init --catalog     # or, without the app
 ```
 
-`zstd -d` checks the download as it unpacks it, and the `.zst` file can be deleted afterwards. The first run moves the unpacked file to `~/Stated/research.sqlite`, gives it a layer for your work and opens the Features view. Without the app, put the file where you want the database and run `stated --db FILE init`. Either way `stated layers` then lists your layer and the base with its version.
+What the service sees, and what it does not:
 
-One limit for now: a research folder that already exists cannot be moved onto the base, so start a new one from it.
+- **It sees which filings are opened and every question searched, and it logs the questions**: when each was asked, its cutoff date, the company or filings searched and the question, with nothing about who asked. A question can show what a feature is looking for. If that matters to you, hold the base yourself, as below.
+- It never receives your feature definitions, your values, your findings or your own documents. Listing a company's filings and applying a cutoff happen on your machine, from the catalog.
+- A search inside a company's filings is started by the service, which returns candidate passages; they are scored and cut into excerpts on your machine with your own key, as for any search. A citation is always resolved against the filing's whole text, which is checked against its hash.
+- Feature runs need the service to be reachable. Text already in the cache is read without it.
 
-A search finds passages by meaning, which takes one call to embed the question with the model that embedded the base, before the reranker that every document search uses. The `OPENROUTER_API_KEY` that document search already needs covers both, so there is nothing more to set. If `OPENAI_API_KEY` is also set, the question is embedded at OpenAI directly; the vectors are the same either way. Embedding a question costs a small fraction of a cent.
+**Hold it yourself.** The full base carries every filing's text, passages and embeddings, and nothing leaves your machine. The download is about 11 GB and opens out to about 34 GB. It is too large to copy into another database, so it becomes your research database, and your own work goes in a layer beside it in the same file.
+
+```bash
+curl -O https://data.statedlabs.com/base/base-2026.12.01.sqlite.zst
+zstd -d base-2026.12.01.sqlite.zst
+stated ui --base base-2026.12.01.sqlite
+```
+
+`zstd -d` checks the download as it unpacks it, and the `.zst` file can be deleted afterwards. The first run moves the unpacked file to `~/Stated/research.sqlite`, gives it a layer for your work and opens the Features view. Without the app, put the file where you want the database and run `stated --db FILE init`. A firm can also run the service for its own folders: `stated serve` over this file, with `STATED_SERVICE` set to its address on each machine (see [Serving a database](cli.md#serving-a-database)).
+
+Either way `stated layers` lists your layer and the base with its version, and `STATED_SERVICE=0` turns reading from a service off. One limit for now: a research folder that already exists cannot be moved onto the base or from the catalog to the full file, so start a new one.
+
+A search finds passages by meaning, which takes one call to embed the question with the model that embedded the base, before the reranker that every document search uses. When you hold the base, the `OPENROUTER_API_KEY` that document search already needs covers both, so there is nothing more to set; if `OPENAI_API_KEY` is also set, the question is embedded at OpenAI directly. When the service holds it, the service embeds the question and your key is used for the reranker alone.
 
 ## Keep it current
 

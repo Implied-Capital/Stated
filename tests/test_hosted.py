@@ -8,11 +8,38 @@ from unittest.mock import patch
 
 import json
 
-from stated import Embedder, RecordStore, Reranker, retrieve
+import gzip
+from uuid import NAMESPACE_URL, uuid5
+
+from stated import Embedder, LayerWriter, RecordStore, Reranker, retrieve
 from stated.embedding import DIMENSIONS
+from stated.pull import start_from_catalog
 from stated.serve import make_server
+from stated.ui.server import prepare_workspace
 
 REPORT, LETTER = "Revenue grew 4% on higher volume.", "Deliveries may be rescheduled."
+ACME, REPORT_ID, LETTER_ID = (str(uuid5(NAMESPACE_URL, name)) for name in ("acme", "report", "letter"))
+
+
+def write(path, documents, *, catalog=False, version="1", embedder=None):
+    """A base, or its catalog, of one company's documents: (id, description, parts, published) each."""
+    writer = LayerWriter(path, name="base", version=version, author_id="builder", written="2026-12-01T00:00:00+00:00",
+                         keyword_index=False, catalog=catalog)
+    writer.entity(ACME, "Acme Corp", {"cik": "0000000001"})
+    for record_id, description, parts, published in documents:
+        ends = [sum(len(part.encode()) for part in parts[:n + 1]) for n in range(len(parts))]
+        vectors = {} if embedder is None else {"vectors": embedder.embed(parts), "model": embedder.model}
+        writer.source(record_id, description, "".join(parts), about=[ACME], attributes={"published": published},
+                      ranges=list(zip([0] + ends, ends)), **vectors)
+    return writer.seal()
+
+
+def folder_on(catalog: Path, path: Path):
+    """A research folder started from a catalog file."""
+    path.parent.mkdir()
+    path.write_bytes(catalog.read_bytes())
+    with RecordStore(path) as db:
+        db.start_own_layer("fund")
 
 
 class TextFromServiceTests(unittest.TestCase):
@@ -22,17 +49,12 @@ class TextFromServiceTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
-        with RecordStore(self.directory / "publisher.sqlite", layer="base") as publisher:
-            held = {"redistributable": False}  # Published without text, as a catalog of documents is.
-            self.report = publisher.ingest_source(description="Report", document_text=REPORT, author_id="p",
-                                                  attributes=held | {"published": "2024-02-01"}).id
-            self.letter = publisher.ingest_source(description="Letter", document_text=LETTER, author_id="p",
-                                                  attributes=held | {"published": "2024-06-01"}).id
-            publisher.export_layer(self.directory / "catalog.sqlite", version="1")
-        (self.directory / "folder").mkdir()
+        self.report, self.letter = REPORT_ID, LETTER_ID
+        documents = [(REPORT_ID, "Report", (REPORT,), "2024-02-01"), (LETTER_ID, "Letter", (LETTER,), "2024-06-01")]
+        write(self.directory / "publisher.sqlite", documents)
+        write(self.directory / "catalog.sqlite", documents, catalog=True)
         self.path = self.directory / "folder" / "research.sqlite"
-        with RecordStore(self.path) as db:
-            db.attach_layer(self.directory / "catalog.sqlite")
+        folder_on(self.directory / "catalog.sqlite", self.path)
         self.cache = self.path.parent / "text-cache"
         self.serve(self.directory / "publisher.sqlite")
 
@@ -96,12 +118,7 @@ class TextFromServiceTests(unittest.TestCase):
             self.assertEqual(self.cached(), [sha256(REPORT.encode()).hexdigest()])
 
     def test_text_that_does_not_match_the_hash_is_refused_and_not_kept(self):
-        with RecordStore(self.directory / "other.sqlite", layer="base") as other:
-            other._db.execute(
-                "INSERT INTO records (id, kind, text, attributes, author_id, created_by, updated_at, as_of, layer_key)"
-                " VALUES (?, 'Source', 'Report', '{}', 'p', 'p', 'now', '2024-02-01', 1)", (self.report,))
-            other._db.execute("INSERT INTO source_content (source_key, text_utf8, text_sha256) VALUES (1, ?, ?)",
-                              (b"Revenue grew 9% on higher volume.", sha256(b"Revenue grew 9% on higher volume.").hexdigest()))
+        write(self.directory / "other.sqlite", [(REPORT_ID, "Report", ("Revenue grew 9% on higher volume.",), "2024-02-01")])
         self.serve(self.directory / "other.sqlite")
         with RecordStore(self.path) as db:
             with self.assertRaisesRegex(ValueError, "does not match the hash"):
@@ -110,8 +127,14 @@ class TextFromServiceTests(unittest.TestCase):
                 db.read_source_text(self.letter)
         self.assertEqual(self.cached(), [])
 
-    def test_without_a_service_text_not_held_is_missing_as_before(self):
-        with patch.dict(os.environ, {"STATED_SERVICE": ""}), RecordStore(self.path) as db:
+    def test_the_base_layers_own_service_is_asked_unless_another_is_named(self):
+        address = os.environ["STATED_SERVICE"]
+        with patch.dict(os.environ, {"STATED_SERVICE": ""}), patch("stated.hosted.SERVICE", address):
+            with RecordStore(self.path) as db:
+                self.assertEqual(db.read_source_text(self.report), REPORT)
+
+    def test_with_reading_from_a_service_off_text_not_held_is_missing(self):
+        with patch.dict(os.environ, {"STATED_SERVICE": "0"}), RecordStore(self.path) as db:
             with self.assertRaises(KeyError):
                 db.read_source_text(self.report)
             with self.assertRaises(KeyError):
@@ -141,30 +164,19 @@ class SearchFromServiceTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
-        with RecordStore(self.directory / "publisher.sqlite", layer="base") as publisher:
-            self.company = publisher.create("Entity", text="Acme Corp", author_id="p").id
-            self.report = self.add(publisher, "Report", ("needle 29\n", "bridge 1\n", "needle 28\n", "unrelated 2\n"), "2024-02-01")
-            self.letter = self.add(publisher, "Letter", ("needle 27\n",), "2024-06-01")
-            publisher.export_layer(self.directory / "catalog.sqlite", version="1")
-        (self.directory / "folder").mkdir()
+        self.company, self.report, self.letter = ACME, REPORT_ID, LETTER_ID
+        documents = [(REPORT_ID, "Report", ("needle 29\n", "bridge 1\n", "needle 28\n", "unrelated 2\n"), "2024-02-01"),
+                     (LETTER_ID, "Letter", ("needle 27\n",), "2024-06-01")]
+        write(self.directory / "publisher.sqlite", documents, embedder=Marks())
+        write(self.directory / "catalog.sqlite", documents, catalog=True, embedder=Marks())
         self.path = self.directory / "folder" / "research.sqlite"
-        with RecordStore(self.path) as db:
-            db.attach_layer(self.directory / "catalog.sqlite")
+        folder_on(self.directory / "catalog.sqlite", self.path)
         self.log = self.directory / "queries.jsonl"
         self.server = make_server(self.directory / "publisher.sqlite", embedder=Marks(), log=self.log)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
         self.enterContext(patch.dict(os.environ, {"STATED_SERVICE": f"http://127.0.0.1:{self.server.server_address[1]}"}))
-
-    def add(self, db, name, parts, published, **attributes):
-        source = db.ingest_source(description=name, document_text="".join(parts), author_id="p",
-                                  attributes={"published": published, "redistributable": False} | attributes)
-        ends = [sum(len(part) for part in parts[:n + 1]) for n in range(len(parts))]
-        db.set_passages(source.id, zip([0] + ends, ends))
-        db.set_passage_vectors(source.id, Marks().embed(parts), model="marks")
-        db.create_link(source.id, self.company, "about", author_id="p")
-        return source.id
 
     def find(self, db, **scope):
         return retrieve(db, "find 30", reranker=Needles(), count_tokens=len, **scope)
@@ -198,7 +210,7 @@ class SearchFromServiceTests(unittest.TestCase):
         self.assertEqual([json.loads(line)["company"] for line in self.log.read_text().splitlines()], [self.company] * 2)
 
     def test_without_a_service_only_documents_held_here_are_searched(self):
-        with patch.dict(os.environ, {"STATED_SERVICE": ""}), RecordStore(self.path) as db:
+        with patch.dict(os.environ, {"STATED_SERVICE": "0"}), RecordStore(self.path) as db:
             self.assertEqual(self.find(db, about=self.company).excerpts, ())
             self.assertEqual(db.text_held([self.report, self.letter[:8]]), ((), (self.report, self.letter)))
         self.assertFalse(self.log.exists())
@@ -206,6 +218,74 @@ class SearchFromServiceTests(unittest.TestCase):
         self.server.server_close()
         with RecordStore(self.path) as db, self.assertRaisesRegex(RuntimeError, "could not reach"):
             self.find(db, about=self.company)
+
+
+class StartFromCatalogTests(unittest.TestCase):
+    """A new research folder starts from the catalog an address lists, and follows the same change files."""
+
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        self.site = self.directory / "site"
+        (self.site / "changes").mkdir(parents=True)
+        first = [(REPORT_ID, "Report", (REPORT,), "2024-02-01")]
+        write(self.directory / "catalog.sqlite", first, catalog=True)
+        (self.site / "base-1-catalog.sqlite.gz").write_bytes(gzip.compress((self.directory / "catalog.sqlite").read_bytes()))
+        change = write(self.directory / "change.sqlite", [(LETTER_ID, "Letter", (LETTER,), "2024-06-01")], version="2")
+        packed = gzip.compress(Path(change.path).read_bytes())
+        (self.site / "changes" / "base-2.sqlite.gz").write_bytes(packed)
+        self.listing = {"layer": "base", "versions": [
+            {"version": "1", "file": "base-1.sqlite.zst", "catalog": "base-1-catalog.sqlite.gz"},
+            {"version": "2", "follows": "1", "file": "changes/base-2.sqlite.gz", "sha256": sha256(packed).hexdigest()}]}
+        (self.site / "versions.json").write_text(json.dumps(self.listing))
+        from functools import partial
+        from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+        class Quiet(SimpleHTTPRequestHandler):
+            def log_message(self, *arguments):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(self.site)))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.address = f"http://127.0.0.1:{server.server_port}/"
+        self.enterContext(patch.dict(os.environ, {"STATED_FETCH": "", "STATED_SERVICE": "0"}))
+
+    def test_a_folder_starts_from_the_catalog_and_is_brought_to_the_latest_version(self):
+        path = self.directory / "folder" / "research.sqlite"
+        path.parent.mkdir()
+        started = start_from_catalog(path, self.address, layer="fund")
+        self.assertEqual((started.layer, started.was, started.version), ("base", "1", "2"))
+        with RecordStore(path) as db:
+            self.assertEqual([(l.name, l.version, l.writable, l.catalog) for l in db.layers()],
+                             [("fund", "", True, False), ("base", "2", False, True)])
+            self.assertEqual([r.id for r in db.sources_about(ACME).records], [LETTER_ID, REPORT_ID])
+            self.assertEqual(db._db.execute("SELECT count(*) FROM source_content").fetchone()[0], 0)
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            start_from_catalog(path, self.address)
+        self.assertEqual(sorted(p.name for p in path.parent.iterdir() if ".part" in p.name), [])
+
+    def test_the_app_starts_a_new_folder_this_way_and_says_where_filings_are_read_from(self):
+        db_path, notes = prepare_workspace(self.directory / "mine" / "research.sqlite", catalog_from=self.address)
+        self.assertIn("on the base layer's catalog, version 2", notes[0])
+        self.assertIn("logs the questions searched", notes[1])
+        self.assertEqual(prepare_workspace(db_path, catalog_from=self.address)[1], [])  # Nothing to do the second time.
+        self.assertIn("No base layer yet", prepare_workspace(self.directory / "bare" / "research.sqlite")[1][1])
+
+    def test_an_address_with_no_catalog_or_out_of_reach_starts_nothing(self):
+        del self.listing["versions"][0]["catalog"]
+        (self.site / "versions.json").write_text(json.dumps(self.listing))
+        path = self.directory / "none" / "research.sqlite"
+        path.parent.mkdir()
+        with self.assertRaisesRegex(ValueError, "lists no catalog"):
+            start_from_catalog(path, self.address)
+        with self.assertRaisesRegex(ValueError, "could not fetch.*run with --empty"):
+            prepare_workspace(self.directory / "off" / "research.sqlite", catalog_from="http://127.0.0.1:9/")
+        with patch.dict(os.environ, {"STATED_FETCH": "0"}), self.assertRaisesRegex(ValueError, "fetching from the web is off"):
+            start_from_catalog(path, self.address)
+        self.assertFalse(path.exists())
 
 
 if __name__ == "__main__":

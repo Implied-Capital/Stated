@@ -1,3 +1,5 @@
+from unittest.mock import patch
+import os
 from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
@@ -98,7 +100,7 @@ class LayerChangeTests(unittest.TestCase):
             text = "Acme and Bolt agreed to merge.".encode()
             self.assertEqual(db.source_fingerprint(LETTER), (sha256(text).hexdigest(), len(text)))
             self.assertEqual([r.id for r in db.sources_about(BOLT).records], [LETTER])
-            with self.assertRaises(KeyError):  # Named, not held: its text is a service's to give.
+            with patch.dict(os.environ, {"STATED_SERVICE": "0"}), self.assertRaises(KeyError):  # Named, not held: its text is a service's to give.
                 db.read_source_text(LETTER)
             counts = [db._db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
                       for table in ("source_content", "passages", "passage_vectors", "vector_space")]
