@@ -115,7 +115,8 @@ def start_from_catalog(path: str | Path, address: str = BASE, *, layer: str = "w
             raise ValueError(f"{url} is not a catalog")
         part.replace(path)
     finally:
-        part.unlink(missing_ok=True)
+        for left in (part, part.with_name(part.name + "-wal"), part.with_name(part.name + "-shm")):
+            left.unlink(missing_ok=True)  # The file was opened to check it, which can leave SQLite's own beside it.
     with RecordStore(path) as store:
         store.start_own_layer(layer)
         return pull(store, address, open_url=open_url)

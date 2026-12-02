@@ -265,7 +265,7 @@ class StartFromCatalogTests(unittest.TestCase):
             self.assertEqual(db._db.execute("SELECT count(*) FROM source_content").fetchone()[0], 0)
         with self.assertRaisesRegex(ValueError, "already exists"):
             start_from_catalog(path, self.address)
-        self.assertEqual(sorted(p.name for p in path.parent.iterdir() if p.suffix == ".part"), [])
+        self.assertEqual(sorted(p.name for p in path.parent.iterdir() if ".part" in p.name), [])
 
     def test_the_app_starts_a_new_folder_this_way_and_says_where_filings_are_read_from(self):
         db_path, notes = prepare_workspace(self.directory / "mine" / "research.sqlite", catalog_from=self.address)
