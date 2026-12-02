@@ -285,6 +285,7 @@ class RecordStore:
         self.as_of = as_of
         if sqlite3.sqlite_version_info < (3, 51, 3):
             raise RuntimeError("SQLite 3.51.3+ is required for the WAL-reset fix")
+        self._path = None if str(path) == ":memory:" else Path(path).resolve()
         self._db = sqlite3.connect(path, isolation_level=None, timeout=5.0)
         self._db.row_factory = sqlite3.Row
         try:
@@ -969,10 +970,20 @@ class RecordStore:
 
     def read_source_text(self, source_id: str, *, start_byte: int = 0,
                          end_byte: int | None = None) -> str:
-        """Read canonical text or a half-open UTF-8 byte range, without normalization."""
+        """Read canonical text or a half-open UTF-8 byte range, without normalization. Text this database
+        does not hold is read from a service when one is named (hosted.py)."""
         if type(start_byte) is not int or (end_byte is not None and type(end_byte) is not int):
             raise ValueError("byte offsets must be integers")
-        source_key = self._source_key(source_id)
+        try:
+            source_key = self._source_key(source_id)
+        except KeyError:
+            body = self._text_elsewhere(source_id)
+            end_byte = len(body) if end_byte is None else end_byte
+            if not 0 <= start_byte <= end_byte <= len(body):
+                raise ValueError("byte range is outside source text") from None
+            if any(offset < len(body) and body[offset] & 0xC0 == 0x80 for offset in (start_byte, end_byte)):
+                raise ValueError("byte offsets must be UTF-8 character boundaries") from None
+            return body[start_byte:end_byte].decode("utf-8")
         with self._db.blobopen("source_content", "text_utf8", source_key, readonly=True) as content:
             end_byte = len(content) if end_byte is None else end_byte
             if not 0 <= start_byte <= end_byte <= len(content):
@@ -984,6 +995,24 @@ class RecordStore:
                         raise ValueError("byte offsets must be UTF-8 character boundaries")
             content.seek(start_byte)
             return content.read(end_byte - start_byte).decode("utf-8")
+
+    def _text_elsewhere(self, source_id: str) -> bytes:
+        """The whole text of a Source this database knows but does not hold, from the service this environment
+        names. Raises the KeyError a missing Source raises when there is no such Source at the cutoff, or no
+        service to ask."""
+        try:
+            row = self._db.execute(
+                """SELECT r.id, w.text_sha256, w.text_bytes FROM withheld_sources w
+                   JOIN records r ON r.record_key = w.source_key WHERE w.source_key = ?""",
+                (self._source_key(source_id, held=False),)).fetchone()
+        except KeyError:
+            row = None
+        if row is not None and self._path is not None:
+            from .hosted import text_elsewhere
+            body = text_elsewhere(self._path, row["id"], row["text_sha256"], row["text_bytes"], as_of=self.as_of)
+            if body is not None:
+                return body
+        raise self._missing(source_id)
 
     def source_fingerprint(self, source_id: str) -> tuple[str, int]:
         """The SHA-256 of a Source's whole text and its length in bytes, whether or not the text is held
@@ -998,9 +1027,12 @@ class RecordStore:
             raise ValueError("quote must be a nonblank string")
         _check_limit(limit)
         needle = quote.encode("utf-8")
-        with self._db.blobopen("source_content", "text_utf8", self._source_key(source_id),
-                               readonly=True) as content:
-            body = content.read()
+        try:
+            with self._db.blobopen("source_content", "text_utf8", self._source_key(source_id),
+                                   readonly=True) as content:
+                body = content.read()
+        except KeyError:
+            body = self._text_elsewhere(source_id)
         # A valid UTF-8 needle can only match whole characters in valid UTF-8 text.
         matches, start = [], body.find(needle)
         while start != -1 and len(matches) < limit:

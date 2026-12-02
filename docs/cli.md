@@ -91,7 +91,7 @@ Record searches return at most 10 hits by default. Connections cover both direct
 
 ## Serving a database
 
-`stated --db FILE serve` answers reads of a database over HTTP, for a research folder that does not hold its documents. It serves any Stated database; the one it is made for is the [base layer](base-layer.md). It listens on this machine only unless `--host` names another address, writes nothing to the database and has no accounts or keys. Research folders do not read from a service yet: this is the service's side alone.
+`stated --db FILE serve` answers reads of a database over HTTP, for a research folder that does not hold its documents. It serves any Stated database; the one it is made for is the [base layer](base-layer.md). It listens on this machine only unless `--host` names another address, writes nothing to the database and has no accounts or keys.
 
 | Request | Returns |
 | --- | --- |
@@ -104,6 +104,14 @@ Record searches return at most 10 hits by default. Connections cover both direct
 Every request takes `as_of=DATE` and is answered as a reader on that date would be: a filing published later is not found by any of them. A search returns the first-stage candidates, chosen as a local `search-documents` chooses them; the caller scores them and cuts excerpts. Embedding the question uses the server's `OPENAI_API_KEY` or `OPENROUTER_API_KEY`.
 
 With `--log FILE`, each search is appended to the file as one JSON object: when it was made, its cutoff, the company or filings searched, the question, and how many passages came back. It records nothing about who asked. Without `--log`, no search is kept. Anyone running a service for others should tell them their questions are logged.
+
+### Reading text from a service
+
+A research folder can know a document without holding its text: a Source published without text keeps its record, its text's hash and its length. With `STATED_SERVICE` set to a service's address, such as `http://127.0.0.1:8766`, `source-text`, `locate` and citations read that text from the service. Each text is checked against the hash the folder holds, and one that does not match is refused. The folder's own cutoff is applied first, so nothing is asked for a document a session cannot see.
+
+Fetched text is kept in `text-cache` beside the database, one file a document, up to `STATED_TEXT_CACHE_MB` megabytes (default 1000). Past that, the texts read least recently are removed and fetched again when wanted. A citation records the Source and a byte range, not a copy in the cache, so it stays when the text is removed: `cited-by` still finds it, and the quote kept with the citation is unchanged.
+
+Only text is read from a service so far. Listing a company's documents uses the records the folder holds, and `search-documents` searches only text the folder holds.
 
 ## Citations
 
