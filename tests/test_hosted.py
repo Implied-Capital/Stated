@@ -6,7 +6,10 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from stated import RecordStore
+import json
+
+from stated import Embedder, RecordStore, Reranker, retrieve
+from stated.embedding import DIMENSIONS
 from stated.serve import make_server
 
 REPORT, LETTER = "Revenue grew 4% on higher volume.", "Deliveries may be rescheduled."
@@ -116,6 +119,93 @@ class TextFromServiceTests(unittest.TestCase):
         with patch.dict(os.environ, {"STATED_SERVICE": "ftp://example"}), RecordStore(self.path) as db:
             with self.assertRaisesRegex(ValueError, "http or https"):
                 db.read_source_text(self.report)
+
+
+class Marks(Embedder):
+    """A stand-in model: a text's vector starts with the number written in it, in hundredths."""
+    model = "marks"
+
+    def _embed(self, texts):
+        return [[int(text.split()[-1]) / 100] + [0.0] * (DIMENSIONS - 1) for text in texts]
+
+
+class Needles(Reranker):
+    def _score(self, query, segments):
+        return [0.9 if "needle" in segment.text else 0.05 for segment in segments]
+
+
+class SearchFromServiceTests(unittest.TestCase):
+    """A folder that holds a company's documents by record alone, and searches them through a service."""
+
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        with RecordStore(self.directory / "publisher.sqlite", layer="base") as publisher:
+            self.company = publisher.create("Entity", text="Acme Corp", author_id="p").id
+            self.report = self.add(publisher, "Report", ("needle 29\n", "bridge 1\n", "needle 28\n", "unrelated 2\n"), "2024-02-01")
+            self.letter = self.add(publisher, "Letter", ("needle 27\n",), "2024-06-01")
+            publisher.export_layer(self.directory / "catalog.sqlite", version="1")
+        (self.directory / "folder").mkdir()
+        self.path = self.directory / "folder" / "research.sqlite"
+        with RecordStore(self.path) as db:
+            db.attach_layer(self.directory / "catalog.sqlite")
+        self.log = self.directory / "queries.jsonl"
+        self.server = make_server(self.directory / "publisher.sqlite", embedder=Marks(), log=self.log)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.enterContext(patch.dict(os.environ, {"STATED_SERVICE": f"http://127.0.0.1:{self.server.server_address[1]}"}))
+
+    def add(self, db, name, parts, published, **attributes):
+        source = db.ingest_source(description=name, document_text="".join(parts), author_id="p",
+                                  attributes={"published": published, "redistributable": False} | attributes)
+        ends = [sum(len(part) for part in parts[:n + 1]) for n in range(len(parts))]
+        db.set_passages(source.id, zip([0] + ends, ends))
+        db.set_passage_vectors(source.id, Marks().embed(parts), model="marks")
+        db.create_link(source.id, self.company, "about", author_id="p")
+        return source.id
+
+    def find(self, db, **scope):
+        return retrieve(db, "find 30", reranker=Needles(), count_tokens=len, **scope)
+
+    def test_a_document_held_elsewhere_is_searched_by_the_service_and_cut_into_excerpts_here(self):
+        with RecordStore(self.path) as db:
+            result = self.find(db, source_ids=[self.report[:8]], candidate_limit=2)
+            self.assertEqual(result.stage_one, "service: embedding")
+            self.assertEqual([s.segment.text for s in result.scored_passages], ["needle 29\n", "needle 28\n"])
+            excerpt, = result.excerpts  # The passage between the two hits came with them, so they join.
+            self.assertEqual((excerpt.segment.source_id, excerpt.segment.text), (self.report, "needle 29\nbridge 1\nneedle 28\n"))
+            self.assertEqual(db._db.execute("SELECT count(*) FROM passages").fetchone()[0], 0)
+        asked, = (json.loads(line) for line in self.log.read_text().splitlines())
+        self.assertEqual((asked["query"], asked["filings"], asked["as_of"]), ("find 30", [self.report], None))
+
+    def test_a_company_search_covers_documents_here_and_elsewhere_at_the_cutoff(self):
+        with RecordStore(self.path) as db:
+            own = db.ingest_source(description="My note", document_text="needle 5\n", author_id="me",
+                                   attributes={"published": "2024-01-10"})
+            db.chunk_source(own.id)
+            db.create_link(own.id, self.company, "about", author_id="me")
+            result = self.find(db, about=self.company)
+            self.assertEqual(result.stage_one, "every passage; service: every passage")
+            self.assertEqual({e.segment.source_id for e in result.excerpts}, {own.id, self.report, self.letter})
+        with RecordStore(self.path, as_of="2024-03-01") as db:
+            self.assertEqual({e.segment.source_id for e in self.find(db, about=self.company).excerpts}, {own.id, self.report})
+            # What a service returns for a document this folder does not show at its cutoff is dropped.
+            late = ((self.letter, 0, 10, "needle 27\n"), (self.report, 0, 10, "needle 29\n"))
+            with patch("stated.retrieval.search_service", return_value=(late, (), "embedding")):
+                self.assertEqual({e.segment.source_id for e in self.find(db, about=self.company).excerpts}, {own.id, self.report})
+        self.assertEqual([json.loads(line)["company"] for line in self.log.read_text().splitlines()], [self.company] * 2)
+
+    def test_without_a_service_only_documents_held_here_are_searched(self):
+        with patch.dict(os.environ, {"STATED_SERVICE": ""}), RecordStore(self.path) as db:
+            self.assertEqual(self.find(db, about=self.company).excerpts, ())
+            self.assertEqual(db.text_held([self.report, self.letter[:8]]), ((), (self.report, self.letter)))
+        self.assertFalse(self.log.exists())
+        self.server.shutdown()
+        self.server.server_close()
+        with RecordStore(self.path) as db, self.assertRaisesRegex(RuntimeError, "could not reach"):
+            self.find(db, about=self.company)
 
 
 if __name__ == "__main__":
