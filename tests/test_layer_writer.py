@@ -62,7 +62,8 @@ class LayerWriterTests(unittest.TestCase):
             self.assertEqual(named.read(REPORT), full.read(REPORT))  # The same record, ID and stamps included.
             self.assertEqual(named.source_fingerprint(REPORT), full.source_fingerprint(REPORT))
             self.assertEqual([r.id for r in named.sources_about(ACME).records], [REPORT])
-            self.assertEqual([r.id for r in RecordStore(self.directory / "catalog.sqlite", as_of="2024-01-31").sources_about(ACME).records], [])
+            with RecordStore(self.directory / "catalog.sqlite", as_of="2024-01-31") as earlier:
+                self.assertEqual(earlier.sources_about(ACME).records, ())
             with self.assertRaises(KeyError):
                 named.read_source_text(REPORT)
             self.assertEqual(named._db.execute("SELECT count(*) FROM passages").fetchone()[0], 0)
