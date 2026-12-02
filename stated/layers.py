@@ -38,7 +38,7 @@ class LayerAttachment:
 class _Snapshot:
     records: list
     links: list
-    contents: list  # id, text_utf8 (None when withheld), text_sha256, withheld.
+    contents: list  # id, text_utf8 (None when withheld), text_sha256, withheld, text_bytes.
     passages: list
     contexts: list
 
@@ -96,10 +96,11 @@ def _snapshot(db: sqlite3.Connection, key: int) -> _Snapshot:
                WHERE l.layer_key = ? ORDER BY l.link_key""", (key,)).fetchall()
         contents = db.execute(
             """SELECT r.id, s.text_utf8, s.text_sha256,
-                      json_type(r.attributes, '$.redistributable') = 'false' AS withheld
+                      json_type(r.attributes, '$.redistributable') = 'false' AS withheld,
+                      length(s.text_utf8) AS text_bytes
                FROM source_content s JOIN records r ON r.record_key = s.source_key WHERE r.layer_key = ?
                UNION ALL
-               SELECT r.id, NULL, w.text_sha256, 1
+               SELECT r.id, NULL, w.text_sha256, 1, w.text_bytes
                FROM withheld_sources w JOIN records r ON r.record_key = w.source_key WHERE r.layer_key = ?
                ORDER BY 1""", (key, key)).fetchall()
         withheld = {row["id"] for row in contents if row["withheld"]}
@@ -155,8 +156,8 @@ def _write_rows(db: sqlite3.Connection, key: int, snapshot: _Snapshot) -> None:
     db.executemany(f"INSERT INTO source_content (source_key, text_utf8, text_sha256) VALUES ({key_of}, ?, ?)",
                    ((row["id"], row["text_utf8"], row["text_sha256"]) for row in snapshot.contents
                     if not row["withheld"]))
-    db.executemany(f"INSERT INTO withheld_sources (source_key, text_sha256) VALUES ({key_of}, ?)",
-                   ((row["id"], row["text_sha256"]) for row in snapshot.contents if row["withheld"]))
+    db.executemany(f"INSERT INTO withheld_sources (source_key, text_sha256, text_bytes) VALUES ({key_of}, ?, ?)",
+                   ((row["id"], row["text_sha256"], row["text_bytes"]) for row in snapshot.contents if row["withheld"]))
     # Citations were indexed before their sources' text existed; the update trigger re-derives them.
     db.execute(f"""UPDATE records SET attributes = attributes
                    WHERE layer_key = {key} AND json_type(attributes, '$.citations') = 'array'""")
@@ -311,8 +312,8 @@ def _apply(db: sqlite3.Connection, key: int, own_key: int, snapshot: _Snapshot):
     db.executemany(f"INSERT INTO source_content (source_key, text_utf8, text_sha256) VALUES ({key_of}, ?, ?)",
                    ((row["id"], row["text_utf8"], row["text_sha256"]) for row in snapshot.contents
                     if not row["withheld"] and row["id"] not in had_text))
-    db.executemany(f"INSERT INTO withheld_sources (source_key, text_sha256) VALUES ({key_of}, ?)",
-                   ((row["id"], row["text_sha256"]) for row in snapshot.contents if row["withheld"]))
+    db.executemany(f"INSERT INTO withheld_sources (source_key, text_sha256, text_bytes) VALUES ({key_of}, ?, ?)",
+                   ((row["id"], row["text_sha256"], row["text_bytes"]) for row in snapshot.contents if row["withheld"]))
     # Citations follow current attributes and available text; the workspace's own are re-derived by the caller.
     db.execute(f"""UPDATE records SET attributes = attributes
                    WHERE layer_key = {key} AND json_type(attributes, '$.citations') = 'array'""")
@@ -411,8 +412,8 @@ def _add_records(db: sqlite3.Connection, published: sqlite3.Connection, key: int
             added += 1
             if text is not None:
                 db.execute("INSERT INTO source_content (source_key, text_utf8, text_sha256) VALUES (?, ?, ?)", (mine, *text))
-            for withheld in published.execute("SELECT text_sha256 FROM withheld_sources WHERE source_key = ?", (row["record_key"],)):
-                db.execute("INSERT INTO withheld_sources (source_key, text_sha256) VALUES (?, ?)", (mine, withheld[0]))
+            for withheld in published.execute("SELECT text_sha256, text_bytes FROM withheld_sources WHERE source_key = ?", (row["record_key"],)):
+                db.execute("INSERT INTO withheld_sources (source_key, text_sha256, text_bytes) VALUES (?, ?, ?)", (mine, *withheld))
             for passage in published.execute(
                     """SELECT p.ordinal, p.start_byte, p.end_byte, v.vector FROM passages p
                        LEFT JOIN passage_vectors v ON v.passage_key = p.passage_key WHERE p.source_key = ? ORDER BY p.ordinal""",
@@ -464,7 +465,8 @@ def _add_links(db: sqlite3.Connection, published: sqlite3.Connection, key: int) 
 
 
 def _drop_text(db: sqlite3.Connection, source_key: int) -> None:
-    """Remove a Source's text and everything derived from it, in dependency order."""
-    for table, column in (("citations", "source_key"), ("document_context", "source_key"),
+    """Remove a Source's text and everything derived from it, in dependency order. Citations into it stay:
+    they belong to the Source, and its hash and length are still known."""
+    for table, column in (("document_context", "source_key"),
                           ("passages", "source_key"), ("source_content", "source_key")):
         db.execute(f"DELETE FROM {table} WHERE {column} = ?", (source_key,))
