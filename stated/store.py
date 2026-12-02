@@ -985,6 +985,12 @@ class RecordStore:
             content.seek(start_byte)
             return content.read(end_byte - start_byte).decode("utf-8")
 
+    def source_fingerprint(self, source_id: str) -> tuple[str, int]:
+        """The SHA-256 of a Source's whole text and its length in bytes: what a copy held elsewhere is
+        checked against."""
+        return tuple(self._db.execute("SELECT text_sha256, length(text_utf8) FROM source_content WHERE source_key = ?",
+                                      (self._source_key(source_id),)).fetchone())
+
     def locate_source_text(self, source_id: str, quote: str, *,
                            limit: int = 10) -> tuple[SourceSegment, ...]:
         """Find exact, nonoverlapping occurrences of a quotation as UTF-8 byte ranges."""

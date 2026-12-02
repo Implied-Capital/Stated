@@ -27,6 +27,7 @@ Run `stated COMMAND --help` for flags and the expected payload fields. Positiona
 | `export-layer PATH --version LABEL` | Publish the workspace's own layer as a new database file at PATH (never overwritten). |
 | `attach-layer PATH` | Attach a published layer file as a read-only layer, or bring an attached layer to the file's version. |
 | `pull [--from ADDRESS]` | Bring the base layer to its latest published version: download what has been added since the version held and add it. |
+| `serve [--host HOST] [--port PORT] [--log FILE]` | Answer reads of the database over HTTP until interrupted: companies, the filings about one, a filing's text and searches inside a company's documents, each at the cutoff the caller names. See [Serving a database](#serving-a-database). |
 | `create KIND --input FILE` | Create one of the six record types. |
 | `define-feature --input FILE` | Define a feature: `author_id`, `key`, `instructions`, `type` (`number`, `count`, `boolean`, `category` or `date`) and optional `units`, `min`, `max`, `categories` and `formula`. New instructions for a defined key give `replaces`, its current definition's ID, and keep its schedule unless they give a `formula`. A Variable whose `feature` attribute is the definition's ID must carry its key and a value of its type; see the [Python API guide](python-api.md#define-a-feature). |
 | `update-feature ID --input FILE` | Rewrite a definition's instructions and type, with the same fields but `key` and `replaces`, until a value names it. |
@@ -87,6 +88,22 @@ Records and links report their `layer`. Writes go to the workspace's own layer; 
 `export-layer` copies the workspace's own records, links, source text, passages and document context verbatim into a new Stated database whose single layer is sealed and carries the version label, a content hash and the export time, so every read command works on the published file. A Source whose attributes hold `"redistributable": false` is published without its text, passages or context; the file records its text hash instead. A layer whose links reach records in attached layers cannot be exported yet.
 
 Record searches return at most 10 hits by default. Connections cover both directions by default, return up to 100 links, and report `has_more`. `list` and `links` return up to 100 records or links with `has_more`; continue with `--after` and the last ID. These limits have a maximum of 1,000. The [research skill](../stated/skills/stated-research/SKILL.md) explains how to use these operations during an investigation.
+
+## Serving a database
+
+`stated --db FILE serve` answers reads of a database over HTTP, for a research folder that does not hold its documents. It serves any Stated database; the one it is made for is the [base layer](base-layer.md). It listens on this machine only unless `--host` names another address, writes nothing to the database and has no accounts or keys. Research folders do not read from a service yet: this is the service's side alone.
+
+| Request | Returns |
+| --- | --- |
+| `GET /v1` | The layers served with their versions, and the embedding model. |
+| `GET /v1/companies?cik=CIK` or `?q=WORDS` | Entities by an exact `cik` attribute, or by words of their name. |
+| `GET /v1/companies/ID/filings` | The Sources about a company, newest first, as records without their text. `since=DATE` keeps those published after it; `limit` is up to 1000, and `has_more` reports more. |
+| `GET /v1/filings/ID/text` | A Source's text, or the bytes from `start` to `end`, with `bytes` and `sha256` of the whole text. |
+| `GET /v1/search?q=QUESTION&company=ID` | The passages nearest the question inside one company's documents, or inside named ones with `filing=ID`, repeated. |
+
+Every request takes `as_of=DATE` and is answered as a reader on that date would be: a filing published later is not found by any of them. A search returns the first-stage candidates, chosen as a local `search-documents` chooses them; the caller scores them and cuts excerpts. Embedding the question uses the server's `OPENAI_API_KEY` or `OPENROUTER_API_KEY`.
+
+With `--log FILE`, each search is appended to the file as one JSON object: when it was made, its cutoff, the company or filings searched, the question, and how many passages came back. It records nothing about who asked. Without `--log`, no search is kept. Anyone running a service for others should tell them their questions are logged.
 
 ## Citations
 
