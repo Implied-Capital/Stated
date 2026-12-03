@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from stated import RecordStore
+from stated.features import _latest
 from stated.cli import main
 
 
@@ -27,10 +28,32 @@ class FeatureDefinitionTests(unittest.TestCase):
 
     def value(self, definition, value, *, store=None, **attributes):
         store = store or self.db
+        held = _latest(store, definition.id, self.market.id)  # A later value of the same date updates the one held.
         return store.contribute(author_id="agent", records=[{
             "ref": "v", "kind": "Variable", "text": definition.key,
             "attributes": {"key": definition.key, "feature": definition.id, "value": value} | attributes}],
-            links=[{"from_id": "v", "to_id": self.market.id, "relation": "about"}]).records["v"]
+            links=[{"from_id": "v", "to_id": self.market.id, "relation": "about"}] + (
+                [{"from_id": "v", "to_id": held.id, "relation": "updates"}] if held else [])).records["v"]
+
+    def test_a_subject_has_one_value_of_a_feature_as_of_a_date(self):
+        record = {"kind": "Variable", "text": self.funding.key,
+                  "attributes": {"key": self.funding.key, "feature": self.funding.id, "value": 0.4}}
+        about = lambda ref: {"from_id": ref, "to_id": self.market.id, "relation": "about"}
+        with self.assertRaisesRegex(ValueError, "already this feature's value about that subject"):
+            self.db.contribute(author_id="agent", records=[record | {"ref": "a"}, record | {"ref": "b"}],
+                               links=[about("a"), about("b")])  # The same value named twice in one write.
+        first = self.db.contribute(author_id="agent", records=[record | {"ref": "a"}], links=[about("a")]).records["a"]
+        with self.assertRaisesRegex(ValueError, f"{first.id} is already this feature's value"):
+            self.db.contribute(author_id="agent", records=[record | {"ref": "a"}], links=[about("a")])  # Sent again.
+        stray = self.db.contribute(author_id="agent", records=[record | {"ref": "a"}]).records["a"]
+        with self.assertRaisesRegex(ValueError, "already this feature's value"):
+            self.db.create_link(stray.id, self.market.id, "about", author_id="agent")
+        self.assertEqual(len(self.db.list_records(kind="Variable", where={"feature": self.funding.id}).records), 2)
+        # A changed reading of the same date is a new value that updates the one held, and another feature's
+        # value or another subject's is no second value.
+        self.db.contribute(author_id="agent", records=[record | {"ref": "a"}], links=[
+            about("a"), {"from_id": "a", "to_id": first.id, "relation": "updates"}])
+        self.value(self.dividend, "cut")
 
     def test_a_definition_needs_instructions_and_a_type(self):
         for fields, message in (

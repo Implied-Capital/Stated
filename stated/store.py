@@ -1303,6 +1303,7 @@ class RecordStore:
         with self._db:
             self._db.execute("BEGIN IMMEDIATE")
             link = self._insert_link(from_id, to_id, relation, explanation, author_id)
+            self._refuse_second_value(link)
         return link
 
     def contribute(self, *, author_id: str, records: Iterable[dict[str, object]] = (),
@@ -1344,6 +1345,11 @@ class RecordStore:
                     made.append(self._insert_link(ids.get(link["from_id"], link["from_id"]),
                                                   ids.get(link["to_id"], link["to_id"]), link["relation"],
                                                   explanation, author_id))
+                except ValueError as error:
+                    raise ValueError(f"links[{index}]: {error}") from None
+            for index, link in enumerate(made):  # After every link is in: an `updates` link may follow its `about`.
+                try:
+                    self._refuse_second_value(link)
                 except ValueError as error:
                     raise ValueError(f"links[{index}]: {error}") from None
         return Contribution(created, tuple(made))
@@ -1700,6 +1706,29 @@ class RecordStore:
         check_value(attributes, definition)
         if attributes.get("expires") is not None and attributes["expires"] <= self._stamp():
             raise ValueError(f"expires must be after {self._stamp()}, the date the value is written for")
+
+    def _refuse_second_value(self, link: Link) -> None:
+        """One standing value of a feature definition about a subject as of a date: a second is refused unless
+        it `updates` the first, as a derived value computed again does. A session that sends its write twice, or names the same
+        value twice in one write, would otherwise leave two unrelated readings of one date."""
+        if link.relation != "about":
+            return
+        row = self._db.execute(
+            """SELECT o.id, o.as_of FROM records v
+               JOIN records e ON e.id = ?
+               JOIN records o ON o.kind = 'Variable' AND o.record_key != v.record_key AND o.as_of = v.as_of
+                AND json_extract(o.attributes, '$.feature') = json_extract(v.attributes, '$.feature')
+               JOIN links a ON a.from_key = o.record_key AND a.relation = 'about' AND a.to_key = e.record_key
+               WHERE v.id = ? AND v.kind = 'Variable' AND NOT EXISTS (
+                   SELECT 1 FROM links u WHERE u.relation = 'updates'
+                    AND (u.from_key, u.to_key) IN ((v.record_key, o.record_key), (o.record_key, v.record_key)))
+                AND NOT EXISTS (  -- Nor has either already been replaced by another value of that date.
+                   SELECT 1 FROM links u JOIN records n ON n.record_key = u.from_key AND n.as_of = v.as_of
+                   WHERE u.relation = 'updates' AND u.to_key IN (o.record_key, v.record_key))
+               LIMIT 1""", (link.to_id, link.from_id)).fetchone()
+        if row is not None:
+            raise ValueError(f"{row[0]} is already this feature's value about that subject as of {row[1]}; "
+                             f"patch it, or link the new value `updates` it")
 
     def _refuse_duplicate_link(self, values: tuple, link_id: str | None = None) -> None:
         """One link per endpoints and relation; a second would only repeat or split its explanation."""
