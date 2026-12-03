@@ -45,6 +45,14 @@ class FeatureDefinitionTests(unittest.TestCase):
              "attributes": {"key": self.funding.key, "feature": self.funding.id, "value": 0.4, "period": "FY2022"}}],
             links=[{"from_id": "v", "to_id": self.market.id, "relation": "about"},
                    {"from_id": "v", "to_id": "f", "relation": "depends_on"}]).records
+        # A value resting on an inference is traced to the disclosed Finding the inference rests on.
+        deeper = self.db.contribute(author_id="agent", records=[
+            {"ref": "g", "kind": "Finding", "text": "It is an annual figure.", "attributes": {"basis": "disclosed"},
+             "citations": [{"source_id": source.id, "quote": "Runnable funding"}]},
+            {"ref": "i", "kind": "Finding", "text": "So funding is flighty.", "attributes": {"basis": "inference"}}],
+            links=[{"from_id": "i", "to_id": "g", "relation": "depends_on"},
+                   {"from_id": "i", "to_id": made["f"].id, "relation": "depends_on"}]).records
+        self.db.create_link(made["v"].id, deeper["i"].id, "depends_on", author_id="agent")
         later = self.value(self.funding, 0.5)  # Updates the first, and rests on nothing quoted.
         self.value(self.dividend, "cut")       # Another feature's value is not in this one's export.
         page = self.db.feature_values(self.funding.key)
@@ -54,7 +62,8 @@ class FeatureDefinitionTests(unittest.TestCase):
                          {"key": self.funding.key, "entity_id": self.market.id, "entity": self.market.text,
                           "date": made["v"].as_of, "value": 0.4, "period": "FY2022", "text": "From the annual report.",
                           "updates": None})
-        (quoted,) = first["evidence"]
+        quoted, through = first["evidence"]  # Each Finding once, however many paths reach it.
+        self.assertEqual((through["record_id"], through["quote"]), (deeper["g"].id, "Runnable funding"))
         self.assertEqual((quoted["record_id"], quoted["basis"], quoted["source_id"], quoted["quote"]),
                          (made["f"].id, "disclosed", source.id, "40% of deposits"))
         self.assertEqual((quoted["end_byte"] - quoted["start_byte"], quoted["source"]["form"]), (15, "10-K"))

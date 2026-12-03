@@ -494,8 +494,8 @@ def values(store, feature: str, *, entity_id: str | None = None, start: str | No
            end: str | None = None, limit: int = 1000, after: str | None = None) -> ValuePage:
     """Every value of one feature definition with the evidence it rests on, one row per value: the subject, the
     date it is as of, the value with its units and period, the text of the reading, the value it `updates`, and
-    under `evidence` each passage quoted by a Finding it `depends_on` (or by the value itself), with the cited
-    Source's attributes. Ordered by subject, then date. What a publisher needs to hand the feature on."""
+    under `evidence` each passage quoted by a Finding it `depends_on`, by a Finding that one depends on in
+    turn, or by the value itself, with the cited Source's attributes. Ordered by subject, then date. What a publisher needs to hand the feature on."""
     definition = read(store, feature)
     for name, value in (("start", start), ("end", end)):
         if value is not None:
@@ -527,8 +527,20 @@ def values(store, feature: str, *, entity_id: str | None = None, start: str | No
             f"""SELECT l.relation, t.id, t.kind, t.attributes FROM links l JOIN records t ON t.record_key = l.to_key
                 WHERE l.from_key = ? AND l.relation IN ('depends_on', 'updates') AND {store._seen('l', link=True)}
                 ORDER BY l.link_key""", (row["record_key"],)).fetchall()
-        cited = [(row["id"], attributes)] + [(t["id"], json.loads(t["attributes"])) for t in linked
-                                             if t["relation"] == "depends_on" and t["kind"] == "Finding"]
+        # The Findings the value rests on, and those they rest on in turn: an inference cites nothing itself and
+        # depends on the disclosed Findings that do.
+        cited, reached = [(row["id"], attributes)], {row["id"]}
+        frontier = [(t["id"], json.loads(t["attributes"])) for t in linked
+                    if t["relation"] == "depends_on" and t["kind"] == "Finding"]
+        while frontier:
+            frontier = [(i, held) for i, held in dict(frontier).items() if i not in reached]
+            cited += frontier
+            reached |= {i for i, _ in frontier}
+            frontier = [(t["id"], json.loads(t["attributes"])) for i, _ in frontier for t in store._db.execute(
+                f"""SELECT t.id, t.attributes FROM links l JOIN records f ON f.record_key = l.from_key
+                    JOIN records t ON t.record_key = l.to_key
+                    WHERE f.id = ? AND l.relation = 'depends_on' AND t.kind = 'Finding'
+                      AND {store._seen('l', link=True)} ORDER BY l.link_key""", (i,))]
         evidence = []
         for record_id, held in cited:
             for citation in held.get("citations") or ():
