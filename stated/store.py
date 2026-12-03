@@ -609,6 +609,12 @@ class RecordStore:
         from .features import schedule
         return schedule(self, feature, every=every, start=start)
 
+    def feature_values(self, feature: str, *, entity_id: str | None = None, start: str | None = None,
+                       end: str | None = None, limit: int = 1000, after: str | None = None) -> "ValuePage":
+        """Every value of one feature definition with the passages it rests on, one row per value."""
+        from .features import values
+        return values(self, feature, entity_id=entity_id, start=start, end=end, limit=limit, after=after)
+
     def pending_work(self, feature: str, subject_ids: Iterable[str], *, start: str | None = None,
                      end: str | None = None, limit: int = 1000) -> "PendingWork":
         """The scheduled (subject, date) pairs that have neither a value of the feature nor a check."""
