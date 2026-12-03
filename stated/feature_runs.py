@@ -219,6 +219,22 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
     return left
 
 
+def _named(db_path: Path, subject_id: str, subject: str, day: str) -> str:
+    """The subject's name, with the name its latest visible document gives it (a Source's `company`) when
+    that differs. An Entity keeps one name while a filer changes its own, and a session shown only the old
+    name takes the filer's documents for another company's."""
+    with RecordStore(db_path, as_of=day) as db:
+        row = db._db.execute(
+            f"""SELECT json_extract(s.attributes, '$.company') FROM records s JOIN links a ON a.from_key = s.record_key
+                WHERE s.kind = 'Source' AND a.relation = 'about' AND a.to_key = ? AND {db._seen('s')}
+                  AND json_type(s.attributes, '$.company') = 'text'
+                ORDER BY json_extract(s.attributes, '$.published') DESC, s.record_key DESC LIMIT 1""",
+            (db._record_key(subject_id),)).fetchone()
+    if row is None or row[0].strip().casefold() == subject.strip().casefold():
+        return subject
+    return f"{subject}, named {row[0].strip()} on its latest document: one subject under both names"
+
+
 def _new_documents(db_path: Path, definitions, subject_id: str, day: str) -> str:
     """What the session is told about the documents it has to read: those about the subject published since
     the features due were last read, newest first, or the latest ones when a feature has no value yet."""
@@ -255,6 +271,7 @@ def _session(db_path: Path, definitions, subject_id: str, subject: str, day: str
     env = os.environ | {"STATED_DB": str(db_path), "STATED_AS_OF": day, "STATED_FETCH": "0",
                         "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
     documents = _new_documents(db_path, definitions, subject_id, day)
+    subject = _named(db_path, subject_id, subject, day)
     prompt = _prompt(definitions, subject_id, subject, day, author, documents,
                      _latest_values(db_path, definitions, subject_id, day))
     while True:
