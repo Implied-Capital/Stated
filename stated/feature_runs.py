@@ -219,6 +219,22 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
     return left
 
 
+def _named(db_path: Path, subject_id: str, subject: str, day: str) -> str:
+    """The subject's name, with the name its latest visible document gives it (a Source's `company`) when
+    that differs. An Entity keeps one name while a filer changes its own, and a session shown only the old
+    name takes the filer's documents for another company's."""
+    with RecordStore(db_path, as_of=day) as db:
+        row = db._db.execute(
+            f"""SELECT json_extract(s.attributes, '$.company') FROM records s JOIN links a ON a.from_key = s.record_key
+                WHERE s.kind = 'Source' AND a.relation = 'about' AND a.to_key = ? AND {db._seen('s')}
+                  AND json_type(s.attributes, '$.company') = 'text'
+                ORDER BY json_extract(s.attributes, '$.published') DESC, s.record_key DESC LIMIT 1""",
+            (db._record_key(subject_id),)).fetchone()
+    if row is None or row[0].strip().casefold() == subject.strip().casefold():
+        return subject
+    return f"{subject}, named {row[0].strip()} on its latest document: one subject under both names"
+
+
 def _new_documents(db_path: Path, definitions, subject_id: str, day: str) -> str:
     """What the session is told about the documents it has to read: those about the subject published since
     the features due were last read, newest first, or the latest ones when a feature has no value yet."""
@@ -255,6 +271,7 @@ def _session(db_path: Path, definitions, subject_id: str, subject: str, day: str
     env = os.environ | {"STATED_DB": str(db_path), "STATED_AS_OF": day, "STATED_FETCH": "0",
                         "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
     documents = _new_documents(db_path, definitions, subject_id, day)
+    subject = _named(db_path, subject_id, subject, day)
     prompt = _prompt(definitions, subject_id, subject, day, author, documents,
                      _latest_values(db_path, definitions, subject_id, day))
     while True:
@@ -303,6 +320,12 @@ READING = ("Run every command as `stated ...` by itself, with no path or variabl
            "heading or a term such as \"Results of Operations\"), and `stated source-text SOURCE_ID --start-byte N "
            "--end-byte M` reads a range, at most 20,000 bytes at a time.")
 
+# Two things the document list already settles, which a session otherwise argues itself out of: the cutoff and
+# the subject each document is about are applied by the store before the list is made.
+LISTED = ("Every document listed below is about the subject and was public by the cutoff. Do not set one aside "
+          "because it carries another name, since a subject is often filed under an older or newer name than "
+          "the one above, or because a date printed in it is later than the cutoff.")
+
 
 def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, documents: str, latest=None) -> str:
     """Everything a session needs to start reading: each definition in full, its latest value about the subject
@@ -345,7 +368,7 @@ def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, d
             "Each feature's definition and its latest value about the subject follow in full. They and the "
             "document list below are current as of this session, so do not look them up again; start by reading "
             "the documents." + (" `search-documents` is off in this run: read each document with `source-text`."
-                                 if reranker_off() else "") + " " + READING + "\n\n" + "\n\n".join(blocks)
+                                 if reranker_off() else "") + " " + LISTED + " " + READING + "\n\n" + "\n\n".join(blocks)
             + f"\n\n{documents}\n\n{writing}\n\n"
             f"For each feature, write its value for this subject as of {day}, or, if its latest value still holds, "
             f"confirm it. Use author_id \"{author}\". Finish with one line per feature: its key, then the value's "

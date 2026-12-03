@@ -109,6 +109,17 @@ class FeatureRunTests(unittest.TestCase):
             check = db._db.execute("SELECT author_id FROM feature_checks").fetchall()
             self.assertEqual({row[0] for row in check}, {"feature-run/fake/no-new-documents"})
 
+    def test_a_subject_is_shown_under_the_name_its_latest_visible_document_gives_it(self):
+        self.source(self.a, "2023-01-05", company="bank a")       # The same name: nothing to add.
+        self.source(self.a, "2023-01-12", company="Alpha Trust")  # The filer renamed, or another business now.
+        self.source(self.a, "2023-01-20", company="Later Name")   # Published after the run's dates: never shown.
+        harness, _, _ = self.run_with({})
+        prompts = {(s, d): prompt for s, d, *_, prompt in harness.calls}
+        self.assertIn(f"Subject: Bank A (Entity {self.a}).", prompts[(self.a, "2023-01-09")])
+        self.assertIn(f"Subject: Bank A, named Alpha Trust on its latest document: one subject under both names "
+                      f"(Entity {self.a}).", prompts[(self.a, "2023-01-16")])
+        self.assertIn(f"Subject: Bank B (Entity {self.b}).", prompts[(self.b, "2023-01-16")])
+
     def test_a_session_is_given_the_definition_and_latest_value_it_would_otherwise_look_up(self):
         harness, _, _ = self.run_with({})
         prompts = {(s, d): prompt for s, d, *_, prompt in harness.calls}
@@ -124,6 +135,7 @@ class FeatureRunTests(unittest.TestCase):
             # How to read a filing too long for one command, with nothing in the shell but `stated`.
             self.assertIn("`stated source-text SOURCE_ID --start-byte N --end-byte M` reads a range", prompt)
             self.assertIn("with no path or variable in front and no pipe", prompt)
+            self.assertIn("Every document listed below is about the subject and was public by the cutoff", prompt)
         self.assertIn("Latest value about the subject: none", first)
         self.assertNotIn("`search-documents` is off", first)
         self.assertNotIn("stated confirm", first)
