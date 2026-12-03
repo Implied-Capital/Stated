@@ -121,6 +121,9 @@ class FeatureRunTests(unittest.TestCase):
             self.assertIn("Instructions:\nThe runnable share.", prompt)
             self.assertIn(f'"feature": "{definition.id}", "key": "runnable"', prompt)  # The write call, filled in.
             self.assertIn(f'"to_id": "{self.a}", "relation": "about"', prompt)
+            # How to read a filing too long for one command, with nothing in the shell but `stated`.
+            self.assertIn("`stated source-text SOURCE_ID --start-byte N --end-byte M` reads a range", prompt)
+            self.assertIn("with no path or variable in front and no pipe", prompt)
         self.assertIn("Latest value about the subject: none", first)
         self.assertNotIn("`search-documents` is off", first)
         self.assertNotIn("stated confirm", first)

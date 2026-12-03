@@ -294,6 +294,16 @@ def _value_type(definition) -> str:
                                      ([f"units {definition.units}"] if definition.units else []) + limits)
 
 
+# What a session needs to know to read a long filing with nothing but `stated`: a headless run allows no other
+# shell command, and a whole annual report is more than one command's output can return.
+READING = ("Run every command as `stated ...` by itself, with no path or variable in front and no pipe or second "
+           "command after it: a run allows nothing else in the shell, so a document cannot be saved and searched "
+           "there. A filing can be several hundred thousand bytes, more than one command returns, so read a long "
+           "one in parts: `stated locate SOURCE_ID \"WORDS\"` gives the byte ranges where exact words stand (try a "
+           "heading or a term such as \"Results of Operations\"), and `stated source-text SOURCE_ID --start-byte N "
+           "--end-byte M` reads a range, at most 20,000 bytes at a time.")
+
+
 def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, documents: str, latest=None) -> str:
     """Everything a session needs to start reading: each definition in full, its latest value about the subject
     in full or that there is none, the documents to read, and the calls that write or confirm a value, with this
@@ -335,7 +345,8 @@ def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, d
             "Each feature's definition and its latest value about the subject follow in full. They and the "
             "document list below are current as of this session, so do not look them up again; start by reading "
             "the documents." + (" `search-documents` is off in this run: read each document with `source-text`."
-                                 if reranker_off() else "") + "\n\n" + "\n\n".join(blocks) + f"\n\n{documents}\n\n{writing}\n\n"
+                                 if reranker_off() else "") + " " + READING + "\n\n" + "\n\n".join(blocks)
+            + f"\n\n{documents}\n\n{writing}\n\n"
             f"For each feature, write its value for this subject as of {day}, or, if its latest value still holds, "
             f"confirm it. Use author_id \"{author}\". Finish with one line per feature: its key, then the value's "
             f"ID and value, or the confirmed value's ID.")
