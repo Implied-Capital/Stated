@@ -153,6 +153,12 @@ def _parser():
     runner.add_argument("features", nargs="+", metavar="FEATURE")
     runner.add_argument("--every-date", dest="skip_unchanged", action="store_false",
                         help="Run a session even when no new document about the subject has been published.")
+    runner.add_argument("--form", dest="forms", action="append", default=[], metavar="FORM",
+                        help="Count only documents of this form as new, such as 10-Q; repeat for more. With "
+                             "--item, a document of either kind counts.")
+    runner.add_argument("--item", dest="items", action="append", default=[], metavar="ITEM",
+                        help="Count only documents reporting this item as new, such as 2.02 for an 8-K with "
+                             "results; repeat for more.")
     runner.add_argument("--subject", dest="subject_ids", action="append", default=[], metavar="ENTITY_ID")
     runner.add_argument("--subjects-file", metavar="FILE", help="A file of Entity IDs, one per line.")
     runner.add_argument("--from", dest="start", metavar="DATE")
@@ -305,7 +311,8 @@ def _run_features(path, options, cutoff):
         result = run_features(path, options["features"], subjects, harness=harness, workers=options["workers"],
                               start=options["start"], end=options["end"], author_id=options["author_id"],
                               max_sessions=options["max_sessions"], session_minutes=options["session_minutes"],
-                              skip_unchanged=options["skip_unchanged"], on_result=report)
+                              skip_unchanged=options["skip_unchanged"], forms=options["forms"],
+                              items=options["items"], on_result=report)
     except (OSError, ValueError, KeyError, sqlite3.Error) as error:
         message = f"Not found: {error.args[0]}" if isinstance(error, KeyError) and error.args else str(error)
         print(json.dumps({"error": message}), file=sys.stderr)

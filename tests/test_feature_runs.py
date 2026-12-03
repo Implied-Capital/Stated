@@ -66,10 +66,10 @@ class FeatureRunTests(unittest.TestCase):
                               on_result=seen.append, **{"skip_unchanged": False, **options})
         return harness, result, seen
 
-    def source(self, subject, published):
+    def source(self, subject, published, **attributes):
         with RecordStore(self.path) as db:
             made = db.create("Source", text=f"Filing of {published}", author_id="setup",
-                             attributes={"published": published})
+                             attributes={"published": published, **attributes})
             db.create_link(made.id, subject, "about", author_id="setup")
 
     def test_each_subject_runs_its_dates_in_order_at_their_cutoffs(self):
@@ -126,6 +126,28 @@ class FeatureRunTests(unittest.TestCase):
         self.assertIn(f"Latest value about the subject: Variable {earliest.id}, as of 2023-01-02, value 0.5", later)
         self.assertIn(f'"to_id": "{earliest.id}", "relation": "updates"', later)
         self.assertIn(f"stated confirm {earliest.id} --input -", later)
+
+    def test_a_run_can_count_only_documents_of_named_forms_and_items(self):
+        self.source(self.a, "2022-12-30", form="10-Q")
+        self.source(self.a, "2023-01-05", form="8-K", items=["5.02", "9.01"])  # Not results: no session.
+        self.source(self.a, "2023-01-12", form="8-K", items=["2.02", "9.01"])
+        self.source(self.b, "2023-01-03", form="10-K")
+        self.source(self.b, "2023-01-11", form="DEF 14A")
+        harness, result, _ = self.run_with({}, skip_unchanged=True, forms=["10-Q", "10-K"], items=["2.02"])
+        self.assertEqual(sorted((s, d) for s, d, *_ in harness.calls),
+                         sorted([(self.a, "2023-01-02"), (self.a, "2023-01-16"), (self.b, "2023-01-02"),
+                                 (self.b, "2023-01-09")]))
+        quiet = {(s.subject, s.date): s.detail for s in result.sessions if not s.session}
+        self.assertEqual(sorted(quiet), [("Bank A", "2023-01-09"), ("Bank B", "2023-01-16")])
+        self.assertIn("of the forms and items this run counts", quiet[("Bank A", "2023-01-09")])
+        self.assertEqual(result.remaining, 0)
+        later = next(p for s, d, *_, p in harness.calls if (s, d) == (self.a, "2023-01-16"))
+        self.assertIn("Filing of 2023-01-12", later)
+        self.assertNotIn("Filing of 2023-01-05", later)  # Passed over on 2023-01-09, so not listed as new again.
+        with self.assertRaisesRegex(ValueError, "need skip_unchanged"):
+            self.run_with({}, items=["2.02"])
+        with self.assertRaisesRegex(ValueError, "nonblank"):
+            self.run_with({}, skip_unchanged=True, forms=[""])
 
     def test_a_session_is_told_which_documents_are_new(self):
         self.source(self.a, "2022-12-30")
