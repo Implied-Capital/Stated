@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Organic revenue growth for Russell 1000 companies, read from their SEC filings: one value per company and quarter, each with the passages it was read from and the time it could first be known. Free to use.">
+<title>Organic revenue growth · Stated</title>
+<link rel="icon" href="../../favicon.ico" sizes="32x32">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+html, body { margin: 0; }
+/* The landing page's tokens and manner: one sans at regular weight, mono only for code and values, colour nearly
+   absent. This page is reference, so it is a single reading column under a short inset panel. */
+:root {
+  --bg: #FFFFFF; --fg: #0A0A0C; --muted: #66676D; --faint: #9A9BA1; --rule: #E9EAEE; --band: #F4F4F6;
+  --win: #FFFFFF; --win-rule: #E6E7EB; --win-bar: #FAFAFB; --hl: #ECE5FF; --accent: #6D3DF2;
+  --media: #F2F3F6; --media-ink: #0A0A0C; --media-muted: #50535B;
+  --nav-bg: rgba(255, 255, 255, 0.72); --nav-ink: #0A0A0C; --nav-rule: rgba(10, 10, 12, 0.07);
+  --btn-bg: #0A0A0C; --btn-ink: #FFFFFF; --btn-hover: #26282E;
+  --btn2-bg: rgba(255, 255, 255, 0.75); --btn2-ink: #0A0A0C; --btn2-rule: rgba(10, 10, 12, 0.1); --btn2-hover: #FFFFFF;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0A0A0C; --fg: #F2F2F4; --muted: #9C9DA4; --faint: #6E6F76; --rule: #1E1F24; --band: #111216;
+    --win: #17181D; --win-rule: #26272E; --win-bar: #1B1C22; --hl: rgba(160, 130, 255, 0.2); --accent: #A98BFF;
+    --media: #0B0F16; --media-ink: #F5F7FA; --media-muted: rgba(245, 247, 250, 0.78);
+    --nav-bg: rgba(255, 255, 255, 0.07); --nav-ink: #F5F7FA; --nav-rule: rgba(255, 255, 255, 0.1);
+    --btn-bg: #FFFFFF; --btn-ink: #0A0A0C; --btn-hover: #E9ECF2;
+    --btn2-bg: rgba(255, 255, 255, 0.1); --btn2-ink: #F5F7FA; --btn2-rule: rgba(255, 255, 255, 0.14); --btn2-hover: rgba(255, 255, 255, 0.16);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0A0A0C; --fg: #F2F2F4; --muted: #9C9DA4; --faint: #6E6F76; --rule: #1E1F24; --band: #111216;
+  --win: #17181D; --win-rule: #26272E; --win-bar: #1B1C22; --hl: rgba(160, 130, 255, 0.2); --accent: #A98BFF;
+  --media: #0B0F16; --media-ink: #F5F7FA; --media-muted: rgba(245, 247, 250, 0.78);
+  --nav-bg: rgba(255, 255, 255, 0.07); --nav-ink: #F5F7FA; --nav-rule: rgba(255, 255, 255, 0.1);
+  --btn-bg: #FFFFFF; --btn-ink: #0A0A0C; --btn-hover: #E9ECF2;
+  --btn2-bg: rgba(255, 255, 255, 0.1); --btn2-ink: #F5F7FA; --btn2-rule: rgba(255, 255, 255, 0.14); --btn2-hover: rgba(255, 255, 255, 0.16);
+  color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.6;
+  padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 0; -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+
+/* ---------- Top panel ---------- */
+.hero {
+  position: relative; border-radius: 24px; background: var(--media); color: var(--media-ink);
+  display: grid; justify-items: center; text-align: center; padding: 132px 20px 72px;
+}
+.nav {
+  position: absolute; top: 14px; left: 14px; right: 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  height: 56px; padding: 0 8px 0 18px; border-radius: 999px;
+  background: var(--nav-bg); color: var(--nav-ink); box-shadow: inset 0 0 0 1px var(--nav-rule); text-align: left;
+}
+.brand { display: inline-flex; align-items: center; text-decoration: none; }
+.logo {
+  display: block; height: 22px; aspect-ratio: 525 / 120; background-color: currentColor;
+  -webkit-mask: url("../../logo.svg") center / contain no-repeat; mask: url("../../logo.svg") center / contain no-repeat;
+}
+.nav-mid { display: flex; gap: 32px; font-size: 0.875rem; }
+.nav-mid a, .nav-end a.plain { text-decoration: none; opacity: 0.8; }
+.nav-mid a:hover, .nav-end a.plain:hover, .nav-mid a[aria-current] { opacity: 1; }
+.nav-end { display: flex; align-items: center; gap: 20px; font-size: 0.875rem; }
+.pill { text-decoration: none; background: var(--btn-bg); color: var(--btn-ink); padding: 9px 16px; border-radius: 999px; font-weight: 500; }
+@media (max-width: 760px) { .nav-mid, .nav-end a.plain { display: none; } }
+h1 { margin: 0; max-width: 16ch; font-weight: 400; font-size: clamp(2.4rem, 5vw, 4.25rem); line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
+.lede { margin: 22px 0 0; max-width: 40rem; text-wrap: balance; font-size: clamp(1.05rem, 1.35vw, 1.2rem); color: var(--media-muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 32px; }
+.btn { display: inline-flex; align-items: center; text-decoration: none; font-size: 1rem; font-weight: 500; line-height: 1; padding: 15px 28px; border-radius: 14px; transition: background-color 160ms ease; }
+.btn-light { background: var(--btn-bg); color: var(--btn-ink); }
+.btn-light:hover { background: var(--btn-hover); }
+.btn-glass { background: var(--btn2-bg); color: var(--btn2-ink); box-shadow: inset 0 0 0 1px var(--btn2-rule); }
+.btn-glass:hover { background: var(--btn2-hover); }
+
+/* ---------- A value and what it rests on ---------- */
+.shown { max-width: 860px; margin: 56px auto 0; border-radius: 16px; background: var(--win); box-shadow: inset 0 0 0 1px var(--win-rule); overflow: hidden; }
+.shown-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; box-sizing: border-box; padding: 0 18px; background: var(--win-bar); border-bottom: 1px solid var(--win-rule); font-size: 0.8125rem; color: var(--muted); }
+.shown-top { display: grid; grid-template-columns: auto 1fr; gap: 6px 28px; align-items: baseline; padding: 22px 22px 6px; }
+.shown-top .figure { grid-row: span 2; font-size: 2.75rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.shown-top .what { font-weight: 500; }
+.shown-top .when { font-size: 0.875rem; color: var(--muted); }
+.shown blockquote { margin: 0; padding: 14px 22px; border-top: 1px solid var(--win-rule); }
+.shown blockquote p { margin: 0; color: var(--fg); }
+.shown blockquote footer { margin-top: 6px; font-size: 0.8125rem; color: var(--muted); }
+.shown blockquote mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1px 0; }
+@media (max-width: 600px) { .shown-top { grid-template-columns: 1fr; } .shown-top .figure { grid-row: auto; } }
+
+/* ---------- Reading column ---------- */
+main { max-width: 760px; margin: 0 auto; padding: 40px clamp(4px, 3vw, 24px) 96px; }
+h2 { margin: 72px 0 0; font-weight: 400; font-size: clamp(1.6rem, 2.4vw, 2.1rem); line-height: 1.15; letter-spacing: -0.03em; scroll-margin-top: 24px; }
+h3 { margin: 40px 0 0; font-weight: 500; font-size: 1.0625rem; letter-spacing: -0.01em; scroll-margin-top: 24px; }
+p, ul { margin: 14px 0 0; }
+p, li { color: var(--muted); }
+p strong, li strong { color: var(--fg); font-weight: 500; }
+ul { padding-left: 1.2em; }
+li + li { margin-top: 6px; }
+main a { text-decoration-color: var(--faint); text-underline-offset: 3px; }
+main a:hover { text-decoration-color: currentColor; }
+code { font-family: var(--mono); font-size: 0.875em; background: var(--band); padding: 0.15em 0.4em; border-radius: 6px; color: var(--fg); }
+pre {
+  margin: 16px 0 0; padding: 16px 18px; border-radius: 14px; background: var(--band); overflow-x: auto;
+  font-family: var(--mono); font-size: 0.8125rem; line-height: 1.65; color: var(--fg); tab-size: 2;
+}
+pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+pre .dim { color: var(--faint); }
+pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1px 0; }
+.ways { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 1px; background: var(--rule); border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--rule); }
+.ways li { margin: 0; background: var(--bg); padding: 16px 20px; display: grid; grid-template-columns: 11rem 1fr; gap: 16px; align-items: baseline; }
+.ways a { color: var(--fg); font-weight: 500; text-decoration: none; }
+.ways a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 600px) { .ways li { grid-template-columns: 1fr; gap: 2px; } }
+.table { margin: 20px 0 0; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+th { text-align: left; font-weight: 500; color: var(--fg); padding: 10px 16px 10px 0; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+td { vertical-align: top; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--rule); color: var(--muted); }
+td:first-child { white-space: nowrap; color: var(--fg); }
+td:last-child, th:last-child { padding-right: 0; }
+
+.footer { max-width: 1160px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 28px clamp(4px, 3vw, 40px) 36px; font-size: 0.875rem; color: var(--muted); border-top: 1px solid var(--rule); }
+.footer .brand { color: var(--fg); }
+.footer .logo { height: 18px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.footer-links a { text-decoration: none; }
+.footer-links a:hover { color: var(--fg); }
+</style>
+</head>
+<body>
+<header class="hero">
+  <nav class="nav">
+    <a class="brand" href="../../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
+    <div class="nav-mid">
+      <a href="../../#how">How it works</a>
+      <a href="../../filings/">Filings</a>
+      <a href="./" aria-current="page">Features</a>
+      <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
+      <a href="../../task-design-lookahead-bias.pdf">Paper</a>
+    </div>
+    <div class="nav-end">
+      <a class="plain" href="https://github.com/Implied-Capital/Stated">GitHub</a>
+      <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
+    </div>
+  </nav>
+  <h1>Organic revenue growth, read from the filings.</h1>
+  <p class="lede">How fast each Russell 1000 company's revenue grew in its latest quarter, without currency, acquisitions and disposals, or an extra week. One value per company and quarter, each with the sentences it was read from. Free to use, with no key and no sign-up.</p>
+  <div class="actions">
+    <a class="btn btn-light" href="#all">Download everything</a>
+    <a class="btn btn-glass" href="#one">One company</a>
+  </div>
+</header>
+
+<div class="shown" aria-label="One value and the passages it rests on">
+  <div class="shown-bar"><span>Procter &amp; Gamble · quarter ended September 30, 2026</span><span>company_reported</span></div>
+  <div class="shown-top">
+    <span class="figure">4.0%</span>
+    <span class="what">Organic revenue growth, year over year</span>
+    <span class="when">Could be known from October 22, 2026, 20:10 UTC, when the SEC accepted the 10-Q</span>
+  </div>
+  <blockquote><p><mark>Organic sales, which exclude the impacts of foreign exchange and acquisitions and divestitures, also increased four percent</mark></p><footer>Results release, exhibit 99.1 of the 8-K accepted October 22, 2026</footer></blockquote>
+  <blockquote><p><mark>Net sales were $23.3 billion, an increase of $890 million, or 4.0%, versus the prior year period.</mark></p><footer>10-Q accepted October 22, 2026</footer></blockquote>
+  <blockquote><p><mark>On October 1, 2026, the Company completed the acquisition of Thorne</mark>, a premium wellness and supplement brand</p><footer>10-Q · completed after the quarter ended, so nothing is removed for it</footer></blockquote>
+</div>
+
+<main>
+  <p>Reported revenue growth mixes what a business did with what happened to it: a currency moved, a company was bought, a quarter ran fourteen weeks. Companies say so in their results, each in its own words and its own table, and many give an organic figure of their own that leaves out something different from the next company's. No field in a financial statement holds it.</p>
+  <p>This feature is that figure on one definition for every company. A language model read each company's results release and its 10-Q or 10-K as of each date, with nothing newer in view, and recorded the number together with the passages it rests on. It describes what the filings said. It forecasts nothing.</p>
+
+  <ul class="ways">
+    <li><a href="#all">Everything</a><span>One Parquet file: a row per company and date the value changed.</span></li>
+    <li><a href="#one">One company</a><span>Its values as JSON, oldest first.</span></li>
+    <li><a href="#defined">The definition</a><span>The instructions the reader followed, word for word.</span></li>
+  </ul>
+
+  <h2 id="all">Everything</h2>
+<pre class="wrap">https://data.statedlabs.com/features/organic_revenue_growth/values.parquet</pre>
+<pre>import pandas as pd
+
+growth = pd.read_parquet("https://data.statedlabs.com/features/organic_revenue_growth/values.parquet")
+row = growth[growth["cik"] == "0000080424"].iloc[-1]
+print(row["company"], row["period"], row["value"], row["basis"])
+print(row["evidence"][0]["quote"])</pre>
+  <div class="table">
+    <table>
+      <thead><tr><th>Column</th><th>Type</th><th></th></tr></thead>
+      <tbody>
+        <tr><td><code>cik</code></td><td>string</td><td>The filer's SEC number, ten digits. Match companies on this; it is the same number the <a href="../../filings/">filings</a> carry.</td></tr>
+        <tr><td><code>company</code></td><td>string</td><td>The filer's name as the latest filing the value cites gives it: the name in use then, never a later one.</td></tr>
+        <tr><td><code>tickers</code></td><td>list of strings</td><td>Its tickers on that filing's day. Tickers change and are reused, so treat them as labels.</td></tr>
+        <tr><td><code>date</code></td><td>date</td><td>The date the reading is as of. The reader saw only filings accepted by the end of this day.</td></tr>
+        <tr><td><code>available</code></td><td>timestamp, UTC</td><td>When the SEC accepted the latest filing the value rests on: the moment from which it could be known.</td></tr>
+        <tr><td><code>period</code></td><td>string</td><td>The fiscal quarter described, in the company's own calendar, as <code>FY2026Q2</code>.</td></tr>
+        <tr><td><code>value</code></td><td>number</td><td>Organic revenue growth against the same quarter a year earlier, as a fraction: <code>0.04</code> is 4%. Empty when no quarterly results were visible, or the company had no revenue a year earlier.</td></tr>
+        <tr><td><code>basis</code></td><td>string</td><td>How the value was arrived at, <a href="#basis">one of five</a>.</td></tr>
+        <tr><td><code>text</code></td><td>string</td><td>The reader's account: reported growth, each effect removed and where it is stated, anything left in.</td></tr>
+        <tr><td><code>evidence</code></td><td>list</td><td>Each passage the value rests on: <code>quote</code>, <code>start_byte</code> and <code>end_byte</code> within the filing's Markdown, the filing's <code>form</code>, <code>document</code>, <code>accession</code> and <code>accepted</code> time, its <code>source</code> on sec.gov and its <code>path</code> here.</td></tr>
+        <tr><td><code>definition</code></td><td>string</td><td>The ID of the definition the reader followed.</td></tr>
+        <tr><td><code>written</code></td><td>timestamp, UTC</td><td>When the reading was made.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Rows are ordered by company, then date. Between a company's rows nothing changed, so a daily series is a forward fill. <code>release.json</code> names the last date covered.</p>
+
+  <h2 id="one">One company</h2>
+  <p><code>companies/&lt;CIK&gt;.json</code> holds one company's rows, oldest first, with the same fields.</p>
+<pre class="wrap">curl https://data.statedlabs.com/features/organic_revenue_growth/companies/0000080424.json</pre>
+<pre>{
+ "cik": "0000080424",
+ "company": "PROCTER &amp; GAMBLE Co",
+ "tickers": ["PG"],
+ "feature": "organic_revenue_growth",
+ "values": [
+  {
+   "date": "2026-10-22",
+   "available": "2026-10-22T20:10:33Z",
+   "period": "FY2027Q1",
+   "value": 0.04,
+   "basis": "company_reported",
+   "text": "P&amp;G organic revenue growth for fiscal Q1 2027 (July to September 2026), year over year: 4.0%, as the company reports it …",
+   "evidence": [
+    {
+     "form": "8-K",
+     "document": "EX-99.1",
+     "accepted": "2026-10-22T11:02:49Z",
+     "source": "https://www.sec.gov/Archives/edgar/data/80424/000008042426000250/fy2627q1jas8-kexhibit991.htm",
+     "path": "edgar/data/80424/000008042426000250/fy2627q1jas8-kexhibit991.htm.md",
+     "quote": "Organic sales, which exclude the impacts of foreign exchange and acquisitions and divestitures, also increased four percent",
+     "start_byte": 2613,
+     "end_byte": 2736
+    }
+   ]
+  }
+ ]
+}</pre>
+  <p>Add a passage's <code>path</code> to <code>https://data.statedlabs.com/</code> to fetch the filing it comes from, and its bytes <code>start_byte</code> to <code>end_byte</code> are the quote.</p>
+
+  <h2 id="defined">The definition</h2>
+  <p>The year-over-year change in a company's total revenue for its latest reported fiscal quarter, with three effects taken out and no others:</p>
+  <ul>
+    <li><strong>Currency.</strong> The translation into the reporting currency of revenue earned in other currencies.</li>
+    <li><strong>Businesses bought or sold.</strong> Revenue of a business acquired less than twelve months before is removed from the current quarter, and revenue of one sold or exited from both. Only a deal completed by the quarter's last day counts.</li>
+    <li><strong>An extra week.</strong> When the quarter has a week more or fewer than the same quarter a year earlier.</li>
+  </ul>
+  <p>Price, volume and mix all stay in. Where a company states its own organic figure that excludes exactly these, it is used as given. Where its figure also leaves out something else, such as a product line or fuel pass-through, that is added back when the filings give its size. Where it states none, the value is built from reported growth and each effect the filings quantify.</p>
+  <p><code>definition.json</code> holds the full instructions as the reader was given them. They were written before any value and are the same for every company and date.</p>
+  <h3 id="basis">How each value was arrived at</h3>
+  <div class="table">
+    <table>
+      <thead><tr><th><code>basis</code></th><th></th></tr></thead>
+      <tbody>
+        <tr><td><code>company_reported</code></td><td>The company states a total-company figure excluding exactly the effects that apply, and it was used as given.</td></tr>
+        <tr><td><code>assembled</code></td><td>Built from disclosed pieces, and every effect the filings say moved revenue was quantified.</td></tr>
+        <tr><td><code>unadjusted</code></td><td>The filings quantify none of the three effects and attribute no part of the change to any, so it is reported growth.</td></tr>
+        <tr><td><code>partly_adjusted</code></td><td>The filings say an effect moved revenue without giving its size, so the value still contains it. <code>text</code> names the effect.</td></tr>
+        <tr><td><code>not_determinable</code></td><td>Results are visible but the company had no revenue a year earlier, so the value is empty.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>A model can use <code>basis</code> to weight or filter: a <code>partly_adjusted</code> value for a company that just closed a large acquisition is closer to reported growth than to organic.</p>
+
+  <h2 id="time">Point in time</h2>
+  <p>Each value was read as of its <code>date</code>, from filings the SEC had accepted by then and nothing later. A value appears on the day a company's results release, 10-Q or 10-K arrives, and stands until the next one. Use <code>available</code>, not <code>date</code>, to decide what was known when: a release accepted at 4:05 pm in New York carries that day's date and was not public during that day's session.</p>
+  <p>The readings were made in December 2026, by a model that may know of events after the dates it was reading for. The task is built to give that knowledge nowhere to go: it asks what the filings say, with each number tied to a quoted passage, and never for a forecast or a judgment. <a href="../../task-design-lookahead-bias.pdf">Our paper</a> measures how much task design of this kind limits lookahead bias.</p>
+  <p>The companies are the index's members month by month, not today's list, so a company that left the index during the period is here. <code>members.json</code> gives the months each company was a member, for keeping a backtest to the companies in the index on each day.</p>
+
+  <h2 id="covered">What is covered</h2>
+  <p>Every domestic SEC filer that was a member of the Russell 1000 at any time from December 2025, with a value from December 1, 2025 on. Earlier years will be added.</p>
+
+  <h2 id="limits">Known limits</h2>
+  <ul>
+    <li>A model read the filings, and a model can misread. Every value comes with its passages so that any one can be checked, and the definition leaves the reader as little judgment as we could manage. Read twice independently, most values come out the same; the largest differences were in quarters with a large acquisition, where one reading removed it and the other did not.</li>
+    <li>The value is only as good as the disclosure. A company that says an acquisition added to revenue without saying how much gets <code>partly_adjusted</code>, and its value still contains the acquisition.</li>
+    <li>Growth from a small base is large: a company that has just begun to earn revenue, or has absorbed a business many times its size without giving its contribution, can show growth of thousands of percent. The values are as read and are not capped.</li>
+    <li>A results release that the <a href="../../filings/">filings set</a> does not hold, such as an exhibit filed as a scan, cannot be read. The value then arrives with the 10-Q or 10-K.</li>
+    <li>Companies that file only foreign forms (20-F, 40-F, 6-K) are not covered.</li>
+  </ul>
+
+  <h2 id="license">License</h2>
+  <p>The values, the readers' accounts and the compiled set are released under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: use them for anything, with credit to Stated. The quoted passages are from public documents in the SEC's EDGAR system, and each links back to the original on sec.gov.</p>
+  <p>This is a description of what companies disclosed, not investment advice. Not affiliated with or endorsed by the U.S. Securities and Exchange Commission or FTSE Russell. Russell 1000 is a trademark of its owner and is used here only to say which companies are covered.</p>
+</main>
+
+<footer class="footer">
+  <a class="brand" href="../../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
+  <nav class="footer-links" aria-label="Footer">
+    <a href="../../#how">How it works</a>
+    <a href="../../filings/">Filings</a>
+    <a href="./">Features</a>
+    <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
+    <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
+  </nav>
+  <span>Feature data · CC BY 4.0</span>
+</footer>
+</body>
+</html>
