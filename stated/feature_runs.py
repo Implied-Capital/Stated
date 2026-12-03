@@ -98,12 +98,19 @@ def derive_features(db_path: str | Path, subject_ids, *, author_id: str, start: 
 def run_features(db_path: str | Path, features, subject_ids, *, harness, workers: int = 1,
                  start: str | None = None, end: str | None = None, author_id: str | None = None,
                  max_sessions: int | None = None, session_minutes: float = 20, skip_unchanged: bool = True,
-                 on_result=lambda result: None) -> FeatureRun:
+                 forms=(), items=(), on_result=lambda result: None) -> FeatureRun:
     """Run the pending dates of `features` over `subject_ids` from `start` to `end`, as pending_work reads
     them, with up to `workers` subjects at a time and at most `max_sessions` agent sessions. At each of a
     subject's dates, in order, a feature that has a value and no new document about the subject since it
     was last read is confirmed without a session, unless `skip_unchanged` is False; the others share one
-    session. A usage limit is waited out and the session tried again."""
+    session. With `forms` or `items`, only a document whose `form` is one of the forms, or whose `items` (an
+    8-K's) include one of the items, counts as new: a run of a feature that only such documents can change
+    opens no session for the others, and a later session is not told of them as new. They are read from
+    the documents' attributes, never from their text.
+    A usage limit is waited out and the session tried again."""
+    forms, items = _names(forms, "forms"), _names(items, "items")
+    if (forms or items) and not skip_unchanged:
+        raise ValueError("forms and items choose the documents that count as new, so they need skip_unchanged")
     if not isinstance(workers, int) or isinstance(workers, bool) or not 1 <= workers <= 32:
         raise ValueError("workers must be an integer from 1 to 32")
     if max_sessions is not None and (not isinstance(max_sessions, int) or max_sessions < 1):
@@ -142,7 +149,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         for day, definitions_due in sorted(due[subject_id].items()):
             if skip_unchanged:
                 definitions_due = _confirm_unchanged(db_path, subject_id, names[subject_id], day, definitions_due,
-                                                     f"{author}/no-new-documents", report)
+                                                     f"{author}/no-new-documents", report, forms, items)
             if not definitions_due:
                 continue
             if not claim():
@@ -168,18 +175,31 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     return FeatureRun(tuple(d.key for d in definitions), tuple(results), remaining, tuple(derived))
 
 
-def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, definitions, author: str, report):
+def _names(values, name: str) -> tuple[str, ...]:
+    values = (values,) if isinstance(values, str) else tuple(values)
+    if any(not isinstance(value, str) or not value.strip() for value in values):
+        raise ValueError(f"{name} must be nonblank strings")
+    return values
+
+
+def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, definitions, author: str, report,
+                       forms: tuple[str, ...] = (), items: tuple[str, ...] = ()):
     """Confirm, without a session, each definition whose latest value about the subject was last read on or
     after the latest publication date of a document about it and whose latest reading has not expired by the
-    date; return the definitions that need a session."""
+    date; return the definitions that need a session. With `forms` or `items`, only the documents they name
+    are counted."""
     from .features import _latest
     left = []
     with RecordStore(db_path, as_of=day) as db:
         published = db._db.execute(
             f"""SELECT max(substr(json_extract(s.attributes, '$.published'), 1, 10)) FROM records s
                 JOIN links a ON a.from_key = s.record_key
-                WHERE s.kind = 'Source' AND a.relation = 'about' AND a.to_key = ? AND {db._seen('s')}""",
-            (db._record_key(subject_id),)).fetchone()[0]
+                WHERE s.kind = 'Source' AND a.relation = 'about' AND a.to_key = ? AND {db._seen('s')}
+                  AND (? OR json_extract(s.attributes, '$.form') IN (SELECT value FROM json_each(?))
+                       OR EXISTS (SELECT 1 FROM json_each(s.attributes, '$.items')
+                                  WHERE value IN (SELECT value FROM json_each(?))))""",
+            (db._record_key(subject_id), not (forms or items), json.dumps(forms), json.dumps(items))).fetchone()[0]
+        counted = "document about the subject" + (" of the forms and items this run counts" if forms or items else "")
         for definition in definitions:
             latest = _latest(db, definition.id, subject_id)
             if latest is None:
@@ -194,7 +214,7 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
                 continue
             db.confirm_value(latest.id, author_id=author, expires=expires)
             report(SessionResult(subject_id, subject, day, (definition.key,), True,
-                                 f"No new document about the subject since {read_on}; confirmed {latest.id}.", False))
+                                 f"No new {counted} since {read_on}; confirmed {latest.id}.", False))
     return left
 
 
