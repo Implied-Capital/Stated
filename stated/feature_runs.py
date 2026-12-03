@@ -303,6 +303,12 @@ READING = ("Run every command as `stated ...` by itself, with no path or variabl
            "heading or a term such as \"Results of Operations\"), and `stated source-text SOURCE_ID --start-byte N "
            "--end-byte M` reads a range, at most 20,000 bytes at a time.")
 
+# Two things the document list already settles, which a session otherwise argues itself out of: the cutoff and
+# the subject each document is about are applied by the store before the list is made.
+LISTED = ("Every document listed below is about the subject and was public by the cutoff. Do not set one aside "
+          "because it carries another name, since a subject is often filed under an older or newer name than "
+          "the one above, or because a date printed in it is later than the cutoff.")
+
 
 def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, documents: str, latest=None) -> str:
     """Everything a session needs to start reading: each definition in full, its latest value about the subject
@@ -345,7 +351,7 @@ def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, d
             "Each feature's definition and its latest value about the subject follow in full. They and the "
             "document list below are current as of this session, so do not look them up again; start by reading "
             "the documents." + (" `search-documents` is off in this run: read each document with `source-text`."
-                                 if reranker_off() else "") + " " + READING + "\n\n" + "\n\n".join(blocks)
+                                 if reranker_off() else "") + " " + LISTED + " " + READING + "\n\n" + "\n\n".join(blocks)
             + f"\n\n{documents}\n\n{writing}\n\n"
             f"For each feature, write its value for this subject as of {day}, or, if its latest value still holds, "
             f"confirm it. Use author_id \"{author}\". Finish with one line per feature: its key, then the value's "
