@@ -109,6 +109,24 @@ class FeatureRunTests(unittest.TestCase):
             check = db._db.execute("SELECT author_id FROM feature_checks").fetchall()
             self.assertEqual({row[0] for row in check}, {"feature-run/fake/no-new-documents"})
 
+    def test_a_session_is_given_the_definition_and_latest_value_it_would_otherwise_look_up(self):
+        harness, _, _ = self.run_with({})
+        prompts = {(s, d): prompt for s, d, *_, prompt in harness.calls}
+        first, later = prompts[(self.a, "2023-01-02")], prompts[(self.a, "2023-01-09")]
+        with RecordStore(self.path, as_of="2023-01-08") as db:
+            definition = db.read_feature("runnable")
+            earliest = _latest(db, definition.id, self.a)
+        for prompt in (first, later):
+            self.assertIn("Value type: number, min 0, max 1.", prompt)
+            self.assertIn("Instructions:\nThe runnable share.", prompt)
+            self.assertIn(f'"feature": "{definition.id}", "key": "runnable"', prompt)  # The write call, filled in.
+            self.assertIn(f'"to_id": "{self.a}", "relation": "about"', prompt)
+        self.assertIn("Latest value about the subject: none", first)
+        self.assertNotIn("stated confirm", first)
+        self.assertIn(f"Latest value about the subject: Variable {earliest.id}, as of 2023-01-02, value 0.5", later)
+        self.assertIn(f'"to_id": "{earliest.id}", "relation": "updates"', later)
+        self.assertIn(f"stated confirm {earliest.id} --input -", later)
+
     def test_a_session_is_told_which_documents_are_new(self):
         self.source(self.a, "2022-12-30")
         self.source(self.a, "2023-01-12")

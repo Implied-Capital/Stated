@@ -17,6 +17,7 @@ After a subject's sessions, its derived features are computed mechanically, date
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 import sys
@@ -233,7 +234,8 @@ def _session(db_path: Path, definitions, subject_id: str, subject: str, day: str
     env = os.environ | {"STATED_DB": str(db_path), "STATED_AS_OF": day, "STATED_FETCH": "0",
                         "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
     documents = _new_documents(db_path, definitions, subject_id, day)
-    prompt = _prompt(definitions, subject_id, subject, day, author, documents)
+    prompt = _prompt(definitions, subject_id, subject, day, author, documents,
+                     _latest_values(db_path, definitions, subject_id, day))
     while True:
         try:
             with tempfile.TemporaryDirectory() as folder:
@@ -255,12 +257,63 @@ def _session(db_path: Path, definitions, subject_id: str, subject: str, day: str
     return SessionResult(subject_id, subject, day, tuple(d.key for d in definitions), not undone, detail[:2000], True)
 
 
-def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, documents: str) -> str:
+def _latest_values(db_path: Path, definitions, subject_id: str, day: str) -> list:
+    """Each definition's latest value about the subject as the date sees it, or None, in the definitions' order."""
+    from .features import _latest
+    with RecordStore(db_path, as_of=day) as db:
+        return [_latest(db, definition.id, subject_id) for definition in definitions]
+
+
+def _value_type(definition) -> str:
+    if definition.type == "category":
+        return "category, one of " + ", ".join(definition.categories or ())
+    limits = [f"{name} {limit}" for name, limit in (("min", definition.min), ("max", definition.max))
+              if limit is not None]
+    return definition.type + "".join(f", {part}" for part in
+                                     ([f"units {definition.units}"] if definition.units else []) + limits)
+
+
+def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, documents: str, latest=None) -> str:
+    """Everything a session needs to start reading: each definition in full, its latest value about the subject
+    in full or that there is none, the documents to read, and the calls that write or confirm a value, with this
+    session's IDs filled in. A session that has to look any of this up spends a model call on each lookup."""
+    latest = latest or [None] * len(definitions)
     listed = "\n".join(f"- {d.key} (definition {d.id})" for d in definitions)
-    return (f"Use the stated-state skill for each feature below, one at a time. This session is at the cutoff "
-            f"{day}: every `stated` command reads and writes as of that date. `stated feature ID` shows a "
-            f"feature's instructions.\n\nSubject: {subject} (Entity {subject_id}).\nFeatures:\n{listed}\n\n"
-            f"{documents}\n\n"
+    blocks, variables, links = [], [], []
+    for definition, value in zip(definitions, latest):
+        if value is None:
+            held = "Latest value about the subject: none, so write a new Variable."
+        else:
+            held = (f"Latest value about the subject: Variable {value.id}, as of {value.as_of}, value "
+                    f"{json.dumps(value.attributes.get('value'))}, period "
+                    f"{json.dumps(value.attributes.get('period'))}. Its text: {' '.join(value.text.split())}")
+        blocks.append(f"### {definition.key}\nValue type: {_value_type(definition)}.\n{held}\n"
+                      f"Instructions:\n{definition.instructions.strip()}")
+        attributes = {"feature": definition.id, "key": definition.key, "value": "VALUE"} | (
+            {"units": definition.units} if definition.units else {}) | {"period": "PERIOD"}
+        variables.append(json.dumps({"ref": definition.key, "kind": "Variable", "text": "WHAT THE READING RESTS ON",
+                                     "attributes": attributes}))
+        links.append(json.dumps({"from_id": definition.key, "to_id": subject_id, "relation": "about"}))
+        links.append(json.dumps({"from_id": definition.key, "to_id": "FINDING_REF", "relation": "depends_on"}))
+        if value is not None:
+            links.append(json.dumps({"from_id": definition.key, "to_id": value.id, "relation": "updates"}))
+    confirm = [f"stated confirm {value.id} --input - <<< '{json.dumps({'author_id': author})}'"
+               for value in latest if value is not None]
+    writing = (
+        "Write new values in one `stated contribute --input -` call that holds the Findings you read them from, "
+        "each with `attributes` {\"basis\": \"disclosed\" or \"inference\"} and `citations` [{\"source_id\", "
+        "\"quote\"}] quoting the passage exactly, and every new Variable with its links. The whole call commits or "
+        f"nothing does. Its shape, with this session's IDs:\n{{\"author_id\": {json.dumps(author)},\n \"records\": "
+        "[FINDINGS,\n  " + ",\n  ".join(variables) + "],\n \"links\": [FINDING LINKS about THE ENTITY,\n  "
+        + ",\n  ".join(links) + "]}\nA `value` is JSON of the feature's type, or null."
+        + ("\nTo confirm a latest value whose reading is unchanged, do not write it again:\n" + "\n".join(confirm)
+           if confirm else ""))
+    return (f"Use the stated-state skill for each feature below. This session is at the cutoff "
+            f"{day}: every `stated` command reads and writes as of that date.\n\n"
+            f"Subject: {subject} (Entity {subject_id}).\nFeatures:\n{listed}\n\n"
+            "Each feature's definition and its latest value about the subject follow in full. They and the "
+            "document list below are current as of this session, so do not look them up again; start by reading "
+            "the documents.\n\n" + "\n\n".join(blocks) + f"\n\n{documents}\n\n{writing}\n\n"
             f"For each feature, write its value for this subject as of {day}, or, if its latest value still holds, "
             f"confirm it. Use author_id \"{author}\". Finish with one line per feature: its key, then the value's "
             f"ID and value, or the confirmed value's ID.")
