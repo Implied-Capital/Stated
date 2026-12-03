@@ -13,7 +13,7 @@ You need Python 3.12 or later built against SQLite 3.51.3 or later with FTS5 (`p
 
 ```bash
 brew install pipx
-pipx install "stated[cli] @ git+https://github.com/zmccormick7/Stated.git"
+pipx install "stated[cli] @ git+https://github.com/Implied-Capital/Stated.git"
 stated ui
 ```
 
