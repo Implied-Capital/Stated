@@ -27,6 +27,7 @@ import time
 
 from .store import RecordStore
 from .harness import HarnessError, UsageLimit
+from .reranking import reranker_off
 
 RETRY_MINUTES = 15  # How long to wait at a usage limit when the harness does not say when it resets.
 NEW_DOCUMENTS = 20  # How many of the documents a session has to read its prompt lists.
@@ -333,7 +334,8 @@ def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, d
             f"Subject: {subject} (Entity {subject_id}).\nFeatures:\n{listed}\n\n"
             "Each feature's definition and its latest value about the subject follow in full. They and the "
             "document list below are current as of this session, so do not look them up again; start by reading "
-            "the documents.\n\n" + "\n\n".join(blocks) + f"\n\n{documents}\n\n{writing}\n\n"
+            "the documents." + (" `search-documents` is off in this run: read each document with `source-text`."
+                                 if reranker_off() else "") + "\n\n" + "\n\n".join(blocks) + f"\n\n{documents}\n\n{writing}\n\n"
             f"For each feature, write its value for this subject as of {day}, or, if its latest value still holds, "
             f"confirm it. Use author_id \"{author}\". Finish with one line per feature: its key, then the value's "
             f"ID and value, or the confirmed value's ID.")

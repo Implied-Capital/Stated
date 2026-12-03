@@ -122,6 +122,7 @@ class FeatureRunTests(unittest.TestCase):
             self.assertIn(f'"feature": "{definition.id}", "key": "runnable"', prompt)  # The write call, filled in.
             self.assertIn(f'"to_id": "{self.a}", "relation": "about"', prompt)
         self.assertIn("Latest value about the subject: none", first)
+        self.assertNotIn("`search-documents` is off", first)
         self.assertNotIn("stated confirm", first)
         self.assertIn(f"Latest value about the subject: Variable {earliest.id}, as of 2023-01-02, value 0.5", later)
         self.assertIn(f'"to_id": "{earliest.id}", "relation": "updates"', later)
@@ -148,6 +149,10 @@ class FeatureRunTests(unittest.TestCase):
             self.run_with({}, items=["2.02"])
         with self.assertRaisesRegex(ValueError, "nonblank"):
             self.run_with({}, skip_unchanged=True, forms=[""])
+
+    def test_a_run_with_the_reranker_off_tells_its_sessions_search_is_off(self):
+        with mock.patch.dict("os.environ", {"STATED_RERANKER": "0"}):
+            self.assertIn("`search-documents` is off in this run", self.run_with({})[0].calls[0][-1])
 
     def test_a_session_is_told_which_documents_are_new(self):
         self.source(self.a, "2022-12-30")

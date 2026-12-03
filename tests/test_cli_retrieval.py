@@ -69,6 +69,14 @@ class CLIRetrievalTests(unittest.TestCase):
         self.assertEqual((endpoint, payload["query"], payload["top_n"]), ("v1/rerank", "Grid", 3))
         return {"results": [{"index": i, "relevance_score": score(documents[i])} for i in reversed(range(3))]}
 
+    def test_search_is_refused_without_a_paid_call_when_the_reranker_is_off(self):
+        with patch.dict(os.environ, {"STATED_RERANKER": "0"}), \
+                patch("stated.reranking.urlopen", side_effect=AssertionError("no call")) as called:
+            error = self.call("Grid", "--source-id", self.source.id, status=1)
+        self.assertIn("STATED_RERANKER=0", error["error"])
+        self.assertIn("source-text", error["error"])
+        called.assert_not_called()
+
     def test_question_runs_full_pipeline_by_default_and_preserves_citations(self):
         for model in (None, *OpenRouterReranker.MODELS):
             with self.subTest(model=model), patch.dict(os.environ):

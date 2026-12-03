@@ -20,6 +20,12 @@ class ScoredSegment:
     score: float
 
 
+def reranker_off() -> bool:
+    """Whether the environment turns scoring off (STATED_RERANKER=0). Document search needs scores to cut
+    excerpts, so it is refused then, and a reader goes to the documents themselves."""
+    return os.environ.get("STATED_RERANKER", "").strip() == "0"
+
+
 class Reranker(ABC):
     @abstractmethod
     def _score(self, query: str, segments: tuple[SourceSegment, ...]) -> Sequence[float]:
