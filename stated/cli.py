@@ -12,7 +12,7 @@ from .context import OpenRouterContextWriter, write_document_context
 from .fetch import contact, fetch_page, pdf_text
 from .store import RecordStore
 from .embedding import embed_source, embedder_from_environment
-from .reranking import OpenRouterReranker
+from .reranking import OpenRouterReranker, reranker_off
 from .retrieval import retrieve
 
 
@@ -357,6 +357,9 @@ def _embed_passages(db, source_id):
 
 
 def _search_documents(db, options):
+    if reranker_off():
+        raise ValueError("document search is off here (STATED_RERANKER=0), so no passage is scored: read a document "
+                         "with `source-text SOURCE_ID` and find a passage in it with `locate SOURCE_ID \"WORDS\"`")
     try:
         import tiktoken
     except ImportError:
