@@ -484,6 +484,67 @@ def derive(store, subject_id: str, *, author_id: str) -> tuple[Derived, ...]:
     return tuple(results)
 
 
+@dataclass(frozen=True)
+class ValuePage:
+    values: tuple[dict, ...]
+    has_more: bool  # Pass the last value's `id` as `after` for the next page.
+
+
+def values(store, feature: str, *, entity_id: str | None = None, start: str | None = None,
+           end: str | None = None, limit: int = 1000, after: str | None = None) -> ValuePage:
+    """Every value of one feature definition with the evidence it rests on, one row per value: the subject, the
+    date it is as of, the value with its units and period, the text of the reading, the value it `updates`, and
+    under `evidence` each passage quoted by a Finding it `depends_on` (or by the value itself), with the cited
+    Source's attributes. Ordered by subject, then date. What a publisher needs to hand the feature on."""
+    definition = read(store, feature)
+    for name, value in (("start", start), ("end", end)):
+        if value is not None:
+            _day(value, name)
+    if type(limit) is not int or not 1 <= limit <= 1000:
+        raise ValueError("limit must be an integer from 1 to 1000")
+    entity_key = None if entity_id is None else store._record_key(entity_id)
+    order = "e.text, e.record_key, v.as_of, v.record_key"
+    rows = store._db.execute(
+        f"""SELECT v.record_key, v.id, v.text, v.attributes, v.as_of, v.updated_at, v.created_by,
+                   e.id AS entity_id, e.text AS entity, e.record_key AS entity_key
+            FROM records v JOIN links a ON a.from_key = v.record_key AND a.relation = 'about'
+            JOIN records e ON e.record_key = a.to_key AND e.kind = 'Entity'
+            WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') = ?
+              AND (? IS NULL OR e.record_key = ?) AND (? IS NULL OR v.as_of >= ?) AND (? IS NULL OR v.as_of <= ?)
+              AND {store._seen('v')} AND {store._seen('a', link=True)}
+            ORDER BY {order}""",
+        (definition.id, entity_key, entity_key, start, start, end, end)).fetchall()
+    if after is not None:
+        after = store.resolve_id(after)
+        position = next((i for i, row in enumerate(rows) if row["id"] == after), None)
+        if position is None:
+            raise ValueError(f"{after} is not a value this export lists")
+        rows = rows[position + 1:]
+    page, out = rows[:limit], []
+    for row in page:
+        attributes = json.loads(row["attributes"])
+        linked = store._db.execute(
+            f"""SELECT l.relation, t.id, t.kind, t.attributes FROM links l JOIN records t ON t.record_key = l.to_key
+                WHERE l.from_key = ? AND l.relation IN ('depends_on', 'updates') AND {store._seen('l', link=True)}
+                ORDER BY l.link_key""", (row["record_key"],)).fetchall()
+        cited = [(row["id"], attributes)] + [(t["id"], json.loads(t["attributes"])) for t in linked
+                                             if t["relation"] == "depends_on" and t["kind"] == "Finding"]
+        evidence = []
+        for record_id, held in cited:
+            for citation in held.get("citations") or ():
+                source = store._db.execute("SELECT attributes FROM records WHERE id = ? AND kind = 'Source'",
+                                           (citation.get("source_id"),)).fetchone()
+                evidence.append({"record_id": record_id, "basis": held.get("basis"), **citation,
+                                 "source": json.loads(source[0]) if source else None})
+        out.append({"id": row["id"], "feature": definition.id, "key": definition.key,
+                    "entity_id": row["entity_id"], "entity": row["entity"], "date": row["as_of"],
+                    "value": attributes.get("value"), "units": attributes.get("units"),
+                    "period": attributes.get("period"), "text": row["text"],
+                    "updates": next((t["id"] for t in linked if t["relation"] == "updates"), None),
+                    "written": row["updated_at"], "author": row["created_by"], "evidence": evidence})
+    return ValuePage(tuple(out), len(rows) > limit)
+
+
 def selected(store, features) -> dict[str, FeatureDefinition]:
     """Definitions by ID: each named by key (its current definition) or ID, or every current one; one per key."""
     if features is None:

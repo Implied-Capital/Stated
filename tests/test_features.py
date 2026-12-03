@@ -35,6 +35,40 @@ class FeatureDefinitionTests(unittest.TestCase):
             links=[{"from_id": "v", "to_id": self.market.id, "relation": "about"}] + (
                 [{"from_id": "v", "to_id": held.id, "relation": "updates"}] if held else [])).records["v"]
 
+    def test_values_are_exported_one_to_a_row_with_the_passages_they_rest_on(self):
+        source = self.db.ingest_source(description="Annual report", document_text="Runnable funding was 40% of deposits.",
+                                       author_id="setup", attributes={"published": "2023-02-01", "form": "10-K"})
+        made = self.db.contribute(author_id="agent", records=[
+            {"ref": "f", "kind": "Finding", "text": "Runnable funding was 40%.", "attributes": {"basis": "disclosed"},
+             "citations": [{"source_id": source.id, "quote": "40% of deposits"}]},
+            {"ref": "v", "kind": "Variable", "text": "From the annual report.",
+             "attributes": {"key": self.funding.key, "feature": self.funding.id, "value": 0.4, "period": "FY2022"}}],
+            links=[{"from_id": "v", "to_id": self.market.id, "relation": "about"},
+                   {"from_id": "v", "to_id": "f", "relation": "depends_on"}]).records
+        later = self.value(self.funding, 0.5)  # Updates the first, and rests on nothing quoted.
+        self.value(self.dividend, "cut")       # Another feature's value is not in this one's export.
+        page = self.db.feature_values(self.funding.key)
+        first, second = page.values
+        self.assertEqual((page.has_more, [v["id"] for v in page.values]), (False, [made["v"].id, later.id]))
+        self.assertEqual({k: first[k] for k in ("key", "entity_id", "entity", "date", "value", "period", "text", "updates")},
+                         {"key": self.funding.key, "entity_id": self.market.id, "entity": self.market.text,
+                          "date": made["v"].as_of, "value": 0.4, "period": "FY2022", "text": "From the annual report.",
+                          "updates": None})
+        (quoted,) = first["evidence"]
+        self.assertEqual((quoted["record_id"], quoted["basis"], quoted["source_id"], quoted["quote"]),
+                         (made["f"].id, "disclosed", source.id, "40% of deposits"))
+        self.assertEqual((quoted["end_byte"] - quoted["start_byte"], quoted["source"]["form"]), (15, "10-K"))
+        self.assertEqual((second["updates"], second["evidence"]), (made["v"].id, []))
+        # Pages continue after the last value seen; one subject, a date range or an unknown cursor narrow or refuse.
+        head = self.db.feature_values(self.funding.key, limit=1)
+        self.assertEqual((head.has_more, len(head.values)), (True, 1))
+        self.assertEqual([v["id"] for v in self.db.feature_values(self.funding.key, after=head.values[0]["id"]).values],
+                         [later.id])
+        self.assertEqual(self.db.feature_values(self.funding.key, end="2000-01-01").values, ())
+        self.assertEqual(len(self.db.feature_values(self.funding.key, entity_id=self.market.id).values), 2)
+        with self.assertRaisesRegex(ValueError, "not a value this export lists"):
+            self.db.feature_values(self.funding.key, after=self.market.id)
+
     def test_a_subject_has_one_value_of_a_feature_as_of_a_date(self):
         record = {"kind": "Variable", "text": self.funding.key,
                   "attributes": {"key": self.funding.key, "feature": self.funding.id, "value": 0.4}}

@@ -138,6 +138,14 @@ def _parser():
     command("schedule-feature", "schedule_feature",
             "Set the dates a value of a feature is due for each subject, or clear them with every null.", "feature",
             payload="every (day, weekday, week, month, quarter or null), start (a date)")
+    exported = command("values", "feature_values",
+                       "Export every value of one feature with its evidence, one row per value: subject, date, value, "
+                       "period, text and each quoted passage with its Source's attributes.", "feature")
+    exported.add_argument("--entity", dest="entity_id", help="Only this Entity.")
+    exported.add_argument("--from", dest="start", metavar="DATE", help="Only values dated on or after this.")
+    exported.add_argument("--to", dest="end", metavar="DATE", help="Only values dated on or before this.")
+    exported.add_argument("--limit", type=int, default=1000)
+    exported.add_argument("--after", metavar="VALUE_ID", help="Continue after this value, the last of the page before.")
     todo = command("pending", "pending_work",
                    "List the scheduled dates on which a subject has neither a value of the feature nor a check.", "feature")
     todo.add_argument("--subject", dest="subject_ids", action="append", default=[], metavar="ENTITY_ID",
