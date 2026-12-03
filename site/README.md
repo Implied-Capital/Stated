@@ -4,10 +4,12 @@
 
 `filings/index.html` is the guide to the free set of SEC filings as Markdown, at `/filings/`: how to fetch one filing by address, find a company's filings, or download everything, with the columns, what is covered and the licence. It is one static file in the landing page's manner, and borrows `logo.svg` and the icons from this folder. Its example is the parser's real output for a table in Apple's 2024 annual report, beside the same rows as filed. The data sits in a public bucket, not in this repository; every address on the page starts with the bucket's public address, which is written out in full each time so it can be replaced in one pass when the data moves to its own domain.
 
+`features/organic-revenue-growth/index.html` is the guide to the first published feature, organic revenue growth read from the filings, at `/features/organic-revenue-growth/`: what it measures, how to fetch one company or everything, the columns, how each value was arrived at, point-in-time use, what is covered and its limits. It takes its styles from the filings page. Its example is a real row of the published set, Procter & Gamble's quarter ended September 30, 2026, with three of the passages it rests on. The data sits in the same public bucket, under `features/organic_revenue_growth/`. All three pages link to it as Features.
+
 The icons sit beside it. `favicon.svg` and `favicon.ico` (16, 32 and 48 px) use a cut of the mark for small sizes, with the gap between the blocks widened to whole pixels so it stays open; the SVG turns light when the browser is in dark mode. `apple-touch-icon.png` (180 px) uses the mark unchanged.
 
 `task-design-lookahead-bias.pdf` is the paper "Describe, Don't Predict: Task Design as a Lever for Controlling Lookahead Bias" (December 2026), linked from the header of both pages and from the backtests section. `describe-dont-predict.pdf` is the earlier note "Describe, Don't Predict: LLM Agents as Point-in-Time State Builders" (Nov 4, 2026); no page links it now, and it stays at its address for links already shared.
 
-`robots.txt` lets every crawler and agent read the whole site, and `sitemap.xml` names its two pages. The file is there so a fetcher that asks for it first gets a plain yes; without it the host answers that request with an error now and then, which a careful fetcher takes as a no.
+`robots.txt` lets every crawler and agent read the whole site, and `sitemap.xml` names its three pages. The file is there so a fetcher that asks for it first gets a plain yes; without it the host answers that request with an error now and then, which a careful fetcher takes as a no.
 
 The companies, filings and values in the page's examples are illustrative.
