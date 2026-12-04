@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Qualitative data as point-in-time features for systematic strategies: signals an LLM reads from what companies publish, each value with the passages it rests on and the time it could first be known. Free to use.">
-<title>Features · Stated</title>
+<meta name="description" content="Features we have already defined and run with Stated, ready to download: point in time, each value with the passages it rests on and the time it could first be known. Free to use.">
+<title>Off-the-shelf features · Stated</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -75,16 +75,20 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 .nav-end { display: flex; align-items: center; gap: 20px; font-size: 0.875rem; }
 .pill { text-decoration: none; background: var(--btn-bg); color: var(--btn-ink); padding: 9px 16px; border-radius: 999px; font-weight: 500; }
 @media (max-width: 760px) { .nav-mid, .nav-end a.plain { display: none; } }
-h1 { margin: 0; max-width: 17ch; font-weight: 400; font-size: clamp(2.6rem, 5.6vw, 4.9rem); line-height: 1.03; letter-spacing: -0.035em; text-wrap: balance; }
+h1 { margin: 0; max-width: 20ch; font-weight: 400; font-size: clamp(2.6rem, 5.6vw, 4.9rem); line-height: 1.03; letter-spacing: -0.035em; text-wrap: balance; }
 .lede { margin: 24px 0 0; max-width: 39rem; text-wrap: balance; font-size: clamp(1.05rem, 1.35vw, 1.2rem); color: var(--media-muted); }
 .btn { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-size: 1rem; font-weight: 500; line-height: 1; padding: 15px 26px; border-radius: 14px; transition: background-color 160ms ease; }
 .btn-light { background: var(--btn-bg); color: var(--btn-ink); }
 .btn-light:hover { background: var(--btn-hover); }
+.btn-line { box-shadow: inset 0 0 0 1px var(--rule); color: var(--fg); }
+.btn-line:hover { background: var(--band); }
+.own-get { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .btn small { font: 400 12px var(--mono); opacity: 0.6; }
 
 /* ---------- The page's two parts: the features, then what holds for every one of them ---------- */
 .part { max-width: 1160px; margin: 0 auto; padding: clamp(64px, 8vw, 112px) clamp(4px, 3vw, 40px) 0; }
 .part:last-of-type { padding-bottom: clamp(72px, 9vw, 128px); }
+.part.own a { text-decoration: none; }
 .label { margin: 0; font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint); }
 .statement { margin: 22px 0 0; color: var(--fg); max-width: 27em; font-size: clamp(1.5rem, 2.5vw, 2.25rem); line-height: 1.26; letter-spacing: -0.026em; text-wrap: pretty; }
 .statement .quiet { color: var(--faint); }
@@ -174,13 +178,13 @@ td:last-child, th:last-child { padding-right: 0; }
       <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
     </div>
   </nav>
-  <h1>Qualitative data as point-in-time features.</h1>
-  <p class="lede">Signals an LLM reads from what companies publish, date by date, for systematic strategies. Every value carries the sentences it rests on and the time it could first be known. Free to use, with no key and no sign-up.</p>
+  <h1>Off-the-shelf features.</h1>
+  <p class="lede">Stated is for defining features of your own. These are ones we have already defined and run, ready to drop into a model: point in time, with the sentences behind every value. Free to use, with no key and no sign-up.</p>
 </header>
 
 <section class="part" id="features">
-  <p class="label">Features</p>
-  <p class="statement">A feature is one fact about a company, on one definition for every company. An LLM reads what was public about each company as of each date, with nothing newer in view, and records the value with the passages behind it. <span class="quiet">It describes what the documents said. It forecasts nothing.</span></p>
+  <p class="label">Ready to use</p>
+  <p class="statement">Each is built the way you would build your own: a definition written like a brief to an analyst, then agents reading what was public about every company as of each date, with nothing newer in view. <span class="quiet">They describe what the documents said. They forecast nothing.</span></p>
 
   <article class="feature" id="organic-revenue-growth">
     <div class="feature-top">
@@ -268,8 +272,8 @@ td:last-child, th:last-child { padding-right: 0; }
 </section>
 
 <section class="part" id="every">
-  <p class="label">Every feature</p>
-  <p class="statement">Each feature comes as the same files with the same columns, and is used point in time the same way.</p>
+  <p class="label">Using them</p>
+  <p class="statement">Every feature here comes as the same files with the same columns, and is used point in time the same way.</p>
 
   <div class="sheet">
     <div class="row" id="fetch">
@@ -317,7 +321,7 @@ print(row["evidence"][0]["quote"])</pre>
             </tbody>
           </table>
         </div>
-        <p>A feature can add columns of its own, described with it above. Rows are ordered by company, then date. Between a company's rows nothing changed, so a daily series is a forward fill.</p>
+        <p>A feature can add columns of its own, described on its card above. Rows are ordered by company, then date. Between a company's rows nothing changed, so a daily series is a forward fill.</p>
       </div>
     </div>
 
@@ -373,6 +377,15 @@ print(row["evidence"][0]["quote"])</pre>
         <p>These are descriptions of what companies disclosed, not investment advice. Not affiliated with or endorsed by the U.S. Securities and Exchange Commission or FTSE Russell. Russell 1000 is a trademark of its owner and is used here only to say which companies are covered.</p>
       </div>
     </div>
+  </div>
+</section>
+
+<section class="part own">
+  <p class="label">Not here yet</p>
+  <p class="statement">If the feature you need is not on this page, define it. Stated is open source and runs on the AI agents you already use.</p>
+  <div class="own-get">
+    <a class="btn btn-light" href="../#how">How it works</a>
+    <a class="btn btn-line" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
   </div>
 </section>
 
