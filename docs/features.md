@@ -133,7 +133,7 @@ JSON
 
 `stated state --feature uninsured_share --from 2021-01-01 --to 2023-12-31` then gives each bank's values at the start of the range and at every date one changed, from its first value on.
 
-The [oil and gas example](examples/oil-and-gas/) goes through every step on real filings: 31 producers, three features, weekly over 2023 and 2024.
+The [oil and gas example](examples/oil-and-gas/) goes through every step on real filings: 18 producers, three features, weekly from January 2025 to December 2026, on the hosted base layer.
 
 ## Not built yet
 
