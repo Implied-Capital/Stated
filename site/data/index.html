@@ -239,7 +239,7 @@ The following table shows net sales by category for 2024, 2023 and 2022 (dollars
     </div>
 
     <details open id="one">
-      <summary>One filing</summary>
+      <summary>Fetch one filing</summary>
       <div class="folded">
   <p>A document's address is the SEC's own path for it, under our host, with <code>.md</code> added.</p>
 <pre class="wrap"><span class="dim">https://www.sec.gov/Archives/</span>edgar/data/320193/000032019324000123/aapl-20240928.htm
@@ -303,7 +303,7 @@ ORDER BY accepted;</pre>
       </div>
     </details>
     <details id="all">
-      <summary>Everything, and the columns</summary>
+      <summary>Download everything</summary>
       <div class="folded">
   <p>The whole set is one Parquet file per form and year of filing, one row per document, ordered by the time the SEC accepted it. <code>release.json</code> names every file and the last filing date covered.</p>
 <pre>filings/10-K/2016.parquet … 2026.parquet
@@ -317,6 +317,11 @@ release.json</pre>
 reports = pd.read_parquet("https://data.statedlabs.com/filings/10-K/2024.parquet")
 row = reports.iloc[0]
 print(row["company"], row["accepted"], len(row["text"]))</pre>
+      </div>
+    </details>
+    <details id="columns">
+      <summary>Columns</summary>
+      <div class="folded">
   <div class="table">
     <table>
       <thead><tr><th>Column</th><th>Type</th><th></th></tr></thead>
