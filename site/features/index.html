@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Organic revenue growth for Russell 1000 companies, read from their SEC filings: one value per company and quarter, each with the passages it was read from and the time it could first be known. Free to use.">
-<title>Organic revenue growth · Stated</title>
-<link rel="icon" href="../../favicon.ico" sizes="32x32">
-<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="description" content="Point-in-time features for Russell 1000 companies, read from their SEC filings: each value with the passages it was read from and the time it could first be known. Free to use.">
+<title>Features · Stated</title>
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
@@ -67,7 +67,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 .brand { display: inline-flex; align-items: center; text-decoration: none; }
 .logo {
   display: block; height: 22px; aspect-ratio: 525 / 120; background-color: currentColor;
-  -webkit-mask: url("../../logo.svg") center / contain no-repeat; mask: url("../../logo.svg") center / contain no-repeat;
+  -webkit-mask: url("../logo.svg") center / contain no-repeat; mask: url("../logo.svg") center / contain no-repeat;
 }
 .nav-mid { display: flex; gap: 32px; font-size: 0.875rem; }
 .nav-mid a, .nav-end a.plain { text-decoration: none; opacity: 0.8; }
@@ -75,7 +75,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 .nav-end { display: flex; align-items: center; gap: 20px; font-size: 0.875rem; }
 .pill { text-decoration: none; background: var(--btn-bg); color: var(--btn-ink); padding: 9px 16px; border-radius: 999px; font-weight: 500; }
 @media (max-width: 760px) { .nav-mid, .nav-end a.plain { display: none; } }
-h1 { margin: 0; max-width: 16ch; font-weight: 400; font-size: clamp(2.4rem, 5vw, 4.25rem); line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
+h1 { margin: 0; max-width: 18ch; font-weight: 400; font-size: clamp(2.4rem, 5vw, 4.25rem); line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
 .lede { margin: 22px 0 0; max-width: 40rem; text-wrap: balance; font-size: clamp(1.05rem, 1.35vw, 1.2rem); color: var(--media-muted); }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 32px; }
 .btn { display: inline-flex; align-items: center; text-decoration: none; font-size: 1rem; font-weight: 500; line-height: 1; padding: 15px 28px; border-radius: 14px; transition: background-color 160ms ease; }
@@ -85,7 +85,7 @@ h1 { margin: 0; max-width: 16ch; font-weight: 400; font-size: clamp(2.4rem, 5vw,
 .btn-glass:hover { background: var(--btn2-hover); }
 
 /* ---------- A value and what it rests on ---------- */
-.shown { max-width: 860px; margin: 56px auto 0; border-radius: 16px; background: var(--win); box-shadow: inset 0 0 0 1px var(--win-rule); overflow: hidden; }
+.shown { margin: 24px 0 0; border-radius: 16px; background: var(--win); box-shadow: inset 0 0 0 1px var(--win-rule); overflow: hidden; }
 .shown-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; box-sizing: border-box; padding: 0 18px; background: var(--win-bar); border-bottom: 1px solid var(--win-rule); font-size: 0.8125rem; color: var(--muted); }
 .shown-top { display: grid; grid-template-columns: auto 1fr; gap: 6px 28px; align-items: baseline; padding: 22px 22px 6px; }
 .shown-top .figure { grid-row: span 2; font-size: 2.75rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
@@ -139,51 +139,56 @@ td:last-child, th:last-child { padding-right: 0; }
 <body>
 <header class="hero">
   <nav class="nav">
-    <a class="brand" href="../../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
+    <a class="brand" href="../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
     <div class="nav-mid">
-      <a href="../../#how">How it works</a>
-      <a href="../../filings/">Filings</a>
+      <a href="../#how">How it works</a>
+      <a href="../filings/">Filings</a>
       <a href="./" aria-current="page">Features</a>
       <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
-      <a href="../../task-design-lookahead-bias.pdf">Paper</a>
+      <a href="../task-design-lookahead-bias.pdf">Paper</a>
     </div>
     <div class="nav-end">
       <a class="plain" href="https://github.com/Implied-Capital/Stated">GitHub</a>
       <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
     </div>
   </nav>
-  <h1>Organic revenue growth, read from the filings.</h1>
-  <p class="lede">How fast each Russell 1000 company's revenue grew in its latest quarter, without currency, acquisitions and disposals, or an extra week. One value per company and quarter, each with the sentences it was read from. Free to use, with no key and no sign-up.</p>
+  <h1>Features read from the filings.</h1>
+  <p class="lede">What each Russell 1000 company's filings said as of each date, as values a systematic model can use. Every value comes with the sentences it was read from and the time it could first be known. Free to use, with no key and no sign-up.</p>
   <div class="actions">
-    <a class="btn btn-light" href="#all">Download everything</a>
-    <a class="btn btn-glass" href="#one">One company</a>
+    <a class="btn btn-light" href="#features">See the features</a>
+    <a class="btn btn-glass" href="#fetch">Fetch one</a>
   </div>
 </header>
 
-<div class="shown" aria-label="One value and the passages it rests on">
-  <div class="shown-bar"><span>Procter &amp; Gamble · quarter ended September 30, 2026</span><span>company_reported</span></div>
-  <div class="shown-top">
-    <span class="figure">4.0%</span>
-    <span class="what">Organic revenue growth, year over year</span>
-    <span class="when">Could be known from October 22, 2026, 20:10 UTC, when the SEC accepted the 10-Q</span>
-  </div>
-  <blockquote><p><mark>Organic sales, which exclude the impacts of foreign exchange and acquisitions and divestitures, also increased four percent</mark></p><footer>Results release, exhibit 99.1 of the 8-K accepted October 22, 2026</footer></blockquote>
-  <blockquote><p><mark>Net sales were $23.3 billion, an increase of $890 million, or 4.0%, versus the prior year period.</mark></p><footer>10-Q accepted October 22, 2026</footer></blockquote>
-  <blockquote><p><mark>On October 1, 2026, the Company completed the acquisition of Thorne</mark>, a premium wellness and supplement brand</p><footer>10-Q · completed after the quarter ended, so nothing is removed for it</footer></blockquote>
-</div>
-
 <main>
-  <p>Reported revenue growth mixes what a business did with what happened to it: a currency moved, a company was bought, a quarter ran fourteen weeks. Companies say so in their results, each in its own words and its own table, and many give an organic figure of their own that leaves out something different from the next company's. No field in a financial statement holds it.</p>
-  <p>This feature is that figure on one definition for every company. A language model read each company's results release and its 10-Q or 10-K as of each date, with nothing newer in view, and recorded the number together with the passages it rests on. It describes what the filings said. It forecasts nothing.</p>
+  <p>Much of what a company's results say is in no field of a financial statement. It is in a sentence of the release or a table in the 10-Q, in each company's own words. A feature is one such fact on one definition for every company: a language model read each company's <a href="../filings/">filings</a> as of each date, with nothing newer in view, and recorded the value together with the passages it rests on.</p>
+  <p>A feature describes what the filings said. It forecasts nothing.</p>
 
-  <ul class="ways">
-    <li><a href="#all">Everything</a><span>One Parquet file: a row per company and date the value changed.</span></li>
-    <li><a href="#one">One company</a><span>Its values as JSON, oldest first.</span></li>
-    <li><a href="#defined">The definition</a><span>The instructions the reader followed, word for word.</span></li>
-  </ul>
+  <h2 id="features">Features</h2>
+  <div class="table">
+    <table>
+      <thead><tr><th>Feature</th><th>What it says</th><th>Key</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#organic-revenue-growth">Organic revenue growth</a></td><td>How fast revenue grew in the latest quarter against a year earlier, without currency, businesses bought or sold, or an extra week. From December 2025, updated every weekday.</td><td><code>organic_revenue_growth</code></td></tr>
+      </tbody>
+    </table>
+  </div>
 
-  <h2 id="all">Everything</h2>
-<pre class="wrap">https://data.statedlabs.com/features/organic_revenue_growth/values.parquet</pre>
+  <h2 id="fetch">Fetching a feature</h2>
+  <p>Every feature is a folder of the same files, under its key:</p>
+<pre class="wrap">https://data.statedlabs.com/features/&lt;key&gt;/</pre>
+  <div class="table">
+    <table>
+      <thead><tr><th>File</th><th></th></tr></thead>
+      <tbody>
+        <tr><td><code>values.parquet</code></td><td>Everything: a row per company and date the value changed.</td></tr>
+        <tr><td><code>companies/&lt;CIK&gt;.json</code></td><td>One company's rows, oldest first, with the same fields.</td></tr>
+        <tr><td><code>definition.json</code></td><td>The instructions the reader followed, word for word, and the value's type.</td></tr>
+        <tr><td><code>members.json</code></td><td>The months each company was in the index.</td></tr>
+        <tr><td><code>release.json</code></td><td>The first and last date covered.</td></tr>
+      </tbody>
+    </table>
+  </div>
 <pre>import pandas as pd
 
 growth = pd.read_parquet("https://data.statedlabs.com/features/organic_revenue_growth/values.parquet")
@@ -194,25 +199,22 @@ print(row["evidence"][0]["quote"])</pre>
     <table>
       <thead><tr><th>Column</th><th>Type</th><th></th></tr></thead>
       <tbody>
-        <tr><td><code>cik</code></td><td>string</td><td>The filer's SEC number, ten digits. Match companies on this; it is the same number the <a href="../../filings/">filings</a> carry.</td></tr>
+        <tr><td><code>cik</code></td><td>string</td><td>The filer's SEC number, ten digits. Match companies on this; it is the same number the <a href="../filings/">filings</a> carry.</td></tr>
         <tr><td><code>company</code></td><td>string</td><td>The filer's name as the latest filing the value cites gives it: the name in use then, never a later one.</td></tr>
         <tr><td><code>tickers</code></td><td>list of strings</td><td>Its tickers on that filing's day. Tickers change and are reused, so treat them as labels.</td></tr>
         <tr><td><code>date</code></td><td>date</td><td>The date the reading is as of. The reader saw only filings accepted by the end of this day.</td></tr>
         <tr><td><code>available</code></td><td>timestamp, UTC</td><td>When the SEC accepted the latest filing the value rests on: the moment from which it could be known.</td></tr>
-        <tr><td><code>period</code></td><td>string</td><td>The fiscal quarter described, in the company's own calendar, as <code>FY2026Q2</code>.</td></tr>
-        <tr><td><code>value</code></td><td>number</td><td>Organic revenue growth against the same quarter a year earlier, as a fraction: <code>0.04</code> is 4%. Empty when no quarterly results were visible, or the company had no revenue a year earlier.</td></tr>
-        <tr><td><code>basis</code></td><td>string</td><td>How the value was arrived at, <a href="#basis">one of five</a>.</td></tr>
-        <tr><td><code>text</code></td><td>string</td><td>The reader's account: reported growth, each effect removed and where it is stated, anything left in.</td></tr>
+        <tr><td><code>period</code></td><td>string</td><td>The fiscal period described, in the company's own calendar, as <code>FY2026Q2</code>.</td></tr>
+        <tr><td><code>value</code></td><td>by feature</td><td>The value, of the type the feature's definition gives. Empty when the filings visible on the date do not give it.</td></tr>
+        <tr><td><code>text</code></td><td>string</td><td>The reader's account of how it arrived at the value and where each part is stated.</td></tr>
         <tr><td><code>evidence</code></td><td>list</td><td>Each passage the value rests on: <code>quote</code>, <code>start_byte</code> and <code>end_byte</code> within the filing's Markdown, the filing's <code>form</code>, <code>document</code>, <code>accession</code> and <code>accepted</code> time, its <code>source</code> on sec.gov and its <code>path</code> here.</td></tr>
         <tr><td><code>definition</code></td><td>string</td><td>The ID of the definition the reader followed.</td></tr>
         <tr><td><code>written</code></td><td>timestamp, UTC</td><td>When the reading was made.</td></tr>
       </tbody>
     </table>
   </div>
-  <p>Rows are ordered by company, then date. Between a company's rows nothing changed, so a daily series is a forward fill. <code>release.json</code> names the last date covered.</p>
-
-  <h2 id="one">One company</h2>
-  <p><code>companies/&lt;CIK&gt;.json</code> holds one company's rows, oldest first, with the same fields.</p>
+  <p>A feature can add columns of its own, described with it below. Rows are ordered by company, then date. Between a company's rows nothing changed, so a daily series is a forward fill.</p>
+  <p>One company's file looks like this:</p>
 <pre class="wrap">curl https://data.statedlabs.com/features/organic_revenue_growth/companies/0000080424.json</pre>
 <pre>{
  "cik": "0000080424",
@@ -244,7 +246,26 @@ print(row["evidence"][0]["quote"])</pre>
 }</pre>
   <p>Add a passage's <code>path</code> to <code>https://data.statedlabs.com/</code> to fetch the filing it comes from, and its bytes <code>start_byte</code> to <code>end_byte</code> are the quote.</p>
 
-  <h2 id="defined">The definition</h2>
+  <h2 id="time">Point in time</h2>
+  <p>Each value was read as of its <code>date</code>, from filings the SEC had accepted by then and nothing later. A value appears on the day a filing that changes it arrives, and stands until the next one. Use <code>available</code>, not <code>date</code>, to decide what was known when: a release accepted at 4:05 pm in New York carries that day's date and was not public during that day's session.</p>
+  <p>Values for past dates were read after the fact, by a model that may know of events after the dates it was reading for. The task is built to give that knowledge nowhere to go: it asks what the filings say, with each number tied to a quoted passage, and never for a forecast or a judgment. <a href="../task-design-lookahead-bias.pdf">Our paper</a> measures how much task design of this kind limits lookahead bias.</p>
+  <p>The companies are the index's members month by month, not today's list, so a company that left the index during the period is here. <code>members.json</code> gives the months each company was a member, for keeping a backtest to the companies in the index on each day.</p>
+
+  <h2 id="organic-revenue-growth">Organic revenue growth</h2>
+  <p>Reported revenue growth mixes what a business did with what happened to it: a currency moved, a company was bought, a quarter ran fourteen weeks. Many companies give an organic figure of their own, each leaving out something different from the next. This is that figure on one definition for every company, under the key <code>organic_revenue_growth</code>.</p>
+  <div class="shown" aria-label="One value and the passages it rests on">
+    <div class="shown-bar"><span>Procter &amp; Gamble · quarter ended September 30, 2026</span><span>company_reported</span></div>
+    <div class="shown-top">
+      <span class="figure">4.0%</span>
+      <span class="what">Organic revenue growth, year over year</span>
+      <span class="when">Could be known from October 22, 2026, 20:10 UTC, when the SEC accepted the 10-Q</span>
+    </div>
+    <blockquote><p><mark>Organic sales, which exclude the impacts of foreign exchange and acquisitions and divestitures, also increased four percent</mark></p><footer>Results release, exhibit 99.1 of the 8-K accepted October 22, 2026</footer></blockquote>
+    <blockquote><p><mark>Net sales were $23.3 billion, an increase of $890 million, or 4.0%, versus the prior year period.</mark></p><footer>10-Q accepted October 22, 2026</footer></blockquote>
+    <blockquote><p><mark>On October 1, 2026, the Company completed the acquisition of Thorne</mark>, a premium wellness and supplement brand</p><footer>10-Q · completed after the quarter ended, so nothing is removed for it</footer></blockquote>
+  </div>
+
+  <h3 id="defined">The definition</h3>
   <p>The year-over-year change in a company's total revenue for its latest reported fiscal quarter, with three effects taken out and no others:</p>
   <ul>
     <li><strong>Currency.</strong> The translation into the reporting currency of revenue earned in other currencies.</li>
@@ -252,8 +273,10 @@ print(row["evidence"][0]["quote"])</pre>
     <li><strong>An extra week.</strong> When the quarter has a week more or fewer than the same quarter a year earlier.</li>
   </ul>
   <p>Price, volume and mix all stay in. Where a company states its own organic figure that excludes exactly these, it is used as given. Where its figure also leaves out something else, such as a product line or fuel pass-through, that is added back when the filings give its size. Where it states none, the value is built from reported growth and each effect the filings quantify.</p>
-  <p><code>definition.json</code> holds the full instructions as the reader was given them. They were written before any value and are the same for every company and date.</p>
-  <h3 id="basis">How each value was arrived at</h3>
+  <p><code>value</code> is a fraction: <code>0.04</code> is 4%. It is empty when no quarterly results were visible, or the company had no revenue a year earlier. <code>definition.json</code> holds the full instructions as the reader was given them. They were written before any value and are the same for every company and date.</p>
+
+  <h3 id="basis">Its own column: <code>basis</code></h3>
+  <p>How each value was arrived at, one of five:</p>
   <div class="table">
     <table>
       <thead><tr><th><code>basis</code></th><th></th></tr></thead>
@@ -268,33 +291,28 @@ print(row["evidence"][0]["quote"])</pre>
   </div>
   <p>A model can use <code>basis</code> to weight or filter: a <code>partly_adjusted</code> value for a company that just closed a large acquisition is closer to reported growth than to organic.</p>
 
-  <h2 id="time">Point in time</h2>
-  <p>Each value was read as of its <code>date</code>, from filings the SEC had accepted by then and nothing later. A value appears on the day a company's results release, 10-Q or 10-K arrives, and stands until the next one. Use <code>available</code>, not <code>date</code>, to decide what was known when: a release accepted at 4:05 pm in New York carries that day's date and was not public during that day's session.</p>
-  <p>The readings were made in December 2026, by a model that may know of events after the dates it was reading for. The task is built to give that knowledge nowhere to go: it asks what the filings say, with each number tied to a quoted passage, and never for a forecast or a judgment. <a href="../../task-design-lookahead-bias.pdf">Our paper</a> measures how much task design of this kind limits lookahead bias.</p>
-  <p>The companies are the index's members month by month, not today's list, so a company that left the index during the period is here. <code>members.json</code> gives the months each company was a member, for keeping a backtest to the companies in the index on each day.</p>
+  <h3 id="covered">What is covered</h3>
+  <p>Every domestic SEC filer that was a member of the Russell 1000 at any time from December 2025, with a value from December 1, 2025 on. Earlier years will be added. A value appears on the day a company's results release, 10-Q or 10-K arrives, and new values are added every weekday, within hours of the day's last filing.</p>
 
-  <h2 id="covered">What is covered</h2>
-  <p>Every domestic SEC filer that was a member of the Russell 1000 at any time from December 2025, with a value from December 1, 2025 on. Earlier years will be added. New values are added every weekday, within hours of the day's last filing.</p>
-
-  <h2 id="limits">Known limits</h2>
+  <h3 id="limits">Known limits</h3>
   <ul>
     <li>A model read the filings, and a model can misread. Every value comes with its passages so that any one can be checked, and the definition leaves the reader as little judgment as we could manage. Read twice independently, most values come out the same; the largest differences were in quarters with a large acquisition, where one reading removed it and the other did not.</li>
     <li>The value is only as good as the disclosure. A company that says an acquisition added to revenue without saying how much gets <code>partly_adjusted</code>, and its value still contains the acquisition.</li>
     <li>Growth from a small base is large: a company that has just begun to earn revenue, or has absorbed a business many times its size without giving its contribution, can show growth of thousands of percent. The values are as read and are not capped.</li>
-    <li>A results release that the <a href="../../filings/">filings set</a> does not hold, such as an exhibit filed as a scan, cannot be read. The value then arrives with the 10-Q or 10-K.</li>
+    <li>A results release that the <a href="../filings/">filings set</a> does not hold, such as an exhibit filed as a scan, cannot be read. The value then arrives with the 10-Q or 10-K.</li>
     <li>Companies that file only foreign forms (20-F, 40-F, 6-K) are not covered.</li>
   </ul>
 
   <h2 id="license">License</h2>
-  <p>The values, the readers' accounts and the compiled set are released under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: use them for anything, with credit to Stated. The quoted passages are from public documents in the SEC's EDGAR system, and each links back to the original on sec.gov.</p>
-  <p>This is a description of what companies disclosed, not investment advice. Not affiliated with or endorsed by the U.S. Securities and Exchange Commission or FTSE Russell. Russell 1000 is a trademark of its owner and is used here only to say which companies are covered.</p>
+  <p>The values, the readers' accounts and the compiled sets are released under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: use them for anything, with credit to Stated. The quoted passages are from public documents in the SEC's EDGAR system, and each links back to the original on sec.gov.</p>
+  <p>These are descriptions of what companies disclosed, not investment advice. Not affiliated with or endorsed by the U.S. Securities and Exchange Commission or FTSE Russell. Russell 1000 is a trademark of its owner and is used here only to say which companies are covered.</p>
 </main>
 
 <footer class="footer">
-  <a class="brand" href="../../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
+  <a class="brand" href="../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
   <nav class="footer-links" aria-label="Footer">
-    <a href="../../#how">How it works</a>
-    <a href="../../filings/">Filings</a>
+    <a href="../#how">How it works</a>
+    <a href="../filings/">Filings</a>
     <a href="./">Features</a>
     <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
     <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
