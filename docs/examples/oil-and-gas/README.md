@@ -1,66 +1,63 @@
-# Oil and gas producers, 2023–2024
+# Oil and gas producers, 2025–2026
 
-This example uses Stated to measure three things about 31 US oil and gas producers, every week of 2023 and 2024, from their SEC filings:
+This example uses Stated to measure three things about 18 US oil and gas producers, every week from January 2025 to December 2026:
 
 - how far each company's production guidance for the year has moved from the first figure it gave,
 - whether it says how much drilling inventory it has left, and
 - what share of its chief executive's annual bonus is tied to growing production or reserves.
 
-Each week's values come only from filings published by that date, and each value links to the passages it was read from. The values describe what the companies had said. They are not tested here as predictors of anything.
+It is built on the hosted [base layer](../../base-layer.md), so nothing is downloaded or indexed first: a new research folder already lists every covered company and filing, and a session fetches a filing's text when it opens it. Each week's values come only from filings published by that date, and each value links to the passages it was read from. The values describe what the companies had said. They are not tested here as predictors of anything.
 
 | File | Contents |
 | --- | --- |
-| [feature-table.csv](feature-table.csv) | The exported table, with one row per company and weekday from 2023-01-02 to 2024-12-31. |
+| [feature-table.csv](feature-table.csv) | The exported table, with one row per company and weekday from 2025-01-06 to 2026-12-01. |
 | [definitions/](definitions/) | The three feature definitions. |
-| [tools/](tools/) | The two scripts that chose the companies and downloaded their filings. |
 
 ## What the run produced
 
-The table has one row per company and weekday. Here are six of the companies on 2024-12-31:
+The table has one row per company and weekday. Here are six of the companies on 2026-12-01:
 
 | Company | production_guidance_drift | inventory_disclosure | bonus_weight_on_growth |
 | --- | --- | --- | --- |
-| Devon Energy | 1.05 | quantified | 0.1 |
-| Diamondback Energy | | quantified | 0 |
-| EQT | 0.955556 | quantified | 0 |
-| Marathon Oil | 1.010526 | stopped_quantifying | 0 |
-| Murphy Oil | 0.983696 | stopped_quantifying | 0 |
-| SM Energy | 1.022643 | described | 0.35 |
+| Antero Resources | 0.9878 | quantified | 0.25 |
+| ConocoPhillips | 0.963 | not_discussed | 0.3 |
+| Devon Energy | | described | 0.1 |
+| Diamondback Energy | 1.0752 | quantified | 0 |
+| EQT | 1.0376 | quantified | 0.1 |
+| Matador Resources | 1.0412 | quantified | |
 
-An empty cell is a null, and every null has a recorded reason. Diamondback's guidance drift is null because it revised its 2024 guidance to include its merger with Endeavor, which closed in September 2024, without saying how much Endeavor would add to the year's production.
+An empty cell is a null, and every null has a recorded reason. Devon's guidance drift is null because its 2026 guidance has included Coterra since May 2026, and Devon has not said what Coterra adds to the year's production. Matador's bonus weight is null because its proxy statement says no specific weight is applied to any one goal of its cash incentive plan.
 
-Each feature also has two date columns. `_as_of` is the date the value was written for, and `_checked` is the latest date on which it was read again or confirmed. Here is Murphy Oil's guidance drift on the days around its third-quarter 2024 earnings release, which it filed on Thursday, 2024-11-07:
+Each feature also has two date columns. `_as_of` is the date the value was written for, and `_checked` is the latest date on which it was read again or confirmed. Here is Matador's guidance drift on the days around its third-quarter 2026 earnings release, which it filed on Tuesday, 2026-11-03:
 
 | date | production_guidance_drift | production_guidance_drift_as_of | production_guidance_drift_checked |
 | --- | --- | --- | --- |
-| 2024-11-01 | 1.0 | 2024-01-29 | 2024-10-28 |
-| 2024-11-04 | 1.0 | 2024-01-29 | 2024-11-04 |
-| 2024-11-08 | 1.0 | 2024-01-29 | 2024-11-04 |
-| 2024-11-11 | 0.983696 | 2024-11-11 | 2024-11-11 |
+| 2026-10-30 | 1.0294 | 2026-10-05 | 2026-10-26 |
+| 2026-11-02 | 1.0294 | 2026-10-05 | 2026-11-02 |
+| 2026-11-06 | 1.0294 | 2026-10-05 | 2026-11-02 |
+| 2026-11-09 | 1.0412 | 2026-11-09 | 2026-11-09 |
 
-The features are read every Monday. On 2024-11-04 nothing had changed, so the value from January was confirmed. The release came out on the Thursday, and the next Monday's reading picked it up and wrote a new value.
+The features are read every Monday. On 2026-11-02 nothing had changed, so the value from October was confirmed. The release came out on the Tuesday, and the next Monday's reading picked it up and wrote a new value.
 
-## How Murphy Oil's guidance drift moved over two years
+## How Matador's guidance drift moved through 2026
 
-Each time Murphy's guidance drift changed, the new value rested on a sentence in an earnings release:
+Each time Matador's guidance drift changed, the new value rested on sentences in a release:
 
 | Value date | Value | Filing | What it says |
 | --- | --- | --- | --- |
-| 2023-01-30 | 1.000 | [Q4 2022 release](https://www.sec.gov/Archives/edgar/data/717423/000071742323000004/mur-2022q4xex991.htm), 2023-01-26 | "Full year 2023 production is expected to be in the range of 175.5 to 183.5 MBOEPD" |
-| 2023-08-07 | 1.020 | [Q2 2023 release](https://www.sec.gov/Archives/edgar/data/717423/000071742323000048/mur-2023q2xex991.htm), 2023-08-03 | Guidance raised to 180,000 to 186,000 barrels of oil equivalent per day |
-| 2023-11-06 | null | [Q3 2023 release](https://www.sec.gov/Archives/edgar/data/717423/000071742323000059/mur-2023q3xex991.htm), 2023-11-02 | Guidance raised to 185 to 187, after the sale of some Canadian assets closed |
-| 2024-01-29 | 1.000 | [Q4 2023 release](https://www.sec.gov/Archives/edgar/data/717423/000071742324000004/mur-2023q4xex991.htm), 2024-01-25 | "Full year 2024 production is expected to be in the range of 180 to 188 MBOEPD" |
-| 2024-11-11 | 0.984 | [Q3 2024 release](https://www.sec.gov/Archives/edgar/data/717423/000071742324000036/mur-2024q3xex991.htm), 2024-11-07 | Range tightened to 180 to 182 |
+| 2026-03-02 | 1.000 | [Q4 2025 release](https://www.sec.gov/Archives/edgar/data/1520006/000162828026011137/a20251231mtdr8ker-ex991.htm), 2026-02-24 | First 2026 guidance: "209,500 to 215,000 BOE per day" |
+| 2026-05-11 | 1.005 | [Q1 2026 release](https://www.sec.gov/Archives/edgar/data/1520006/000152000626000019/a20260331mtdr8ker-ex991.htm), 2026-05-06 | Range raised to 210,500 to 216,000 |
+| 2026-08-10 | 1.041 | [Q2 2026 release](https://www.sec.gov/Archives/edgar/data/1520006/000152000626000036/a20260630mtdr8ker-ex991.htm), 2026-08-05 | Range raised to 218,500 to 223,500, of which "2,500 BOE per day (57% oil) attributable to the Paloma and Ridge Runner acquisitions" |
+| 2026-10-05 | 1.029 | [Paloma closing release](https://www.sec.gov/Archives/edgar/data/1520006/000152000626000050/paloma_closingxpressxrelea.htm), 2026-10-05 | "today announced the closing of the previously announced acquisition of Paloma Permian LLC" |
+| 2026-11-09 | 1.041 | [Q3 2026 release](https://www.sec.gov/Archives/edgar/data/1520006/000152000626000055/a20260930mtdr8ker-ex991.htm), 2026-11-03 | Range raised to 223,000 to 224,000, the increase put down to third-quarter results and fourth-quarter improvements |
 
-The value is the midpoint of the latest guidance divided by the midpoint of the first guidance for the same year. The August 2023 raise took the 2023 midpoint from 179.5 to 183, a drift of 1.020. In November 2023 Murphy raised the range again, but the new figure no longer included the Canadian assets it had sold, and it never said how much those assets would have produced over the full year. The two figures could no longer be compared, so the value became null for the rest of 2023. In January 2024 the first 2024 guidance started a new year at 1.000.
+The value is the midpoint of the latest guidance divided by the midpoint of the first guidance for the same year, with the effect of a completed acquisition removed when the company says how much it contributes. In August the raised range included 2,500 barrels a day from two acquisitions that had not closed, so nothing was removed and the drift was 221,000 / 212,250 = 1.041. When Paloma closed in October, the reading took the 2,500 out: 218,500 / 212,250 = 1.029. No new guidance had been given; the value moved because a deal closed. In November the range rose again for reasons the company called organic, and the drift, still without the 2,500, returned to 1.041.
 
-The last value, 0.984 on 2024-11-11, was written by an agent session that could see only filings published by that date. Its record says, in part:
+The October value was written by an agent session that could see only filings published by 2026-10-05. Its record says, in part:
 
-> Initial guidance: 180-188 MBOEPD (midpoint 184), Q4 2023 earnings release of 2024-01-25. Latest expectation: 180-182 MBOEPD (midpoint 181), Q3 2024 earnings release of 2024-11-07; FY2024 actuals are not yet reported. No in-year acquisition or divestiture adjustment applies.
+> Latest expectation is the midpoint of the Aug 5, 2026 total production guidance, 221,000 BOE per day, less the 2,500 BOE per day the company attributes to the Paloma and Ridge Runner acquisitions, giving 218,500 BOE per day. The company does not split the 2,500 between the two deals and Ridge Runner had not closed, so the full 2,500 is removed.
 
-The value is linked to two Findings, one for each release. Each Finding cites the exact passage it was read from. The newer one cites this sentence from the Q3 2024 release:
-
-> The company is tightening its full year 2024 production range to 180 to 182 MBOEPD, consisting of approximately 50 percent oil and 55 percent liquids volumes.
+That is a judgment a reader can disagree with, and the record states it so that they can.
 
 ## What the three features measure
 
@@ -72,41 +69,44 @@ The value is linked to two Findings, one for each release. Each Finding cites th
 
 ## How to reproduce the run
 
-Start in an empty folder. Copy this example's `tools/` and `definitions/` into it, and add a file named `contact.txt` holding your name and email address, which the SEC asks every request to carry. Then run:
+Start in an empty folder and copy this example's `definitions/` into it. Then run:
 
 ```bash
-stated init --layer oil-and-gas
-mkdir edgar
-python tools/select_universe.py
-python tools/fetch_corpus.py
-stated list --kind Entity --limit 100 \
-  | python -c "import json, sys; print(*(r['id'] for r in json.load(sys.stdin)['records']), sep='\n')" > subjects.txt
+stated init --catalog --layer oil-and-gas
+for cik in 1433270 1841666 1509589 858470 895126 1163165 1658566 1090012 1539838 \
+           821189 33213 4447 1520006 797468 1486159 1792580 315852 1602065; do
+  stated list --kind Entity --where cik=$(printf '"%010d"' $cik)
+done | python -c "import json, sys
+for line in sys.stdin: print(json.loads(line)['records'][0]['id'])" > subjects.txt
 for k in production_guidance_drift inventory_disclosure bonus_weight_on_growth; do
   stated define-feature --input definitions/$k.json
-  echo '{"every": "week", "start": "2023-01-02"}' | stated schedule-feature $k --input -
+  echo '{"every": "week", "start": "2025-01-06"}' | stated schedule-feature $k --input -
 done
-stated run-features production_guidance_drift inventory_disclosure bonus_weight_on_growth \
-  --subjects-file subjects.txt --to 2024-12-31 --workers 4 --author run/claude-code
-stated feature-table --subjects-file subjects.txt --from 2023-01-02 --to 2024-12-31 \
+ANTHROPIC_MODEL=claude-haiku-5-5 STATED_RERANKER=0 stated run-features \
+  production_guidance_drift inventory_disclosure bonus_weight_on_growth \
+  --subjects-file subjects.txt --to 2026-12-01 --workers 6 \
+  --form 10-K --form 10-Q --form "DEF 14A" --item 2.02 --item 7.01 \
+  --author feature-run/claude-haiku-5-5
+stated feature-table --subjects-file subjects.txt --from 2025-01-06 --to 2026-12-01 \
   --every weekday --out feature-table.csv
 ```
 
-`select_universe.py` writes the list of companies to `edgar/universe.json`. The changes to that list described below are made by editing the file before running `fetch_corpus.py`. Every agent session used Claude Code with Claude Opus 5.5.
+`stated init --catalog` creates the folder from the base layer's catalog, which took five seconds here. Every agent session used Claude Code with Claude Haiku 5.5. `STATED_RERANKER=0` turns document search off, so the sessions listed each company's filings and opened the ones they needed; with search on, a session can also ask a question of a company's filings, which needs the key the [base layer guide](../../base-layer.md) describes. The `--form` and `--item` options open a session only on a week with a new annual or quarterly report, proxy statement, or 8-K reporting results (item 2.02) or a disclosure under Regulation FD (item 7.01). Other weeks confirm the latest values without one.
 
-## How the companies and filings were chosen
+## How the companies were chosen
 
-The companies are every SEC filer with industry code (SIC) 1311, crude petroleum and natural gas, and total assets of at least $3 billion at the end of 2021. Apache Corp was removed because its parent, APA, is already included, and Hess Midstream because it doesn't produce oil or gas. ConocoPhillips and Hess were added, because the SEC classes them as refiners although neither of them refines. Companies acquired during 2023 and 2024 stay in: PDC Energy, Callon, Pioneer, Southwestern and Marathon Oil. Each company appears under the name it used in mid-2021, so that no session sees a later name. Coterra, for example, appears as Cabot Oil & Gas.
+The companies are every SEC filer with industry code (SIC) 1311, crude petroleum and natural gas, and total assets of at least $3 billion at the end of 2021, that was a member of the Russell 1000 in December 2024, the month before the first date. That is 18 companies, all in the base layer. The list was fixed before the run's first date, so a company that was acquired later stays in: Hess, which Chevron bought in July 2025, has values until then.
 
-The filings are every 10-K, 10-Q, 8-K and proxy statement the companies filed from mid-2021 to the end of 2024, together with the earnings releases and presentations furnished with the 8-Ks: 3,186 documents in all. Only text filed with the SEC is included. EOG files its earnings releases' guidance as images, so its guidance drift is null throughout.
+The run opened 316 sessions. On every other company-week it confirmed the existing values without one. The sessions wrote 215 values, each linked to at least one quoted passage, and none cites a filing published after its date.
 
-On about a quarter of the 3,255 company-weeks, Stated started an agent session, because a new filing had appeared since the last reading or because a reading had passed the age limit its definition sets: 839 sessions in all. On the other weeks it confirmed the existing values without a session. The agents wrote 393 values.
-
-Every date in the example falls before the definitions were written and before the model's training cutoff, so the example cannot show whether the features are free of hindsight. The [feature guide](../../features.md#lookahead-what-stated-handles-and-what-it-doesnt) explains why only later dates can test that.
+The definitions were written on 2026-10-30, so all but the last five weeks are dated before them, and the example does not show whether the features are free of hindsight. The [feature guide](../../features.md#lookahead-what-stated-handles-and-what-it-doesnt) explains what would.
 
 ## Limitations
 
-`_checked` keeps advancing after a company stops filing, because each week without a new filing confirms its latest values. A company acquired in 2023 still shows values checked on 2024-12-30. Its `_as_of` dates show when the values were last written.
+The `subject` column carries each company's name as the base layer has it, which is the name on its earliest filing since 2016. Coterra appears as Cabot Oil & Gas, Expand Energy as Chesapeake Energy, Civitas as Bonanza Creek, Chord as Oasis Petroleum, and Permian Resources as Silver Run Acquisition Corp. `subject_id` is the company's ID in the base layer and does not change.
 
-Seven values are linked to a Finding written later than the value, by a session that confirmed the value still held. A point-in-time read leaves those links out, but someone following evidence from an old value in the current graph can reach documents published after its date.
+`_checked` keeps advancing after a company stops filing, because each week without a new filing confirms its latest values. Hess still shows values checked on 2026-11-30. Its `_as_of` dates show when the values were last written.
 
-Values carry the author `run/claude-code`, which names the harness but not the model. The [feature guide](../../features.md) recommends naming the model in `author_id`.
+A session opens only on the forms and items the run counts. Guidance changed in an 8-K under another item is read at the company's next counted filing, not the week it appears.
+
+`inventory_disclosure` can move back and forth for a company whose releases state a count of drilling locations in some quarters and not others. Devon's value changes four times in two years for that reason.
