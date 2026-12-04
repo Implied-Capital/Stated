@@ -1,6 +1,6 @@
 # The base layer
 
-The base layer is a published, read-only graph of US public companies and their SEC filings, already split into passages and embedded, so your agents can search any covered company's filings as of any date from the first minute. It is the [Stated SEC filings dataset](https://statedlabs.com/filings/) as a graph file: the same companies, the same documents, the same text.
+The base layer is a published, read-only graph of US public companies and their SEC filings, already split into passages and embedded, so your agents can search any covered company's filings as of any date from the first minute. It is the [Stated SEC filings dataset](https://statedlabs.com/data/#sec-filings) as a graph file: the same companies, the same documents, the same text.
 
 It is a starting point. Every user gets the same file, and SEC filings are among the most widely read documents in the market, so a feature built only from the base layer is one anyone can build. An edge is more likely to come from what you add on top: your own documents, your own subjects and your own feature definitions.
 
@@ -88,7 +88,7 @@ A session opened at a cutoff sees a filing from the day the SEC accepted it, and
 - **Other documents.** No amended filings, exhibits other than exhibit 99, registration statements, insider trades, institutional holdings, earnings call transcripts, news or research. Images and charts in a filing are left out, as are exhibits filed as scans.
 - **Anything read for you.** No summaries, findings or models. The filings' text is the filers' own words and figures, and what they mean for a feature is for your sessions to work out.
 
-The dataset's [known limits](https://statedlabs.com/filings/) apply to the text and the labels here as they do there.
+The dataset's [known limits](https://statedlabs.com/data/#sec-filings) apply to the text and the labels here as they do there.
 
 ## Bring your own data
 
