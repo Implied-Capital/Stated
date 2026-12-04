@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Point-in-time features for Russell 1000 companies, read from their SEC filings: each value with the passages it was read from and the time it could first be known. Free to use.">
+<meta name="description" content="Qualitative data as point-in-time features for systematic strategies: signals an LLM reads from what companies publish, each value with the passages it rests on and the time it could first be known. Free to use.">
 <title>Features · Stated</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -75,7 +75,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 .nav-end { display: flex; align-items: center; gap: 20px; font-size: 0.875rem; }
 .pill { text-decoration: none; background: var(--btn-bg); color: var(--btn-ink); padding: 9px 16px; border-radius: 999px; font-weight: 500; }
 @media (max-width: 760px) { .nav-mid, .nav-end a.plain { display: none; } }
-h1 { margin: 0; max-width: 15ch; font-weight: 400; font-size: clamp(2.6rem, 5.6vw, 4.9rem); line-height: 1.03; letter-spacing: -0.035em; text-wrap: balance; }
+h1 { margin: 0; max-width: 17ch; font-weight: 400; font-size: clamp(2.6rem, 5.6vw, 4.9rem); line-height: 1.03; letter-spacing: -0.035em; text-wrap: balance; }
 .lede { margin: 24px 0 0; max-width: 39rem; text-wrap: balance; font-size: clamp(1.05rem, 1.35vw, 1.2rem); color: var(--media-muted); }
 .btn { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-size: 1rem; font-weight: 500; line-height: 1; padding: 15px 26px; border-radius: 14px; transition: background-color 160ms ease; }
 .btn-light { background: var(--btn-bg); color: var(--btn-ink); }
@@ -174,13 +174,13 @@ td:last-child, th:last-child { padding-right: 0; }
       <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
     </div>
   </nav>
-  <h1>Point-in-time features from SEC filings.</h1>
-  <p class="lede">Signals an LLM read out of each Russell 1000 company's filings, date by date, for systematic strategies. Every value carries the sentences it rests on and the time it could first be known. Free to use, with no key and no sign-up.</p>
+  <h1>Qualitative data as point-in-time features.</h1>
+  <p class="lede">Signals an LLM reads from what companies publish, date by date, for systematic strategies. Every value carries the sentences it rests on and the time it could first be known. Free to use, with no key and no sign-up.</p>
 </header>
 
 <section class="part" id="features">
   <p class="label">Features</p>
-  <p class="statement">A feature is one fact about a company, on one definition for every company. An LLM reads each company's filings as of each date, with nothing newer in view, and records the value with the passages behind it. <span class="quiet">It describes what the filings said. It forecasts nothing.</span></p>
+  <p class="statement">A feature is one fact about a company, on one definition for every company. An LLM reads what was public about each company as of each date, with nothing newer in view, and records the value with the passages behind it. <span class="quiet">It describes what the documents said. It forecasts nothing.</span></p>
 
   <article class="feature" id="organic-revenue-growth">
     <div class="feature-top">
@@ -304,14 +304,14 @@ print(row["evidence"][0]["quote"])</pre>
           <table>
             <tbody>
               <tr><td><code>cik</code></td><td>The filer's SEC number, ten digits. Match companies on this; it is the same number the <a href="../filings/">filings</a> carry.</td></tr>
-              <tr><td><code>company</code></td><td>The filer's name as the latest filing the value cites gives it: the name in use then, never a later one.</td></tr>
-              <tr><td><code>tickers</code></td><td>Its tickers on that filing's day. Tickers change and are reused, so treat them as labels.</td></tr>
-              <tr><td><code>date</code></td><td>The date the reading is as of. The reader saw only filings accepted by the end of this day.</td></tr>
-              <tr><td><code>available</code></td><td>When the SEC accepted the latest filing the value rests on, in UTC: the moment from which it could be known.</td></tr>
+              <tr><td><code>company</code></td><td>The company's name as the latest document the value cites gives it: the name in use then, never a later one.</td></tr>
+              <tr><td><code>tickers</code></td><td>Its tickers on that document's day. Tickers change and are reused, so treat them as labels.</td></tr>
+              <tr><td><code>date</code></td><td>The date the reading is as of. The reader saw only documents public by the end of this day.</td></tr>
+              <tr><td><code>available</code></td><td>When the latest document the value rests on became public, in UTC: the moment from which it could be known. For a filing, that is when the SEC accepted it.</td></tr>
               <tr><td><code>period</code></td><td>The fiscal period described, in the company's own calendar, as <code>FY2026Q2</code>.</td></tr>
-              <tr><td><code>value</code></td><td>The value, of the type the feature's definition gives. Empty when the filings visible on the date do not give it.</td></tr>
+              <tr><td><code>value</code></td><td>The value, of the type the feature's definition gives. Empty when the documents visible on the date do not give it.</td></tr>
               <tr><td><code>text</code></td><td>The reader's account of how it arrived at the value and where each part is stated.</td></tr>
-              <tr><td><code>evidence</code></td><td>Each passage the value rests on: <code>quote</code>, <code>start_byte</code> and <code>end_byte</code> within the filing's Markdown, the filing's <code>form</code>, <code>document</code>, <code>accession</code> and <code>accepted</code> time, its <code>source</code> on sec.gov and its <code>path</code> here.</td></tr>
+              <tr><td><code>evidence</code></td><td>Each passage the value rests on: <code>quote</code>, <code>start_byte</code> and <code>end_byte</code> within the document's Markdown, the document's <code>form</code>, <code>document</code>, <code>accession</code> and <code>accepted</code> time, its <code>source</code> on sec.gov and its <code>path</code> here.</td></tr>
               <tr><td><code>definition</code></td><td>The ID of the definition the reader followed.</td></tr>
               <tr><td><code>written</code></td><td>When the reading was made, in UTC.</td></tr>
             </tbody>
@@ -353,15 +353,15 @@ print(row["evidence"][0]["quote"])</pre>
   }
  ]
 }</pre>
-        <p>Add a passage's <code>path</code> to <code>https://data.statedlabs.com/</code> to fetch the filing it comes from, and its bytes <code>start_byte</code> to <code>end_byte</code> are the quote.</p>
+        <p>Add a passage's <code>path</code> to <code>https://data.statedlabs.com/</code> to fetch the document it comes from, and its bytes <code>start_byte</code> to <code>end_byte</code> are the quote.</p>
       </div>
     </div>
 
     <div class="row" id="time">
       <h3>Point in time</h3>
       <div>
-        <p>Each value was read as of its <code>date</code>, from filings the SEC had accepted by then and nothing later. A value appears on the day a filing that changes it arrives, and stands until the next one. Use <code>available</code>, not <code>date</code>, to decide what was known when: a release accepted at 4:05 pm in New York carries that day's date and was not public during that day's session.</p>
-        <p>Values for past dates were read after the fact, by an LLM that may know of events after the dates it was reading for. That is lookahead bias, and the task is built to give it nowhere to go: it asks what the filings say, with each number tied to a quoted passage, and never for a forecast or a judgment. <a href="../task-design-lookahead-bias.pdf">Our paper</a> measures how much task design of this kind limits it.</p>
+        <p>Each value was read as of its <code>date</code>, from documents public by then and nothing later. A value appears on the day a document that changes it arrives, and stands until the next one. Use <code>available</code>, not <code>date</code>, to decide what was known when: a release accepted at 4:05 pm in New York carries that day's date and was not public during that day's session.</p>
+        <p>Values for past dates were read after the fact, by an LLM that may know of events after the dates it was reading for. That is lookahead bias, and the task is built to give it nowhere to go: it asks what the documents say, with each number tied to a quoted passage, and never for a forecast or a judgment. <a href="../task-design-lookahead-bias.pdf">Our paper</a> measures how much task design of this kind limits it.</p>
         <p>The companies are the index's members month by month, not today's list, so a company that left the index during the period is here. <code>members.json</code> gives the months each company was a member, for keeping a backtest to the companies in the index on each day.</p>
       </div>
     </div>
@@ -369,7 +369,7 @@ print(row["evidence"][0]["quote"])</pre>
     <div class="row" id="license">
       <h3>License</h3>
       <div>
-        <p>The values, the readers' accounts and the compiled sets are released under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: use them for anything, with credit to Stated. The quoted passages are from public documents in the SEC's EDGAR system, and each links back to the original on sec.gov.</p>
+        <p>The values, the readers' accounts and the compiled sets are released under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: use them for anything, with credit to Stated. The quoted passages are from public documents, and each links back to its original.</p>
         <p>These are descriptions of what companies disclosed, not investment advice. Not affiliated with or endorsed by the U.S. Securities and Exchange Commission or FTSE Russell. Russell 1000 is a trademark of its owner and is used here only to say which companies are covered.</p>
       </div>
     </div>
