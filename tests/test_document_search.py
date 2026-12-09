@@ -33,7 +33,8 @@ class DocumentSearchTests(unittest.TestCase):
         source = self.source(parts, description="Descriptiononly")
         tied = self.source([parts[1]])
         self.source(["Copper exports."])
-        self.db.create("Finding", text="Claimonly utility", author_id="alice")
+        with RecordStore(self.path, as_of="2024-06-28") as dated:
+            dated.create("Finding", text="Claimonly utility", author_id="alice")
         hits = self.db.search_documents("utility approval")
         self.assertEqual([hit.text for hit in hits], [parts[1], parts[2], parts[1], parts[0]])
         self.assertEqual([hit.source_id for hit in hits], [source.id, source.id, tied.id, source.id])
@@ -121,7 +122,8 @@ class DocumentSearchTests(unittest.TestCase):
                         {"source_ids": [None]}):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 self.db.search_documents("utility", **options)
-        finding = self.db.create("Finding", text="utility", author_id="alice")
+        with RecordStore(self.path, as_of="2024-06-28") as dated:
+            finding = dated.create("Finding", text="utility", author_id="alice")
         empty_source = self.db.create("Source", text="utility", author_id="alice")
         for source_id in ("missing", finding.id, empty_source.id):
             with self.subTest(source_id=source_id), self.assertRaises(KeyError):

@@ -125,7 +125,8 @@ class DocumentContextTests(unittest.TestCase):
                 self.context(**options)
         self.assertEqual(self.db.read_document_context(self.source.id), original)
         self.assertEqual(self.db.search_documents("Acme")[0].document_context, original)
-        finding = self.db.create("Finding", text="Finding", author_id="alice")
+        with RecordStore(self.path, as_of="2024-06-28") as dated:
+            finding = dated.create("Finding", text="Finding", author_id="alice")
         source = self.db.create("Source", text="No text", author_id="alice")
         for source_id in ("missing", finding.id, source.id):
             with self.subTest(source_id=source_id):

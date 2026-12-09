@@ -105,7 +105,7 @@ class FeatureTests(unittest.TestCase):
         self.feature(later, self.bank, "uninsured_deposits", 165400, updates=f["uninsured_deposits"])
         later.fill_model(self.bank.id, author_id="agent")
         self.first_state(self.at("2023-01-15"), self.other, 100, 50)
-        self.live.create("Variable", text="Not a feature", author_id="agent", attributes={"key": "x", "value": 1})
+        later.create("Variable", text="Not a feature", author_id="agent", attributes={"key": "x", "value": 1})
         rows = self.live.state_rows(start="2022-01-01", end="2023-12-31")
         self.assertEqual([(r.entity, r.date) for r in rows],
                          [("Another Bank", "2023-01-15"), ("Silicon Valley Bank", "2022-11-07"), ("Silicon Valley Bank", "2023-02-24")])

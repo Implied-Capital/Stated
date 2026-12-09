@@ -90,7 +90,7 @@ class TextFromServiceTests(unittest.TestCase):
             self.assertEqual(db._db.execute("SELECT count(*) FROM source_content").fetchone()[0], 0)
 
     def test_a_citation_into_fetched_text_stays_when_the_cache_is_emptied(self):
-        with RecordStore(self.path) as db:
+        with RecordStore(self.path, as_of="2024-06-28") as db:
             finding = db.create("Finding", text="Growth was 4%.", author_id="agent",
                                 citations=[{"source_id": self.report, "quote": "grew 4%"}])
             self.assertEqual(finding.attributes["citations"], [

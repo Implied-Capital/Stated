@@ -100,7 +100,8 @@ class _ModelCase(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.db = RecordStore(Path(directory.name) / "research.sqlite")
+        # A Model, its Variables and their links are written only at a cutoff.
+        self.db = RecordStore(Path(directory.name) / "research.sqlite", as_of="2024-06-28")
         self.addCleanup(self.db.close)
         self.model = self.db.create("Model", text="PowerFrame revenue model", author_id="a")
         self.variables = {}
@@ -276,7 +277,7 @@ class DynamicModelTests(unittest.TestCase):
         self.assertEqual(self.at("2023-06-30").read(old_formula).attributes["formula"], "dram_bits * dram_price")
 
     def test_bringing_a_retired_driver_back_is_a_version_too(self):
-        store = RecordStore(self.path)
+        store = RecordStore(self.path, as_of="2024-05-15")
         self.addCleanup(store.close)
         variable = store.create("Variable", text="x", author_id="a", attributes={"key": "x", "value": 1})
         retired = store.patch(variable.id, author_id="a", attributes={"retired": True})

@@ -13,11 +13,12 @@ class ContributeTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "research.sqlite"
-        self.db = RecordStore(self.path)
+        self.db = RecordStore(self.path, as_of="2024-06-28")
         self.addCleanup(self.db.close)
         self.company = self.db.create("Entity", text="PowerFrame (fictional)", author_id="seed")
         self.source = self.db.ingest_source(description="Filing", author_id="seed",
-                                            document_text="Customers may defer deliveries.")
+                                            document_text="Customers may defer deliveries.",
+                                            attributes={"published": "2024-01-02"})
 
     def counts(self):
         with closing(sqlite3.connect(self.path)) as sql:

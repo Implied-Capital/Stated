@@ -22,6 +22,7 @@ class FeatureTableTests(unittest.TestCase):
             self.bank = db.create("Entity", text="Bank", author_id="setup").id
             self.share = db.define_feature(author_id="r", key="share", type="number", instructions="The share.")
             self.cut = db.define_feature(author_id="r", key="cut", type="boolean", instructions="Dividend cut.")
+        with RecordStore(self.path, as_of="2023-01-02") as db:  # A Variable is written only at a cutoff.
             # A driver model's Variable sharing the key is not a value of the feature.
             model = db.create("Variable", text="share", author_id="model", attributes={"key": "share", "value": 99})
             db.create_link(model.id, self.bank, "about", author_id="model")

@@ -11,7 +11,7 @@ class PatchTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "research.sqlite"
-        self.db = RecordStore(self.path)
+        self.db = RecordStore(self.path, as_of="2024-06-28")
         self.addCleanup(self.db.close)
         self.record = self.db.create("Variable", text="Growth 35%", author_id="alice",
                                      attributes={"key": "growth", "value": 0.35, "low": 0.1, "status": "draft"})
@@ -33,7 +33,7 @@ class PatchTests(unittest.TestCase):
         self.assertEqual(self.db.read(self.record.id), renamed)
 
     def test_patches_from_separate_stores_keep_each_others_changes(self):
-        with RecordStore(self.path) as other:
+        with RecordStore(self.path, as_of="2024-06-28") as other:
             self.db.patch(self.record.id, author_id="bob", attributes={"high": 0.6})
             other.patch(self.record.id, author_id="carol", attributes={"reviewed": "Reviewed; value unchanged."})
         self.assertEqual(self.db.read(self.record.id).attributes,
@@ -41,7 +41,8 @@ class PatchTests(unittest.TestCase):
                           "reviewed": "Reviewed; value unchanged."})
 
     def test_patch_citations_replace_the_attribute_and_link_the_source(self):
-        source = self.db.ingest_source(description="Filing", document_text="Demand exceeds supply.", author_id="a")
+        source = self.db.ingest_source(description="Filing", document_text="Demand exceeds supply.", author_id="a",
+                                       attributes={"published": "2024-01-02"})
         patched = self.db.patch(self.record.id, author_id="bob", citations=[{"source_id": source.id, "quote": "Demand"}])
         self.assertEqual(patched.attributes["citations"],
                          [{"source_id": source.id, "start_byte": 0, "end_byte": 6, "quote": "Demand"}])

@@ -13,7 +13,7 @@ From this checkout, use Python 3.12+ linked against SQLite 3.51.3+ with FTS5 ena
 ```python
 from stated import RecordStore
 
-with RecordStore("research.sqlite") as db:
+with RecordStore("research.sqlite", as_of="2024-06-28") as db:
     first = db.create("Finding", text="Ramp expected in June", author_id="alice")
     second = db.update(first.id, text="Ramp delayed to September", author_id="bob")
     assert db.read(first.id) == second
@@ -30,7 +30,7 @@ A change to what a Variable says as of a date is not an edit but a new version. 
 
 ## Point-in-time reads
 
-`RecordStore(path, as_of="2023-02-24")` opens the store at a cutoff date. Every read then sees only what a reader on that date could have seen, and every write is stamped with that date. The `record_visibility` view in the schema says when each record is first seen:
+`RecordStore(path, as_of="2023-02-24")` opens the store at a cutoff date. Every read then sees only what a reader on that date could have seen, and every write is stamped with that date. A Finding, Model or Variable, and any link to or from one, is written only by a store opened at a cutoff: a feature run, or code that opens the store as of the date its record describes. A store without a cutoff takes what loaders bring (Entities, Sources, their text and passages, and the links between them) and raises `ValueError` for the rest. The `record_visibility` view in the schema says when each record is first seen:
 
 - a Source from its publication date, `attributes.published`, which must start with a `YYYY-MM-DD` date; a Source without one is never seen at any cutoff;
 - a disclosed Finding (`attributes.basis` is `"disclosed"`) from the latest publication date of the Sources it is `supported_by`, whenever it was written, because its figure is checked against those sources; when it cites no Source, or one without a date, from its stamp;
@@ -42,7 +42,7 @@ A change to what a Variable says as of a date is not an edit but a new version. 
 
 This is a filter on evidence dates and stamps, not a reconstruction: earlier contents are not kept. Reads of a record, link or Source the cutoff hides raise `KeyError` saying so, as does a write at a cutoff that would cite or link one; `search_records`, `search_documents`, `list_records`, `list_links`, `connections`, `expand`, `cited_by`, `relation_usage` and the model checks leave hidden rows out. `as_of` must be a `YYYY-MM-DD` date or `None`.
 
-What a reader at a date sees is not rewritten from another date. A record or link written at a cutoff (its `as_of` is earlier than the date of its `updated_at`) can be edited only by a store opened at that cutoff, and one written without a cutoff only by a store without one; `update`, `patch`, `update_link`, `patch_link` and `merge` raise `ValueError` otherwise, saying to add a record and link it `updates` or `supersedes`. A live edit of a live record restamps it to the day, so it is seen from then on. Entities are exempt, being always seen. At a cutoff, `create("Source", ...)`, `ingest_source` and edits of a Source require `attributes.published`, a date on or before the cutoff. `read_document_context` returns `None` and `search_documents` segments carry no `document_context` at a cutoff: a summary is written on the day it is generated, whatever its document's date.
+What a reader at a date sees is not rewritten from another date. A record or link written at a cutoff (its `as_of` is earlier than the date of its `updated_at`) can be edited only by a store opened at that cutoff, and one written without a cutoff only by a store without one; `update`, `patch`, `update_link`, `patch_link` and `merge` raise `ValueError` otherwise, saying to add a record and link it `updates` or `supersedes`. An edit without a cutoff of a Source written without one restamps it to the day. Entities are exempt, being always seen. At a cutoff, `create("Source", ...)`, `ingest_source` and edits of a Source require `attributes.published`, a date on or before the cutoff. `read_document_context` returns `None` and `search_documents` segments carry no `document_context` at a cutoff: a summary is written on the day it is generated, whatever its document's date.
 
 ## Layers
 
@@ -63,7 +63,7 @@ One table stores current records and another stores current links. Writes are at
 ## Connect existing records
 
 ```python
-with RecordStore("research.sqlite") as db:
+with RecordStore("research.sqlite", as_of="2024-06-28") as db:
     finding = db.create("Finding", text="Ramp requires utility approval", author_id="alice")
     company = db.create("Entity", text="Supplier A", author_id="alice")
     link = db.create_link(finding.id, company.id, "about", author_id="alice")
@@ -144,7 +144,7 @@ A value carries its definition's `key`; a derived feature's value also carries i
 
 ## Merge duplicates
 
-`merge(keep_id, duplicate_id, author_id=...)` folds a duplicate record into the one kept and returns a `Merge` with the links `moved` and `dropped` (ones the kept record already had): the duplicate must be in the writable layer and of the kept record's kind, not a Source; the kept record's `aliases` gain the duplicate's name and aliases when it is editable; a `supersedes` link is added and the duplicate's `status` becomes `superseded`. Each step is its own transaction.
+`merge(keep_id, duplicate_id, author_id=...)` folds a duplicate record into the one kept and returns a `Merge` with the links `moved` and `dropped` (ones the kept record already had, and ones this store may not edit: a link written at another cutoff, or, without a cutoff, any link to a Finding, Model or Variable): the duplicate must be in the writable layer and of the kept record's kind, not a Source; the kept record's `aliases` gain the duplicate's name and aliases when it is editable; a `supersedes` link is added and the duplicate's `status` becomes `superseded`. Each step is its own transaction.
 
 ## Fetch a page
 
@@ -181,7 +181,7 @@ with RecordStore("research.sqlite") as db:
         description="Supplier A — Q2 filing",
         document_text="Utility approval is required before construction.",
         author_id="alice",
-        attributes={"origin": "supplier-a-q2.txt"},
+        attributes={"origin": "supplier-a-q2.txt", "published": "2024-05-07"},
     )
     assert source.kind == "Source"
     assert db.read_source_text(source.id, start_byte=0, end_byte=7) == "Utility"
@@ -198,7 +198,7 @@ Source descriptions and metadata remain editable. Captured text stays fixed so f
 ## Cite evidence
 
 ```python
-with RecordStore("research.sqlite") as db:
+with RecordStore("research.sqlite", as_of="2024-06-28") as db:
     finding = db.create(
         "Finding", text="Utility approval gates construction.", author_id="alice",
         attributes={"basis": "disclosed"},
@@ -220,7 +220,7 @@ The `citations` table behind it is derived from each record's `citations` attrib
 ## Contribute several records at once
 
 ```python
-with RecordStore("research.sqlite") as db:
+with RecordStore("research.sqlite", as_of="2024-06-28") as db:
     result = db.contribute(
         author_id="alice",
         records=[

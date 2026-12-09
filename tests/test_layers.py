@@ -13,7 +13,7 @@ class LayerTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "research.sqlite"
-        self.db = RecordStore(self.path, layer="base")
+        self.db = RecordStore(self.path, layer="base", as_of="2024-06-28")
         self.addCleanup(self.db.close)
 
     @contextmanager
@@ -49,7 +49,7 @@ class LayerTests(unittest.TestCase):
     def test_read_only_layer_refuses_every_edit_but_accepts_links_from_the_workspace(self):
         with self.attached("published"):
             source = self.db.ingest_source(description="Terms", document_text="Deliveries may be rescheduled.",
-                                           author_id="a")
+                                           author_id="a", attributes={"published": "2024-01-02"})
             finding = self.db.create("Finding", text="Backlog may slip.", author_id="a",
                                      citations=[{"source_id": source.id, "quote": "rescheduled"}])
             support = self.db.connections(finding.id).links[0]
@@ -65,8 +65,9 @@ class LayerTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(sqlite3.IntegrityError, "read-only layer"):
                 edit()
-        self.assertEqual((self.db.read(finding.id).text, self.db.read_link(support.id).explanation,
-                          self.db.read_document_context(source.id)), ("Backlog may slip.", "Cited evidence.", None))
+        with RecordStore(self.path) as undated:  # A cutoff hides document context.
+            self.assertEqual((self.db.read(finding.id).text, self.db.read_link(support.id).explanation,
+                              undated.read_document_context(source.id)), ("Backlog may slip.", "Cited evidence.", None))
         # The workspace builds on published records with its own records and links, in both directions.
         challenge = self.db.create("Finding", text="Customers rarely defer.", author_id="b",
                                    citations=[{"source_id": source.id, "quote": "may be"}])
@@ -99,14 +100,15 @@ class ExportTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
-        self.db = RecordStore(self.directory / "research.sqlite", layer="base")
+        self.db = RecordStore(self.directory / "research.sqlite", layer="base", as_of="2024-06-28")
         self.addCleanup(self.db.close)
         self.terms = self.db.ingest_source(description="Terms", document_text="Deliveries may be rescheduled.",
-                                           author_id="a", attributes={"publisher": "PowerFrame"})
+                                           author_id="a", attributes={"publisher": "PowerFrame", "published": "2024-01-02"})
         self.db.chunk_source(self.terms.id)
-        self.db.set_document_context(self.terms.id, title="Delivery terms", summary="Rescheduling.", author_id="a")
+        with RecordStore(self.directory / "research.sqlite") as undated:  # A cutoff hides document context.
+            undated.set_document_context(self.terms.id, title="Delivery terms", summary="Rescheduling.", author_id="a")
         self.call = self.db.ingest_source(description="Call transcript", document_text="We see deferrals ahead.",
-                                          author_id="a", attributes={"redistributable": False})
+                                          author_id="a", attributes={"redistributable": False, "published": "2024-01-02"})
         self.db.chunk_source(self.call.id)
         self.finding = self.db.create("Finding", text="Backlog may slip.", author_id="a",
                                       attributes={"basis": "disclosed"},
@@ -137,7 +139,7 @@ class ExportTests(unittest.TestCase):
             self.assertEqual([c.record.id for c in published.cited_by(self.terms.id).citations], [self.finding.id])
             # The withheld transcript keeps its record, its hash and length, and the citations into it, but not
             # its text or passages.
-            self.assertEqual(published.read(self.call.id).attributes, {"redistributable": False})
+            self.assertEqual(published.read(self.call.id).attributes, {"redistributable": False, "published": "2024-01-02"})
             with self.assertRaises(KeyError):
                 published.read_source_text(self.call.id)
             self.assertEqual(published._db.execute(
@@ -150,8 +152,8 @@ class ExportTests(unittest.TestCase):
                 published.cited_by(self.call.id, start_byte=23)
             self.assertEqual(published._db.execute("SELECT count(*) FROM passages").fetchone()[0], 1)
             # Sealed: nothing can be added to a published file.
-            with self.assertRaises(sqlite3.IntegrityError):
-                published.create("Finding", text="Later", author_id="c")
+            with self.assertRaises(sqlite3.IntegrityError), RecordStore(path, as_of="2024-06-28") as dated:
+                dated.create("Finding", text="Later", author_id="c")
 
     def test_export_is_deterministic_and_refuses_to_overwrite(self):
         first = self.db.export_layer(self.directory / "one.sqlite", version="1")
@@ -189,12 +191,13 @@ class AttachTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
-        self.publisher = RecordStore(self.directory / "publisher.sqlite", layer="base")
+        self.publisher = RecordStore(self.directory / "publisher.sqlite", layer="base", as_of="2024-06-28")
         self.addCleanup(self.publisher.close)
         self.terms = self.publisher.ingest_source(description="Terms", document_text="Deliveries may be rescheduled.",
-                                                  author_id="p")
+                                                  author_id="p", attributes={"published": "2024-01-02"})
         self.publisher.chunk_source(self.terms.id)
-        self.publisher.set_document_context(self.terms.id, title="Delivery terms", summary="", author_id="p")
+        with RecordStore(self.directory / "publisher.sqlite") as undated:  # A cutoff hides document context.
+            undated.set_document_context(self.terms.id, title="Delivery terms", summary="", author_id="p")
         self.finding = self.publisher.create("Finding", text="Backlog may slip.", author_id="p",
                                              citations=[{"source_id": self.terms.id, "quote": "rescheduled"}])
         self.dropped = self.publisher.create("Finding", text="Dropped later.", author_id="p")
@@ -202,7 +205,7 @@ class AttachTests(unittest.TestCase):
         self.raises = self.publisher.create_link(self.finding.id, self.dropped.id, "raises", author_id="p")
         self.v1 = self.directory / "base-1.sqlite"
         self.publisher.export_layer(self.v1, version="1")
-        self.subscriber = RecordStore(self.directory / "fund.sqlite", layer="fund")
+        self.subscriber = RecordStore(self.directory / "fund.sqlite", layer="fund", as_of="2024-06-28")
         self.addCleanup(self.subscriber.close)
 
     def test_attach_copies_the_layer_read_only_and_the_workspace_builds_on_it(self):
@@ -216,7 +219,8 @@ class AttachTests(unittest.TestCase):
         self.assertEqual(self.subscriber.read(self.finding.id), self.finding)
         self.assertEqual(self.subscriber.read_link(self.raises.id), self.raises)
         self.assertEqual(self.subscriber.read_source_text(self.terms.id), "Deliveries may be rescheduled.")
-        self.assertEqual(self.subscriber.read_document_context(self.terms.id).title, "Delivery terms")
+        with RecordStore(self.directory / "fund.sqlite") as undated:  # A cutoff hides document context.
+            self.assertEqual(undated.read_document_context(self.terms.id).title, "Delivery terms")
         self.assertEqual([c.record.id for c in self.subscriber.cited_by(self.terms.id).citations], [self.finding.id])
         self.assertEqual(self.subscriber.search_records("backlog")[0].layer, "base")
         with self.assertRaisesRegex(sqlite3.IntegrityError, "read-only layer"):
@@ -312,7 +316,7 @@ class AttachTests(unittest.TestCase):
             self.publisher.attach_layer(self.v1)
         altered = self.directory / "altered.sqlite"
         altered.write_bytes(self.v1.read_bytes())
-        with RecordStore(altered) as file:
+        with RecordStore(altered, as_of="2024-06-28") as file:
             file._db.execute("UPDATE layers SET writable = 1")
             file.patch(self.orphan.id, author_id="x", text="tampered")
             file._db.execute("UPDATE layers SET writable = 0")

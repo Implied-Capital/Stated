@@ -15,13 +15,13 @@ class ServerTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         db_path = self.db_path = Path(directory.name) / "research.sqlite"
-        with RecordStore(db_path) as db:
+        with RecordStore(db_path, as_of="2024-06-28") as db:  # A Finding and its links are written only at a cutoff.
             finding = db.create("Finding", text="Two customers were 22% and 14% of revenue.", author_id="a").id
             self.finding = finding
             self.entity = db.create("Entity", text="PowerFrame Inc. (PowerFrame)", author_id="a").id
             db.create_link(finding, self.entity, "about", author_id="a")
             source = db.ingest_source(description="PowerFrame 10-K", document_text="Sales to one customer were 22%.",
-                                      author_id="a").id
+                                      author_id="a", attributes={"published": "2024-01-02"}).id
             db.patch(finding, author_id="a", citations=[{"source_id": source, "quote": "one customer were 22%"}])
         self.server = make_server(db_path)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -49,15 +49,15 @@ class ServerTests(unittest.TestCase):
     def test_a_record_is_served_with_its_citations_and_connections(self):
         status, record = self.call("GET", f"/api/records/{self.finding[:8]}")
         self.assertEqual((status, record["id"], record["kind"], record["layer"]), (200, self.finding, "Finding", "workspace"))
-        # The source has no publication date, so no cutoff sees it; the Finding is seen from its stamp.
+        # The source is seen from its publication date; the Finding is seen from its stamp.
         self.assertEqual(record["citations"], [{"quote": "one customer were 22%", "source": record["citations"][0]["source"],
-                                                "title": "PowerFrame 10-K", "seen_from": None}])
+                                                "title": "PowerFrame 10-K", "seen_from": "2024-01-02"}])
         self.assertEqual(record["seen_from"], record["as_of"])
         self.assertEqual([(c["relation"], c["direction"], c["record"]["kind"]) for c in record["connections"]],
                          [("about", "out", "Entity"), ("supported_by", "out", "Source")])
         self.assertEqual(record["connections"][0]["record"], {"id": self.entity, "kind": "Entity",
                                                               "text": "PowerFrame Inc. (PowerFrame)", "seen_from": ""})
-        self.assertIsNone(record["connections"][1]["record"]["seen_from"])
+        self.assertEqual(record["connections"][1]["record"]["seen_from"], "2024-01-02")
         self.assertNotIn("citations", record["attributes"])
         status, entity = self.call("GET", f"/api/records/{self.entity}")
         self.assertEqual((entity["connections"][0]["direction"], entity["connections"][0]["record"]["id"]), ("in", self.finding))

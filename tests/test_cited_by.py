@@ -12,12 +12,14 @@ class CitedByTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "research.sqlite"
-        self.db = RecordStore(self.path)
+        self.db = RecordStore(self.path, as_of="2024-06-28")
         self.addCleanup(self.db.close)
+        published = {"published": "2024-01-02"}
         #                                 0         10        20        30        40
-        self.source = self.db.ingest_source(description="Filing", author_id="a",
+        self.source = self.db.ingest_source(description="Filing", author_id="a", attributes=published,
                                             document_text="Backlog rose. Power is scarce. Prices rose again.")
-        self.other = self.db.ingest_source(description="Call", author_id="a", document_text="Power is scarce.")
+        self.other = self.db.ingest_source(description="Call", author_id="a", document_text="Power is scarce.",
+                                           attributes=published)
 
     def cite(self, text, *quotes, source=None):
         return self.db.create("Finding", text=text, author_id="a",
