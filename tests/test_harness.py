@@ -132,7 +132,7 @@ class SkillInstallTests(unittest.TestCase):
             source, target = Path(directory) / "skills", Path(directory) / "harness-skills"
             (source / "stated-state").mkdir(parents=True)
             (source / "stated-state" / "SKILL.md").write_text("v1")
-            for name in ("premisedb-answer", "stated-answer", "someone-elses-skill"):
+            for name in ("premisedb-answer", "stated-go-deeper", "someone-elses-skill"):
                 (target / name).mkdir(parents=True)
                 (target / name / "SKILL.md").write_text("old")
             install_skills(self.Harness(target), source)

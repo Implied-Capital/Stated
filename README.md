@@ -54,12 +54,13 @@ To look over what a run produced, open `stated ui`: every definition with its sc
 
 ## Use your own agent
 
-Four skills teach an agent the graph. `stated ui` installs them; for any other harness, copy the folders under `stated/skills/` into its skills directory.
+Five skills teach an agent the graph. `stated ui` installs them; for any other harness, copy the folders under `stated/skills/` into its skills directory.
 
 - **stated-research**: find what the graph holds, ingest and cite sources, and, in a session at a cutoff, record findings and revise them as evidence changes; every other skill uses it for its commands.
 - **stated-feature-design**: turn an idea for something to measure into feature definitions whose instructions describe state as of a date rather than forecast, review existing definitions against the same tests, and decide which features share a run.
 - **stated-state**: produce one feature's value for a subject as of a cutoff date, following the feature definition's instructions over everything a reader on that date could see, or computed by its formula from other features.
 - **stated-model**: maintain a company's driver model as of a cutoff for a dynamic-model feature, whose output is the feature's value.
+- **stated-answer**: answer a question from the graph and its documents in a session that only reads, as an answer document whose every quote and charted figure `stated check-answer` checks against stored text.
 
 Point a session at the folder with `STATED_DB=/path/to/research.sqlite` and ask it to use the skill. The [CLI guide](docs/cli.md) covers every command, and the [Python API](docs/python-api.md) is there for agents and tools you write yourself:
 
@@ -97,7 +98,8 @@ Stated is early software. The database format changes without migrations; recrea
 
 What exists today:
 
-- The CLI, the Python API and four skills, which teach an agent to work with the graph, design a feature, write a feature's value at a date and maintain a company's driver model at one. The skills work in Claude Code and Codex.
+- The CLI, the Python API and five skills, which teach an agent to work with the graph, design a feature, write a feature's value at a date, maintain a company's driver model at one and answer a question without writing. The skills work in Claude Code and Codex.
+- The ground a read-only Ask stands on: `--read-only` sessions that can search and read and nothing else, and answer documents checked by `stated check-answer`, where every source is a record or a document's own words and every charted figure is one Stated holds. Nothing starts such a session for you yet; the Ask view is not built.
 - Features end to end: definitions, schedules, `run-features`, derived features and the daily `feature-table`. The [oil and gas example](docs/examples/oil-and-gas/) runs three features weekly on 18 producers from January 2025 to December 2026, on the hosted base layer, with the definitions, the exported table and its known limitations.
 - Structured data as Sources: `stated ingest-table FILE.csv` keeps a CSV file byte for byte as one release, public from the date it carries, so a model input or feature value can cite the row it came from. Turning a table's rows into Variables still takes an agent or your own script.
 - `stated ui`, a local read-only Features view: every definition with its schedule and coverage, each subject's values over time, and the evidence behind each value.
@@ -106,7 +108,7 @@ What exists today:
 
 What is being worked on: a first run of a dynamic-model feature against a static template, quarterly updates as filings land, runs across many companies and years, and measuring how much hindsight still leaks into values.
 
-Where it is going: Stated is becoming a point-in-time map of the economy that agents build from documents, with parts you can use separately. Two exist today, the data and the search that feature runs read through, alongside features. Three do not exist yet: a read-only Ask that answers a question with checked citations, factors built from features and returns, and a risk model that reads the map. Only dated runs will write to the graph, never a conversation, which is what keeps it point in time.
+Where it is going: Stated is becoming a point-in-time map of the economy that agents build from documents, with parts you can use separately. Two exist today, the data and the search that feature runs read through, alongside features. Three are not there yet: a read-only Ask that answers a question with checked citations, of which the checked answer document exists and the view that asks does not; factors built from features and returns; and a risk model that reads the map. Only dated runs will write to the graph, never a conversation, which is what keeps it point in time.
 
 ## Contributing
 

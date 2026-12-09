@@ -1,28 +1,30 @@
-"""Answer documents: what an agent returns for a question, checked against the graph before it is shown.
+"""Answer documents: what a session returns for a question, checked against the graph and its documents
+before it is shown. Checking only reads, so a read-only session can run it.
 
-An answer is a JSON object with a one-line `title`, a `body` paragraph, numbered `sources` and optional
-`blocks` (text, quote, chart). `[n]` in body or text cites `sources[n - 1]`. Every figure a chart draws
-names the record it comes from: a Variable supplies its stored value, and any other record must contain
-the figure as written, so a chart cannot show a number the graph does not hold.
+An answer is a JSON object with a one-line `title`, a `body`, numbered `sources` and optional `blocks`
+(text, quote, chart, flow). `[n]` in body or text cites `sources[n - 1]`. A source names a record: a
+document, with a quote from its stored text, or a record a run wrote. Every figure a chart draws names
+where it comes from: a Variable supplies its stored value, a document a quoted passage that holds the
+figure as written, and any other record must contain the figure as written, so a chart cannot show a
+number that is not held. Opened at a cutoff, the store hides what that date could not see, and an answer
+that cites it does not pass.
 """
 
 from dataclasses import dataclass
 import re
 
-from .recall import RETIRED_STATUSES
-
 MAX_BLOCKS = 6
+RETIRED_STATUSES = ("superseded", "retracted")  # No longer the current understanding: not cited.
 _KEYS = {
     "answer": ({"title", "body"}, {"sources", "blocks"}),
     "source": ({"record"}, {"quote"}),
     "text": ({"type", "text"}, set()),
     "quote": ({"type", "source"}, set()),
     "chart": ({"type", "unit", "rows"}, {"caption", "whole", "rest_label", "lead"}),
-    "lever": ({"type", "model", "input", "output"}, {"input_label", "output_label", "range", "caption", "lead"}),
     "flow": ({"type", "from", "parts"}, {"to", "unit", "whole", "rest_label", "caption", "lead"}),
     "node": ({"label"}, {"note", "items"}),
     "row": ({"label", "parts"}, set()),
-    "part": ({"label", "record"}, {"value", "as_written", "scale", "period", "note"}),
+    "part": ({"label", "record"}, {"value", "as_written", "scale", "period", "note", "quote"}),
 }
 
 
@@ -57,7 +59,7 @@ def check_answer(db, answer: object) -> AnswerCheck:
         where = f"blocks[{i + 1}]"
         kind = block.get("type") if isinstance(block, dict) else None
         if kind not in _BLOCKS:
-            problems.append(f"{where}: type must be text, quote, chart, lever or flow")
+            problems.append(f"{where}: type must be text, quote, chart or flow")
         elif _shape(block, kind, where, problems):
             resolved_blocks.append(_BLOCKS[kind](db, block, where, sources, used, problems))
     if any(isinstance(b, dict) and "lead" in b and not isinstance(b["lead"], bool) for b in blocks):
@@ -117,11 +119,25 @@ def _evidence(db, record):
     return texts
 
 
+def _in_document(db, record, quote):
+    """Whether the quote is exact text of the document the Source record holds."""
+    try:
+        return _text(quote) and bool(db.locate_source_text(record.id, quote, limit=1))
+    except (KeyError, ValueError):  # No stored text, or none the cutoff sees.
+        return False
+
+
 def _source(db, source, where, problems):
     """A source resolved for the reader: the record's own text, and for a quote, the document it is from."""
     if not _shape(source, "source", where, problems) or (record := _record(db, source["record"], where, problems)) is None:
         return None
     resolved = {"record": record.id, "kind": record.kind, "text": record.text}
+    if record.kind == "Source":  # A document is cited by its own words.
+        if "quote" not in source:
+            problems.append(f"{where}: a document is cited with a quote from its text")
+        elif not _in_document(db, record, source["quote"]):
+            problems.append(f"{where}: the quote is not in the text of document {record.id[:8]}")
+        return resolved | ({"quote": source["quote"]} if "quote" in source else {})
     if "quote" in source:
         quote = source["quote"]
         if not _text(quote) or not any(quote in text for text in _evidence(db, record)):
@@ -203,49 +219,6 @@ def _chart_block(db, block, where, sources, used, problems):
     return {**block, "rows": rows}
 
 
-def _lever_block(db, block, where, sources, used, problems):
-    """A lever: one input Variable to drag and one output to watch, evaluated live through the model."""
-    try:
-        model_id, variables = db._variables_of(block["model"], latest=True)
-    except (KeyError, ValueError, TypeError):
-        problems.append(f"{where}: no Model {block['model']!r}")
-        return None
-    by_key = {v.get("key"): v for v in variables}
-    ends = {}
-    for role in ("input", "output"):
-        variable = by_key.get(block[role])
-        if variable is None or variable.get("status") in RETIRED_STATUSES:
-            problems.append(f"{where}: the model has no current Variable with key {block[role]!r}")
-            return None
-        if not _is_number(variable.get("value")):
-            problems.append(f"{where}: {role} {block[role]} must have a single numeric value")
-            return None
-        label = block.get(role + "_label", block[role])
-        if not _text(label):
-            problems.append(f"{where}: {role}_label must be a nonblank string")
-            return None
-        ends[role] = {"key": block[role], "record": variable["id"], "label": label, "value": variable["value"],
-                      "units": variable.get("units")}
-    if block["input"] == block["output"]:
-        problems.append(f"{where}: input and output must differ")
-        return None
-    given, value = block.get("range"), ends["input"]["value"]
-    if given is not None and not (isinstance(given, list) and len(given) == 2 and all(map(_is_number, given))
-                                  and given[0] < given[1]):
-        problems.append(f"{where}: range must be [low, high] with low below high")
-        return None
-    # The slider's span: the block's range, else the Variable's own low and high, else half to one and a half.
-    low, high = given or (by_key[block["input"]].get("low"), by_key[block["input"]].get("high"))
-    if not (_is_number(low) and _is_number(high) and low < high):
-        low, high = sorted((value * 0.5, value * 1.5)) if value else (-1, 1)
-    if not low <= value <= high:
-        problems.append(f"{where}: the input's value {value} is outside the range {[low, high]}")
-        return None
-    ends["input"].update(low=low, high=high)
-    return {k: v for k, v in block.items() if k not in ("input_label", "output_label", "range")} | {
-        "model": model_id, "input": ends["input"], "output": ends["output"]}
-
-
 def _part(db, part, where, problems):
     """A charted part reduced to its label, record and value, plus a note when it carries one."""
     if not _shape(part, "part", where, problems) or (figure := _figure(db, part, where, problems)) is None:
@@ -299,7 +272,7 @@ def _figure(db, part, where, problems):
     if record is None:
         return None
     if record.kind == "Variable":
-        if part.keys() & {"value", "as_written", "scale"}:
+        if part.keys() & {"value", "as_written", "scale", "quote"}:
             problems.append(f"{where}: a Variable's value is read from the graph; give only record and period")
             return None
         value, periods = record.attributes.get("value"), record.attributes.get("periods")
@@ -320,7 +293,17 @@ def _figure(db, part, where, problems):
         problems.append(f"{where}: a figure from a {record.kind} needs value and as_written, and optionally scale")
         return None
     pattern = r"(?<![\d.,])" + re.escape(written.strip()) + r"(?![\d]|[.,]\d)"
-    if not any(re.search(pattern, text) for text in _evidence(db, record)):
+    if record.kind == "Source":  # A document: the figure sits in a passage quoted from its text.
+        if not _in_document(db, record, part.get("quote")):
+            problems.append(f"{where}: a figure from a document needs quote, exact text of document {record.id[:8]}")
+            return None
+        if not re.search(pattern, part["quote"]):
+            problems.append(f'{where}: "{written}" does not appear in the quote')
+            return None
+    elif "quote" in part:
+        problems.append(f"{where}: quote is for a figure from a document; a {record.kind}'s is found in its own text")
+        return None
+    elif not any(re.search(pattern, text) for text in _evidence(db, record)):
         problems.append(f'{where}: "{written}" does not appear in record {record.id[:8]} or the passages it cites')
         return None
     parsed = _parse(written)
@@ -345,5 +328,4 @@ def _parse(written):
     return -number if negative else number
 
 
-_BLOCKS = {"text": _text_block, "quote": _quote_block, "chart": _chart_block, "lever": _lever_block,
-           "flow": _flow_block}
+_BLOCKS = {"text": _text_block, "quote": _quote_block, "chart": _chart_block, "flow": _flow_block}
