@@ -106,6 +106,8 @@ What exists today:
 
 What is being worked on: a first run of a dynamic-model feature against a static template, quarterly updates as filings land, runs across many companies and years, and measuring how much hindsight still leaks into values.
 
+Where it is going: Stated is becoming a point-in-time map of the economy that agents build from documents, with parts you can use separately. Two exist today, the data and the search that feature runs read through, alongside features. Three do not exist yet: a read-only Ask that answers a question with checked citations, factors built from features and returns, and a risk model that reads the map. Only dated runs will write to the graph, never a conversation, which is what keeps it point in time.
+
 ## Contributing
 
 Issues and pull requests are welcome. [AGENTS.md](AGENTS.md) sets out the conventions: one reviewable change per branch, tests for contracts and failure modes, and honest documentation of what is implemented. Run the tests from a checkout:
