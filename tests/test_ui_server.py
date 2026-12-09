@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 import threading
+import time
 import unittest
 
 from stated import LayerWriter, RecordStore
@@ -30,9 +31,10 @@ class ServerTests(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         self.port = self.server.server_address[1]
 
-    def call(self, method, path, body=None):
-        connection = HTTPConnection("127.0.0.1", self.port, timeout=5)
-        connection.request(method, path, None if body is None else json.dumps(body), {"Content-Type": "application/json"})
+    def call(self, method, path, body=None, headers=None, port=None):
+        connection = HTTPConnection("127.0.0.1", port or self.port, timeout=5)
+        connection.request(method, path, None if body is None else json.dumps(body),
+                           {"Content-Type": "application/json"} | (headers or {}))
         response = connection.getresponse()
         data = response.read()
         connection.close()
@@ -44,8 +46,64 @@ class ServerTests(unittest.TestCase):
         self.assertIn(b"/static/app.js", page)
         self.assertEqual(self.call("GET", "/static/app.js")[0], 200)
         self.assertEqual(self.call("GET", "/static/../server.py")[0], 404)
-        self.assertEqual(self.call("GET", "/api/threads")[0], 404)
-        self.assertEqual(self.call("POST", "/api/threads", {"question": "Why?"})[0], 501)
+        # Started without an agent, the app shows what was asked before and takes no question.
+        self.assertEqual(self.call("GET", "/api/threads"), (200, []))
+        self.assertEqual(self.call("POST", "/api/threads", {"question": "Why?"}),
+                         (400, {"error": "this app was started without an agent to answer questions"}))
+        self.assertEqual(self.call("PUT", "/api/threads", {"question": "Why?"})[0], 501)
+
+    def test_a_question_is_answered_in_the_background_by_one_session(self):
+        release = threading.Event()
+
+        class Harness:
+            name, calls = "fake", []
+
+            def run(self, prompt, *, cwd, env=None, timeout=None, writable=()):
+                self.calls.append(env)
+                release.wait(5)
+                return json.dumps({"title": "Two customers were 36% of revenue.", "body": "The filing says so. [1]",
+                                   "sources": [{"record": finding}]})
+
+        finding, server = self.finding, make_server(self.db_path, harness=Harness())
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        port = server.server_address[1]
+        ask = lambda path, body, **headers: self.call("POST", path, body, headers, port=port)
+        # Only this app's own page asks, and only with a question that can be asked.
+        asked = {"question": "How concentrated are sales?", "as_of": "2024-06-28", "effort": 1}
+        self.assertEqual(ask("/api/threads", asked, Origin="https://example.com")[0], 403)
+        self.assertEqual(ask("/api/threads", asked, **{"Content-Type": "text/plain"})[0], 415)
+        for body, message in ((asked | {"effort": 20}, "effort must be one of 1, 5"), (asked | {"question": " "}, "nonblank"),
+                              (asked | {"as_of": "June"}, "as_of must be a date")):
+            status, result = ask("/api/threads", body)
+            self.assertEqual(status, 400)
+            self.assertIn(message, result["error"])
+        self.assertEqual(ask("/api/threads/missing/turns", asked)[0], 404)
+        self.assertEqual(self.call("GET", "/api/threads", port=port), (200, []))  # None of those left a thread.
+
+        status, thread = ask("/api/threads", asked, Origin=f"http://127.0.0.1:{port}")
+        self.assertEqual((status, thread["title"], [(t["status"], t["as_of"], t["effort"]) for t in thread["turns"]]),
+                         (201, "How concentrated are sales?", [("running", "2024-06-28", 1)]))
+        status, result = ask(f"/api/threads/{thread['id']}/turns", {"question": "And the year before?"})
+        self.assertEqual((status, result["error"]), (400, "this thread's last question is still being answered"))
+        def settled():
+            for _ in range(100):
+                found = self.call("GET", f"/api/threads/{thread['id']}", port=port)[1]
+                if all(turn["status"] != "running" for turn in found["turns"]):
+                    return found
+                time.sleep(0.05)
+
+        release.set()
+        (turn,) = settled()["turns"]
+        self.assertEqual((turn["status"], turn["error"], turn["answer"]["sources"][0]["record"]), ("done", None, self.finding))
+        self.assertEqual((Harness.calls[0]["STATED_READ_ONLY"], Harness.calls[0]["STATED_AS_OF"]), ("1", "2024-06-28"))
+        status, thread = ask(f"/api/threads/{thread['id']}/turns", {"question": "And the year before?"})
+        self.assertEqual((status, [t["effort"] for t in thread["turns"]]), (201, [1, 5]))  # Five minutes unless told.
+        self.assertEqual([t["status"] for t in settled()["turns"]], ["done", "done"])
+        self.assertEqual(self.call("GET", "/api/status", port=port)[1]["ask"],
+                         {"harness": "fake", "efforts": [1, 5], "default_effort": 5, "service": None})
+        self.assertEqual(self.call("GET", "/api/threads/missing", port=port)[0], 404)
 
     def test_a_record_is_served_with_its_citations_and_connections(self):
         status, record = self.call("GET", f"/api/records/{self.finding[:8]}")
@@ -87,7 +145,8 @@ class ServerTests(unittest.TestCase):
 
     def test_status_describes_the_workspace(self):
         status, result = self.call("GET", "/api/status")
-        self.assertEqual((status, sorted(result)), (200, ["database", "layers", "workspace"]))
+        self.assertEqual((status, sorted(result)), (200, ["ask", "database", "layers", "workspace"]))
+        self.assertEqual(result["ask"], {"harness": None, "efforts": [1, 5], "default_effort": 5, "service": None})
         self.assertEqual([(layer["name"], layer["writable"]) for layer in result["layers"]], [("workspace", True)])
         self.assertTrue(result["database"].endswith("research.sqlite"))
 
