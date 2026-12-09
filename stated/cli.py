@@ -33,7 +33,8 @@ def _parser():
                         help="Database file (default: $STATED_DB, else research.sqlite; ui also looks in ~/Stated)")
     parser.add_argument("--as-of", default=os.environ.get("STATED_AS_OF") or None, metavar="DATE",
                         help="Read as a reader on this date could have: only sources published by then, and records "
-                             "whose evidence or stamp is by then; writes are stamped with it (default: $STATED_AS_OF).")
+                             "whose evidence or stamp is by then; writes are stamped with it, and Findings, Models and Variables "
+                             "are written only with it (default: $STATED_AS_OF).")
     commands = parser.add_subparsers(dest="command", required=True)
 
     def command(name, method, description, *arguments, payload=None):

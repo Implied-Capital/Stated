@@ -14,7 +14,7 @@ class RecordStoreTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "research.sqlite"
-        self.store = RecordStore(self.path)
+        self.store = RecordStore(self.path, as_of="2026-10-01")
         self.addCleanup(self.store.close)
 
     def test_questions_are_read_but_no_longer_written(self):
@@ -48,7 +48,7 @@ class RecordStoreTests(unittest.TestCase):
 
     def test_last_committed_update_wins(self):
         original = self.store.create("Finding", text="Initial", author_id="alice")
-        with RecordStore(self.path) as other:
+        with RecordStore(self.path, as_of="2026-10-01") as other:
             other.read(original.id)
             self.store.update(original.id, text="Bob's edit", author_id="bob")
             latest = other.update(original.id, text="Carol's edit", author_id="carol")
@@ -111,7 +111,8 @@ class RecordStoreTests(unittest.TestCase):
                 self.store.list_records(**options)
 
     def test_payload_ids_accept_unique_prefixes(self):
-        source = self.store.ingest_source(description="Filing", document_text="Power is scarce.", author_id="a")
+        source = self.store.ingest_source(description="Filing", document_text="Power is scarce.", author_id="a",
+                                          attributes={"published": "2024-01-02"})
         target = self.store.create("Entity", text="PowerFrame", author_id="a")
         result = self.store.contribute(author_id="a", records=[{
             "ref": "f", "kind": "Finding", "text": "Power binds",

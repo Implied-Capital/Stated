@@ -73,7 +73,8 @@ class LayerChangeTests(unittest.TestCase):
             self.assertEqual(db.count_passages([REPORT, LETTER]), (2, 2))  # Each new passage came with its embedding.
             self.assertEqual(candidates(db, "merger", source_ids=[REPORT, LETTER], embedder=Fives(), limit=1)[1], "embedding")
             self.assertEqual(db.search_documents("merge"), ())  # The layer has no keyword index, and gained none.
-            mine = db.create("Finding", text="A merger was agreed.", author_id="agent", citations=[{"source_id": LETTER, "quote": "agreed to merge"}])
+            with RecordStore(self.path, as_of="2026-11-25") as dated:  # The day of the filing it cites.
+                mine = dated.create("Finding", text="A merger was agreed.", author_id="agent", citations=[{"source_id": LETTER, "quote": "agreed to merge"}])
             self.assertEqual(mine.attributes["citations"][0]["source_id"], LETTER)
             with self.assertRaisesRegex(sqlite3.IntegrityError, "read-only layer"):  # The base takes no writes again.
                 db._db.execute("UPDATE records SET text = 'Mine' WHERE id = ?", (ACME,))
@@ -124,9 +125,9 @@ class LayerChangeTests(unittest.TestCase):
             other.apply_layer_changes(change.path, follows="2026.11.24")
 
     def test_a_changed_record_is_rewritten_and_the_workspace_told_what_to_reassess(self):
-        with RecordStore(self.path) as db:
-            note = db.create("Finding", text="Acme is a maker of anvils.", author_id="agent")
-            db.create_link(note.id, ACME, "about", author_id="agent")
+        with RecordStore(self.path) as db, RecordStore(self.path, as_of="2024-06-28") as dated:
+            note = dated.create("Finding", text="Acme is a maker of anvils.", author_id="agent")
+            dated.create_link(note.id, ACME, "about", author_id="agent")
             applied = db.apply_layer_changes(self.day(acme="Acme Holdings").path, follows="2026.11.24")
             self.assertEqual((applied.records["added"], applied.records["updated"]), (2, 1))
             self.assertEqual(applied.review, {"changed_linked_records": [ACME]})
@@ -152,7 +153,8 @@ class LayerChangeTests(unittest.TestCase):
             self.assertEqual((db.source_ids_about(ACME), db.read_source_text(REPORT)), ((REPORT,), "Net sales rose.\n\nCosts fell."))
             with self.assertRaises(KeyError):
                 db.read(NOTICE)
-            db.create("Finding", text="Still mine to write.", author_id="agent")
+            with RecordStore(self.path, as_of="2024-06-28") as dated:
+                dated.create("Finding", text="Still mine to write.", author_id="agent")
 
 
 if __name__ == "__main__":

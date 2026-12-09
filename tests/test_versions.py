@@ -12,7 +12,7 @@ class VariableVersionTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "research.sqlite"
-        self.db = RecordStore(self.path)
+        self.db = RecordStore(self.path, as_of="2026-09-30")
         self.addCleanup(self.db.close)
         self.model = self.db.create("Model", text="NVIDIA model", author_id="a")
         self.source = self.db.ingest_source(description="Call", document_text="Growth of 35% is expected.",

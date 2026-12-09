@@ -19,7 +19,7 @@ class MergeTests(unittest.TestCase):
                                           attributes={"aliases": ["Vantage"]}).id
             db.export_layer(self.folder / "base.sqlite", version="2026.10.01")
         self.db_path = self.folder / "research.sqlite"
-        with RecordStore(self.db_path, layer="fund") as db:
+        with RecordStore(self.db_path, layer="fund", as_of="2024-06-28") as db:
             db.attach_layer(self.folder / "base.sqlite")
             self.keep = db.create("Entity", text="Related Digital (Related Companies)", author_id="a",
                                   attributes={"aliases": ["Related Digital Infrastructure"]}).id
@@ -33,7 +33,7 @@ class MergeTests(unittest.TestCase):
             self.pair = db.create_link(self.keep, self.dup, "relates_to", author_id="a").id  # Between the two: stays.
 
     def test_a_duplicate_is_folded_into_the_kept_record(self):
-        with RecordStore(self.db_path) as db:
+        with RecordStore(self.db_path, as_of="2024-06-28") as db:
             result = db.merge(self.keep, self.dup, author_id="review")
             self.assertEqual(result, Merge(self.keep, self.dup, 1, 1))
             kept = db.read(self.keep)
@@ -50,8 +50,21 @@ class MergeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "already superseded"):
                 db.merge(self.keep, self.dup, author_id="review")
 
-    def test_the_kept_record_may_be_in_the_base_layer(self):
+    def test_without_a_cutoff_only_what_a_loader_wrote_moves(self):
         with RecordStore(self.db_path) as db:
+            source = db.ingest_source(description="A filing", document_text="Related Digital.", author_id="a").id
+            db.create_link(source, self.dup, "about", author_id="a")  # Between a Source and an Entity: moves.
+            # The Findings' links were written at a cutoff and stay where a reader at that date saw them.
+            self.assertEqual(db.merge(self.keep, self.dup, author_id="review"), Merge(self.keep, self.dup, 1, 2))
+            self.assertEqual(db.read(self.dup).attributes["status"], "superseded")
+            links = {(l.from_id, l.to_id, l.relation) for l in db.connections(self.dup, limit=50).links}
+            self.assertEqual(links, {(self.finding, self.dup, "about"), (self.dup, self.question, "raises"),
+                                     (self.keep, self.dup, "relates_to"), (self.keep, self.dup, "supersedes")})
+            self.assertIn((source, self.keep, "about"), {(l.from_id, l.to_id, l.relation)
+                                                         for l in db.connections(self.keep, limit=50).links})
+
+    def test_the_kept_record_may_be_in_the_base_layer(self):
+        with RecordStore(self.db_path, as_of="2024-06-28") as db:
             dup = db.create("Entity", text="Vantage Data Centers (Vantage; private)", author_id="b").id
             db.create_link(self.finding, dup, "about", author_id="b")
             self.assertEqual(db.merge(self.base_vantage, dup, author_id="review"), Merge(self.base_vantage, dup, 1, 0))
@@ -71,9 +84,9 @@ class MergeTests(unittest.TestCase):
 
     def test_the_command(self):
         env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1]), "OPENROUTER_API_KEY": "", "OPENAI_API_KEY": ""}
-        result = subprocess.run([sys.executable, "-m", "stated", "--db", str(self.db_path), "merge", self.keep[:8],
-                                 self.dup[:8], "--input", "-"], input=json.dumps({"author_id": "review"}), text=True,
-                                capture_output=True, env=env)
+        result = subprocess.run([sys.executable, "-m", "stated", "--db", str(self.db_path), "--as-of", "2024-06-28",
+                                 "merge", self.keep[:8], self.dup[:8], "--input", "-"],
+                                input=json.dumps({"author_id": "review"}), text=True, capture_output=True, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {"keep_id": self.keep, "duplicate_id": self.dup, "moved": 1, "dropped": 1})
 

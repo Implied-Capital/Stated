@@ -12,7 +12,7 @@ class SearchTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "research.sqlite"
-        self.db = RecordStore(self.path)
+        self.db = RecordStore(self.path, as_of="2024-06-28")
         self.addCleanup(self.db.close)
 
     def create(self, text, kind="Finding", **options):

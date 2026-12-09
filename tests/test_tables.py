@@ -31,9 +31,10 @@ class TableSourceTests(unittest.TestCase):
 
     def test_a_variable_cites_the_row_it_came_from(self):
         table = self.ingest()
-        value = self.db.create("Variable", text="ACME revenue, 2024Q1", author_id="loader",
-                               attributes={"value": 193479000, "units": "USD"},
-                               citations=[{"source_id": table.id, "quote": "ACME,2024Q1,193479000"}])
+        with RecordStore(self.path, as_of="2024-06-28") as dated:
+            value = dated.create("Variable", text="ACME revenue, 2024Q1", author_id="loader",
+                                 attributes={"value": 193479000, "units": "USD"},
+                                 citations=[{"source_id": table.id, "quote": "ACME,2024Q1,193479000"}])
         citation = value.attributes["citations"][0]
         self.assertEqual(self.db.read_source_text(table.id, start_byte=citation["start_byte"],
                                                   end_byte=citation["end_byte"]), "ACME,2024Q1,193479000")

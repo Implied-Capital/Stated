@@ -18,6 +18,9 @@ class FeatureDefinitionTests(unittest.TestCase):
         self.path = Path(directory.name) / "research.sqlite"
         self.db = RecordStore(self.path)
         self.addCleanup(self.db.close)
+        # Definitions are written without a cutoff; values, Findings and their links only at one.
+        self.dated = RecordStore(self.path, as_of="2023-02-24")
+        self.addCleanup(self.dated.close)
         self.market = self.db.create("Entity", text="US regional banks", author_id="setup")
         self.funding = self.db.define_feature(author_id="researcher", key="flighty_funding", type="number", min=0, max=1,
                                               instructions="How much of the subject's funding could leave within weeks, "
@@ -27,7 +30,7 @@ class FeatureDefinitionTests(unittest.TestCase):
                                                instructions="How the latest dividend decision is described.")
 
     def value(self, definition, value, *, store=None, **attributes):
-        store = store or self.db
+        store = store or self.dated
         held = _latest(store, definition.id, self.market.id)  # A later value of the same date updates the one held.
         return store.contribute(author_id="agent", records=[{
             "ref": "v", "kind": "Variable", "text": definition.key,
@@ -38,7 +41,7 @@ class FeatureDefinitionTests(unittest.TestCase):
     def test_values_are_exported_one_to_a_row_with_the_passages_they_rest_on(self):
         source = self.db.ingest_source(description="Annual report", document_text="Runnable funding was 40% of deposits.",
                                        author_id="setup", attributes={"published": "2023-02-01", "form": "10-K"})
-        made = self.db.contribute(author_id="agent", records=[
+        made = self.dated.contribute(author_id="agent", records=[
             {"ref": "f", "kind": "Finding", "text": "Runnable funding was 40%.", "attributes": {"basis": "disclosed"},
              "citations": [{"source_id": source.id, "quote": "40% of deposits"}]},
             {"ref": "v", "kind": "Variable", "text": "From the annual report.",
@@ -46,13 +49,13 @@ class FeatureDefinitionTests(unittest.TestCase):
             links=[{"from_id": "v", "to_id": self.market.id, "relation": "about"},
                    {"from_id": "v", "to_id": "f", "relation": "depends_on"}]).records
         # A value resting on an inference is traced to the disclosed Finding the inference rests on.
-        deeper = self.db.contribute(author_id="agent", records=[
+        deeper = self.dated.contribute(author_id="agent", records=[
             {"ref": "g", "kind": "Finding", "text": "It is an annual figure.", "attributes": {"basis": "disclosed"},
              "citations": [{"source_id": source.id, "quote": "Runnable funding"}]},
             {"ref": "i", "kind": "Finding", "text": "So funding is flighty.", "attributes": {"basis": "inference"}}],
             links=[{"from_id": "i", "to_id": "g", "relation": "depends_on"},
                    {"from_id": "i", "to_id": made["f"].id, "relation": "depends_on"}]).records
-        self.db.create_link(made["v"].id, deeper["i"].id, "depends_on", author_id="agent")
+        self.dated.create_link(made["v"].id, deeper["i"].id, "depends_on", author_id="agent")
         later = self.value(self.funding, 0.5)  # Updates the first, and rests on nothing quoted.
         self.value(self.dividend, "cut")       # Another feature's value is not in this one's export.
         page = self.db.feature_values(self.funding.key)
@@ -83,18 +86,18 @@ class FeatureDefinitionTests(unittest.TestCase):
                   "attributes": {"key": self.funding.key, "feature": self.funding.id, "value": 0.4}}
         about = lambda ref: {"from_id": ref, "to_id": self.market.id, "relation": "about"}
         with self.assertRaisesRegex(ValueError, "already this feature's value about that subject"):
-            self.db.contribute(author_id="agent", records=[record | {"ref": "a"}, record | {"ref": "b"}],
-                               links=[about("a"), about("b")])  # The same value named twice in one write.
-        first = self.db.contribute(author_id="agent", records=[record | {"ref": "a"}], links=[about("a")]).records["a"]
+            self.dated.contribute(author_id="agent", records=[record | {"ref": "a"}, record | {"ref": "b"}],
+                                  links=[about("a"), about("b")])  # The same value named twice in one write.
+        first = self.dated.contribute(author_id="agent", records=[record | {"ref": "a"}], links=[about("a")]).records["a"]
         with self.assertRaisesRegex(ValueError, f"{first.id} is already this feature's value"):
-            self.db.contribute(author_id="agent", records=[record | {"ref": "a"}], links=[about("a")])  # Sent again.
-        stray = self.db.contribute(author_id="agent", records=[record | {"ref": "a"}]).records["a"]
+            self.dated.contribute(author_id="agent", records=[record | {"ref": "a"}], links=[about("a")])  # Sent again.
+        stray = self.dated.contribute(author_id="agent", records=[record | {"ref": "a"}]).records["a"]
         with self.assertRaisesRegex(ValueError, "already this feature's value"):
-            self.db.create_link(stray.id, self.market.id, "about", author_id="agent")
+            self.dated.create_link(stray.id, self.market.id, "about", author_id="agent")
         self.assertEqual(len(self.db.list_records(kind="Variable", where={"feature": self.funding.id}).records), 2)
         # A changed reading of the same date is a new value that updates the one held, and another feature's
         # value or another subject's is no second value.
-        self.db.contribute(author_id="agent", records=[record | {"ref": "a"}], links=[
+        self.dated.contribute(author_id="agent", records=[record | {"ref": "a"}], links=[
             about("a"), {"from_id": "a", "to_id": first.id, "relation": "updates"}])
         self.value(self.dividend, "cut")
 
@@ -149,23 +152,23 @@ class FeatureDefinitionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "full ID"):
             self.value(self.funding, 0.4, feature=self.funding.id[:8])
         with self.assertRaisesRegex(ValueError, "only a Variable"):
-            self.db.create("Finding", text="A finding.", author_id="agent", attributes={"feature": self.funding.id})
+            self.dated.create("Finding", text="A finding.", author_id="agent", attributes={"feature": self.funding.id})
         self.assertEqual(self.db.read_feature(self.funding.id).values, 4)
         self.assertEqual(self.db.read_feature(meeting.id).values, 1)
 
     def test_edits_and_versions_of_a_value_stay_within_its_feature(self):
         empty = self.value(self.funding, None)
         with self.assertRaisesRegex(ValueError, "not a value of feature"):
-            self.db.patch(empty.id, author_id="agent", attributes={"value": 7})  # In place: there was no value.
-        first = self.db.patch(empty.id, author_id="agent", attributes={"value": 0.3})
+            self.dated.patch(empty.id, author_id="agent", attributes={"value": 7})  # In place: there was no value.
+        first = self.dated.patch(empty.id, author_id="agent", attributes={"value": 0.3})
         with self.assertRaisesRegex(ValueError, "not a value of feature"):
-            self.db.patch(first.id, author_id="agent", attributes={"value": 7})  # A new version.
-        version = self.db.patch(first.id, author_id="agent", attributes={"value": 0.5})
+            self.dated.patch(first.id, author_id="agent", attributes={"value": 7})  # A new version.
+        version = self.dated.patch(first.id, author_id="agent", attributes={"value": 0.5})
         self.assertEqual(version.attributes["feature"], self.funding.id)
         for change in ({"attributes": {"feature": self.dividend.id, "key": "dividend", "value": "cut"}},
                        {"remove": ["feature"]}):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "stays fixed"):
-                self.db.patch(version.id, author_id="agent", **change)
+                self.dated.patch(version.id, author_id="agent", **change)
 
     def test_a_definition_is_fixed_once_values_name_it(self):
         edited = self.db.update_feature(self.funding.id, author_id="researcher", type="number", min=0, max=1,

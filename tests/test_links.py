@@ -13,7 +13,7 @@ class LinkTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "graph.sqlite"
-        self.db = RecordStore(self.path)
+        self.db = RecordStore(self.path, as_of="2024-06-28")
         self.addCleanup(self.db.close)
         self.a, self.b, self.c = [self.db.create("Finding", text=name, author_id="alice")
                                  for name in ("A", "B", "C")]

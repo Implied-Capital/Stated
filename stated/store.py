@@ -188,6 +188,8 @@ class SourceSegment:
 KINDS = ("Entity", "Source", "Finding", "Model", "Variable")
 # Kinds that layers published earlier may hold and that are still read, but no longer written.
 RETIRED_KINDS = ("Question",)
+# What a dated run writes: each says what was so as of a date, so none is written without a cutoff.
+DATED_KINDS = ("Finding", "Model", "Variable")
 # A new record named by its contribute ref inside text or an explanation, replaced by the record's ID.
 _REF = re.compile(r"\{ref:([^{}]+)\}")
 # Characters that extracted text often swaps for one another, used only to suggest a corrected quote.
@@ -680,6 +682,16 @@ class RecordStore:
             raise ValueError(f"{item.id} was written {describe(written_at)} and cannot be edited "
                              f"{describe(self.as_of)}; add your own record and link it (updates or supersedes)")
 
+    def _check_dated(self, *kinds: str) -> None:
+        """A Finding, Model or Variable, or a link to or from one, is written only at a cutoff: by a feature
+        run, or by code that opens the store as of the date the record describes. Without a cutoff the store
+        takes what loaders bring: Entities, Sources, their text and the links between them."""
+        dated = next((kind for kind in kinds if kind in DATED_KINDS), None)
+        if self.as_of is None and dated:
+            raise ValueError(f"a {dated} and its links are written only at a cutoff: open the store as of the date "
+                             "it describes (stated --as-of DATE, or RecordStore(path, as_of=DATE)); without one "
+                             "the graph takes only Entities, Sources and the links between them")
+
     def _check_published(self, attributes: dict[str, object] | None) -> None:
         """At a cutoff, a Source must carry a publication date on or before it, or it would never be seen."""
         if self.as_of is None:
@@ -1159,6 +1171,7 @@ class RecordStore:
         with self._db:
             self._db.execute("BEGIN IMMEDIATE")
             current = self.read(record_id)
+            self._check_dated(current.kind)
             self._check_editable(current)
             self._check_feature_value(current.kind, attributes or {}, current)
             if current.kind == "Source":
@@ -1239,6 +1252,7 @@ class RecordStore:
         with self._db:
             self._db.execute("BEGIN IMMEDIATE")
             current = self.read(record_id)
+            self._check_dated(current.kind)
             self._check_editable(current)
             merged = {key: value for key, value in current.attributes.items() if key not in remove}
             self._check_feature_value(current.kind, {**merged, **changes}, current)
@@ -1788,6 +1802,7 @@ class RecordStore:
                        record_id: str | None = None) -> Record:
         if kind in RETIRED_KINDS:
             raise ValueError(f"{kind} records are no longer written; record what the documents say as a Finding")
+        self._check_dated(kind)
         self._check_feature_value(kind, json.loads(encoded))
         record_id = record_id or str(uuid4())
         self._db.execute(
@@ -1799,8 +1814,10 @@ class RecordStore:
 
     def _link_values(self, from_id: str, to_id: str, relation: str,
                      explanation: str, author_id: str) -> tuple:
-        return (self._record_key(from_id), self._record_key(to_id), relation,
-                explanation, author_id, datetime.now(UTC).isoformat())
+        keys = self._record_key(from_id), self._record_key(to_id)
+        self._check_dated(*(kind for kind, in self._db.execute(
+            "SELECT kind FROM records WHERE record_key IN (?, ?)", keys)))
+        return (*keys, relation, explanation, author_id, datetime.now(UTC).isoformat())
 
     def _decode_document_context(self, source_id: str, row: sqlite3.Row | None) -> DocumentContext | None:
         # A summary is written on the day it is generated, whatever the document's date, so a cutoff hides it.

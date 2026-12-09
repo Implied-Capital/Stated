@@ -12,11 +12,13 @@ class CitationTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "research.sqlite"
-        self.db = RecordStore(self.path)
+        self.db = RecordStore(self.path, as_of="2024-06-28")
         self.addCleanup(self.db.close)
         self.text = "Revenue €5M.\r\nCustomers may defer delivery. Customers may defer delivery again.\n"
-        self.source = self.db.ingest_source(description="Filing", document_text=self.text, author_id="a")
-        self.other = self.db.ingest_source(description="Call", document_text="Power is the limit.", author_id="a")
+        self.source = self.db.ingest_source(description="Filing", document_text=self.text, author_id="a",
+                                            attributes={"published": "2024-01-02"})
+        self.other = self.db.ingest_source(description="Call", document_text="Power is the limit.", author_id="a",
+                                           attributes={"published": "2024-01-02"})
 
     def counts(self):
         with closing(sqlite3.connect(self.path)) as sql:
@@ -48,7 +50,7 @@ class CitationTests(unittest.TestCase):
         self.assertEqual(finding.attributes["citations"][0]["start_byte"], 46)
 
     def test_errors_name_the_failing_citation_and_suggest_near_matches(self):
-        source = self.db.ingest_source(description="10-Q", author_id="a",
+        source = self.db.ingest_source(description="10-Q", author_id="a", attributes={"published": "2024-01-02"},
                                        document_text="Sales of AI\u2011optimized\nservers \u201cdoubled\u201d.")
         good = {"source_id": source.id, "quote": "servers"}
         records = [{"ref": "a", "kind": "Finding", "text": "Fine", "citations": [good]},

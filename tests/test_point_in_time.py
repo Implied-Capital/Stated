@@ -35,7 +35,7 @@ class PointInTimeTests(unittest.TestCase):
     def test_seen_from_gives_the_date_each_record_is_first_seen(self):
         disclosed = self.at("2023-03-01").create("Finding", text="Deposits were $173.1 billion.", author_id="agent",
                                                  attributes={"basis": "disclosed"})
-        self.live.create_link(disclosed.id, self.annual.id, "supported_by", author_id="agent")
+        self.at("2023-03-01").create_link(disclosed.id, self.annual.id, "supported_by", author_id="agent")
         inferred = self.at("2023-03-01").create("Finding", text="Deposits were falling.", author_id="agent",
                                                 attributes={"basis": "inference"})
         self.assertEqual(self.live.seen_from([self.annual.id, self.undated.id, self.bank.id, disclosed.id, inferred.id,
@@ -61,25 +61,47 @@ class PointInTimeTests(unittest.TestCase):
         finding = then.create("Finding", text="Then.", author_id="agent", attributes={"basis": "inference"})
         link = then.create_link(finding.id, self.bank.id, "about", author_id="agent")
         company = then.create("Entity", text="A counterparty", author_id="agent")
-        for store, when in ((self.live, "without a cutoff"), (self.at("2023-03-01"), "as of 2023-03-01")):
-            with self.subTest(when=when):
-                with self.assertRaisesRegex(ValueError, f"written as of 2023-02-24 and cannot be edited {when}"):
-                    store.patch(finding.id, author_id="agent", attributes={"status": "superseded"})
-                with self.assertRaisesRegex(ValueError, "cannot be edited"):
-                    store.update(finding.id, text="Rewritten", author_id="agent")
-                with self.assertRaisesRegex(ValueError, "cannot be edited"):
-                    store.patch_link(link.id, author_id="agent", explanation="Changed")
-                with self.assertRaisesRegex(ValueError, "cannot be edited"):
-                    store.update_link(link.id, from_id=finding.id, to_id=self.bank.id, relation="about", author_id="agent")
-        # The other way round, and merging, are refused the same way; Entities are exempt.
-        live = self.live.create("Finding", text="Live.", author_id="agent", attributes={"basis": "disclosed"},
-                                citations=[{"source_id": self.annual.id, "quote": "Deposits"}])  # Seen by its evidence.
-        with self.assertRaisesRegex(ValueError, "written without a cutoff and cannot be edited as of 2023-03-01"):
-            self.at("2023-03-01").patch(live.id, author_id="agent", text="Changed")
+        other = then.create("Finding", text="Then, again.", author_id="agent", attributes={"basis": "inference"})
+        march = self.at("2023-03-01")
+        with self.assertRaisesRegex(ValueError, "written as of 2023-02-24 and cannot be edited as of 2023-03-01"):
+            march.patch(finding.id, author_id="agent", attributes={"status": "superseded"})
         with self.assertRaisesRegex(ValueError, "cannot be edited"):
-            self.live.merge(live.id, finding.id, author_id="agent")
+            march.update(finding.id, text="Rewritten", author_id="agent")
+        with self.assertRaisesRegex(ValueError, "cannot be edited"):
+            march.merge(other.id, finding.id, author_id="agent")
+        for store in (self.live, march):
+            with self.assertRaisesRegex(ValueError, "cannot be edited"):
+                store.patch_link(link.id, author_id="agent", explanation="Changed")
+            with self.assertRaisesRegex(ValueError, "cannot be edited"):
+                store.update_link(link.id, from_id=finding.id, to_id=self.bank.id, relation="about", author_id="agent")
+        # The other way round is refused the same way: what a loader wrote is not edited at a cutoff. Entities are exempt.
+        with self.assertRaisesRegex(ValueError, "written without a cutoff and cannot be edited as of 2023-03-01"):
+            march.patch(self.annual.id, author_id="agent", text="Changed")
         self.assertEqual(self.live.patch(company.id, author_id="agent", attributes={"aliases": ["ACME"]}).as_of, self.today)
         self.assertEqual(self.live.read(finding.id).text, "Then.")
+
+    def test_findings_models_variables_and_their_links_need_a_cutoff(self):
+        then = self.at("2023-02-24")
+        finding = then.create("Finding", text="Then.", author_id="agent", attributes={"basis": "inference"})
+        for kind in ("Finding", "Model", "Variable"):
+            with self.subTest(kind=kind):
+                with self.assertRaisesRegex(ValueError, f"a {kind} and its links are written only at a cutoff"):
+                    self.live.create(kind, text="Live.", author_id="agent")
+        refused = (
+            lambda: self.live.contribute(author_id="agent", records=[{"ref": "e", "kind": "Entity", "text": "A lender"},
+                                                                     {"ref": "f", "kind": "Finding", "text": "Live."}]),
+            lambda: self.live.create_link(finding.id, self.bank.id, "about", author_id="agent"),
+            lambda: self.live.patch(finding.id, author_id="agent", text="Changed"),
+            lambda: self.live.update(finding.id, text="Rewritten", author_id="agent"),
+            lambda: self.live.merge(finding.id, then.create("Finding", text="Then, twice.", author_id="agent").id,
+                                    author_id="agent"))
+        for write in refused:
+            with self.assertRaisesRegex(ValueError, "written only at a cutoff"):
+                write()
+        self.assertEqual(self.live.read(finding.id), finding)
+        self.assertEqual(self.live.list_records(kind="Entity").records, (self.bank,))  # The batch wrote nothing.
+        # What a loader brings needs no cutoff: Entities, Sources and the links between them.
+        self.assertEqual(self.live.create_link(self.annual.id, self.bank.id, "about", author_id="setup").as_of, self.today)
 
     def test_sources_at_a_cutoff_need_a_publication_date_by_then(self):
         then = self.at("2023-02-24")
@@ -125,18 +147,20 @@ class PointInTimeTests(unittest.TestCase):
 
     def test_disclosed_findings_are_seen_from_their_evidence(self):
         cite = lambda *sources: [{"source_id": s.id, "quote": "Deposits"} for s in sources]
-        disclosed = self.live.create("Finding", text="Deposits were $173.1 billion.", author_id="agent",
-                                     attributes={"basis": "disclosed"}, citations=cite(self.annual))
-        mixed = self.live.create("Finding", text="Deposits fell.", author_id="agent",
-                                 attributes={"basis": "disclosed"}, citations=cite(self.annual, self.undated))
-        inference = self.live.create("Finding", text="Deposits looked fragile.", author_id="agent",
-                                     attributes={"basis": "inference"}, citations=cite(self.annual))
-        unlabelled = self.live.create("Finding", text="Deposits.", author_id="agent", citations=cite(self.annual))
+        march = self.at("2023-03-01")  # Written in March, each citing the February report.
+        disclosed = march.create("Finding", text="Deposits were $173.1 billion.", author_id="agent",
+                                 attributes={"basis": "disclosed"}, citations=cite(self.annual))
+        inference = march.create("Finding", text="Deposits looked fragile.", author_id="agent",
+                                 attributes={"basis": "inference"}, citations=cite(self.annual))
+        unlabelled = march.create("Finding", text="Deposits.", author_id="agent", citations=cite(self.annual))
+        with self.assertRaisesRegex(KeyError, "not visible as of 2023-03-01"):  # No cutoff sees an undated Source.
+            march.create("Finding", text="Deposits fell.", author_id="agent", attributes={"basis": "disclosed"},
+                         citations=cite(self.annual, self.undated))
         day = self.at("2023-02-24")
         self.assertEqual({r.id for r in day.list_records(kind="Finding").records}, {disclosed.id})
         self.assertEqual([c.record.id for c in day.cited_by(self.annual.id).citations], [disclosed.id])
-        self.assertEqual({r.id for r in self.at(self.today).list_records(kind="Finding").records},
-                         {disclosed.id, mixed.id, inference.id, unlabelled.id})
+        self.assertEqual({r.id for r in march.list_records(kind="Finding").records},
+                         {disclosed.id, inference.id, unlabelled.id})
         with self.assertRaises(KeyError):
             self.at("2023-02-23").read(disclosed.id)
 
@@ -169,15 +193,16 @@ class PointInTimeTests(unittest.TestCase):
         march = self.at("2023-03-01")
         self.assertEqual(march.connections(first.id).links, (link,))
         self.assertEqual([u.links for u in march.relation_usage()], [1])
-        # A link stamped early still waits for its ends: the live inference is not seen in February.
-        late = self.live.create("Finding", text="Hindsight", author_id="agent", attributes={"basis": "inference"})
-        self.live.create_link(late.id, first.id, "qualifies", author_id="agent")
+        # Neither a later inference nor its link to an earlier record is seen in February.
+        late = march.create("Finding", text="Hindsight", author_id="agent", attributes={"basis": "inference"})
+        march.create_link(late.id, first.id, "qualifies", author_id="agent")
         self.assertEqual(self.at("2023-02-24").connections(first.id).links, ())
         self.assertEqual(len(self.live.connections(first.id).links), 2)
 
     def test_writes_cannot_reach_what_the_cutoff_hides(self):
         then = self.at("2023-02-24")
-        hidden = self.live.create("Finding", text="Written today", author_id="agent", attributes={"basis": "inference"})
+        hidden = self.at("2023-03-10").create("Finding", text="Written later", author_id="agent",
+                                              attributes={"basis": "inference"})
         with self.assertRaisesRegex(KeyError, "not visible as of 2023-02-24"):
             then.create("Finding", text="Closed.", author_id="agent", attributes={"basis": "disclosed"},
                         citations=[{"source_id": self.later.id, "quote": "closed"}])

@@ -45,8 +45,8 @@ class LayerWriterTests(unittest.TestCase):
             self.assertEqual(db.vector_model(), "test-model")
             self.assertEqual(db.source_ids_about(ACME), (REPORT, LETTER))
             self.assertEqual(db.search_documents("costs")[0].text, "Costs fell.")
-            with self.assertRaises(sqlite3.IntegrityError):  # The file holds no layer that takes writes.
-                db.create("Finding", text="Mine", author_id="agent")
+            with self.assertRaises(sqlite3.IntegrityError), RecordStore(self.path, as_of="2024-06-28") as dated:  # The file holds no layer that takes writes.
+                dated.create("Finding", text="Mine", author_id="agent")
 
     def test_a_catalog_names_the_same_documents_without_their_text(self):
         self.write()
@@ -96,7 +96,8 @@ class LayerWriterTests(unittest.TestCase):
         with RecordStore(self.directory / "workspace.sqlite") as mine:
             attached = mine.attach_layer(self.path)
             self.assertEqual((attached.name, attached.version), ("base", "2026.11"))
-            finding = mine.create("Finding", text="Sales rose.", author_id="agent", citations=[{"source_id": REPORT, "quote": "Net sales rose."}])
+            with RecordStore(self.directory / "workspace.sqlite", as_of="2024-06-28") as dated:
+                finding = dated.create("Finding", text="Sales rose.", author_id="agent", citations=[{"source_id": REPORT, "quote": "Net sales rose."}])
             self.assertEqual(finding.attributes["citations"][0]["source_id"], REPORT)
 
     def test_a_layer_can_go_without_a_keyword_index_and_is_then_found_by_scope_and_embedding(self):
@@ -153,7 +154,8 @@ class LayerWriterTests(unittest.TestCase):
         with RecordStore(self.path) as mine:
             self.assertEqual([(layer.name, layer.writable, layer.keyword_index) for layer in mine.layers()],
                              [("workspace", True, True), ("base", False, False)])
-            finding = mine.create("Finding", text="Sales rose.", author_id="agent", citations=[{"source_id": REPORT, "quote": "Net sales rose."}])
+            with RecordStore(self.path, as_of="2024-06-28") as dated:
+                finding = dated.create("Finding", text="Sales rose.", author_id="agent", citations=[{"source_id": REPORT, "quote": "Net sales rose."}])
             self.assertEqual((finding.layer, mine.read(REPORT).layer), ("workspace", "base"))
             note = mine.ingest_source(description="My note", document_text="Costs fell at Acme.", author_id="agent")
             mine.chunk_source(note.id)

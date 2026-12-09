@@ -9,7 +9,7 @@ class ExpandTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.db = RecordStore(Path(directory.name) / "research.sqlite")
+        self.db = RecordStore(Path(directory.name) / "research.sqlite", as_of="2024-06-28")
         self.addCleanup(self.db.close)
         make = lambda kind, text: self.db.create(kind, text=text, author_id="a")
         self.entity, self.finding, self.variable, self.question, self.other = (

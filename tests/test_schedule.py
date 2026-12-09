@@ -109,7 +109,7 @@ class ScheduleTests(unittest.TestCase):
                                       (self.at("2023-01-09"), first, "already confirmed")):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
                 store.confirm_value(value.id, author_id="agent")
-        plain = self.db.create("Variable", text="x", author_id="agent", attributes={"key": "x", "value": 1})
+        plain = self.at("2023-01-23").create("Variable", text="x", author_id="agent", attributes={"key": "x", "value": 1})
         with self.assertRaisesRegex(ValueError, "not a feature value"):
             self.db.confirm_value(plain.id, author_id="agent")
         with self.assertRaisesRegex(ValueError, "name one or more Entities"):

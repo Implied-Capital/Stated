@@ -6,6 +6,8 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+AS_OF = "2024-06-28"  # The cutoff the tests write Findings, Models, Variables and their links at.
+
 
 class CLITests(unittest.TestCase):
     def setUp(self):
@@ -28,8 +30,13 @@ class CLITests(unittest.TestCase):
         self.assertEqual(result.stderr if status == 0 else result.stdout, "")
         return json.loads(result.stdout if status == 0 else result.stderr)
 
+    def dated(self, *arguments, **options):
+        """A call at the cutoff: a Finding, a Model, a Variable and their links are written only at one."""
+        return self.call("--as-of", AS_OF, *arguments, **options)
+
     def create(self, kind, text):
-        return self.call("create", kind, "--input", "-", payload={"text": text, "author_id": "agent-a"})
+        call = self.call if kind == "Entity" else self.dated
+        return call("create", kind, "--input", "-", payload={"text": text, "author_id": "agent-a"})
 
     @staticmethod
     def edits(record):
@@ -37,15 +44,22 @@ class CLITests(unittest.TestCase):
         return {"author_id": record["author_id"], "updated_at": record["updated_at"], "as_of": record["as_of"],
                 "layer": record["layer"]}
 
+    def test_findings_models_and_variables_are_refused_without_a_cutoff(self):
+        for kind in ("Finding", "Model", "Variable"):
+            error = self.call("create", kind, "--input", "-", payload={"text": "Live.", "author_id": "agent-a"}, status=1)
+            self.assertIn(f"a {kind} and its links are written only at a cutoff", error["error"])
+        self.assertEqual(self.call("list")["records"], [])
+        self.assertEqual(self.create("Entity", "PowerFrame (fictional)")["kind"], "Entity")  # What a loader brings is taken.
+
     def test_records_and_revision_across_processes(self):
         text = "PowerFrame's backlog may slip.\n€5 and $HOME stay literal."
         data = {"text": text, "attributes": {"basis": "inference"}, "author_id": "agent-a"}
         payload_file = self.directory / "finding.json"
         payload_file.write_text(json.dumps(data), encoding="utf-8")
-        finding = self.call("create", "Finding", "--input", str(payload_file))
+        finding = self.dated("create", "Finding", "--input", str(payload_file))
         question = self.create("Entity", "Grid operator (fictional)")
-        link = self.call("link", finding["id"], question["id"], "raises", "--input", "-",
-                         payload={"author_id": "agent-a", "explanation": "Investigate customer timing."})
+        link = self.dated("link", finding["id"], question["id"], "raises", "--input", "-",
+                          payload={"author_id": "agent-a", "explanation": "Investigate customer timing."})
         linked = {"id": finding["id"], "kind": "Finding", "text": finding["text"], "basis": "inference"}
         preview = linked | self.edits(finding)
         self.assertEqual(self.call("search", "PowerFrame backlog", "--kind", "Finding"), {"records": [preview]})
@@ -79,26 +93,26 @@ class CLITests(unittest.TestCase):
         self.assertEqual(self.run_cli("expand", question["id"], "--depth", "3").returncode, 2)
         self.assertEqual(self.call("relations"),
                          {"relations": [{"relation": "raises", "from_kind": "Finding", "to_kind": "Entity", "links": 1}]})
-        relabelled = self.call("patch-link", link["id"], "--input", "-", payload={"author_id": "agent-b", "relation": "qualifies"})
+        relabelled = self.dated("patch-link", link["id"], "--input", "-", payload={"author_id": "agent-b", "relation": "qualifies"})
         self.assertEqual((relabelled["relation"], relabelled["explanation"]), ("qualifies", link["explanation"]))
-        changed = self.call("update", finding["id"], "--input", "-",
-                            payload={"text": "PowerFrame ramp delayed.", "author_id": "agent-b"})
+        changed = self.dated("update", finding["id"], "--input", "-",
+                             payload={"text": "PowerFrame ramp delayed.", "author_id": "agent-b"})
         self.assertEqual((changed["id"], changed["attributes"], changed["author_id"]),
                          (finding["id"], {}, "agent-b"))
         self.assertEqual(self.call("search", "backlog"), {"records": []})
-        patched = self.call("patch", finding["id"], "--input", "-", payload={
+        patched = self.dated("patch", finding["id"], "--input", "-", payload={
             "author_id": "agent-c", "attributes": {"basis": "inference", "status": "draft"}, "remove": ["absent"]})
         self.assertEqual((patched["text"], patched["attributes"], patched["author_id"]),
                          ("PowerFrame ramp delayed.", {"basis": "inference", "status": "draft"}, "agent-c"))
-        changed = self.call("patch", finding["id"], "--input", "-", payload={"author_id": "agent-b", "remove": ["status"]})
+        changed = self.dated("patch", finding["id"], "--input", "-", payload={"author_id": "agent-b", "remove": ["status"]})
         self.assertEqual(changed["attributes"], {"basis": "inference"})
-        self.call("patch", finding["id"], "--input", "-", payload={"author_id": "agent-b"}, status=1)
+        self.dated("patch", finding["id"], "--input", "-", payload={"author_id": "agent-b"}, status=1)
         self.call("init")  # Opening an existing workspace must retain its records.
         self.assertEqual(self.call("get", finding["id"]), changed)
 
     def test_contribute_writes_a_batch_by_ref(self):
         entity = self.create("Entity", "PowerFrame (fictional)")
-        result = self.call("contribute", "--input", "-", payload={
+        result = self.dated("contribute", "--input", "-", payload={
             "author_id": "agent-a",
             "records": [{"ref": "f", "kind": "Finding", "text": "Backlog may slip."},
                         {"ref": "q", "kind": "Finding", "text": "Can customers defer?"}],
@@ -107,20 +121,20 @@ class CLITests(unittest.TestCase):
         self.assertEqual(sorted(result["records"]), ["f", "q"])
         self.assertEqual([link["to_id"] for link in result["links"]], [entity["id"], result["records"]["q"]["id"]])
         self.assertEqual(self.call("get", result["records"]["f"]["id"]), result["records"]["f"])
-        self.call("contribute", "--input", "-", status=1, payload={
+        self.dated("contribute", "--input", "-", status=1, payload={
             "author_id": "agent-a", "records": [{"ref": "g", "kind": "Finding", "text": "Orphan"}],
             "links": [{"from_id": "g", "to_id": "missing", "relation": "about"}]})
         self.assertEqual(self.call("search", "Orphan"), {"records": []})
 
     def test_previews_show_telling_attributes_and_truncate_text(self):
         text = "Growth input " + "x" * 300
-        variable = self.call("create", "Variable", "--input", "-", payload={"text": text, "author_id": "agent-a",
+        variable = self.dated("create", "Variable", "--input", "-", payload={"text": text, "author_id": "agent-a",
             "attributes": {"key": "growth", "value": [0.1, 0.2], "basis": "assumption", "model_ref": "m.py"}})
         preview = self.call("list", "--kind", "Variable")["records"][0]
         self.assertEqual(preview, {"id": variable["id"], "kind": "Variable", "text": text[:199] + "…",
                                    "basis": "assumption", "key": "growth", "value": [0.1, 0.2], **self.edits(variable)})
         self.assertEqual(self.call("list", "--kind", "Variable", "--full")["records"], [variable])
-        edited = self.call("patch", variable["id"], "--input", "-", payload={"author_id": "agent-b", "attributes": {"basis": "inference"}})
+        edited = self.dated("patch", variable["id"], "--input", "-", payload={"author_id": "agent-b", "attributes": {"basis": "inference"}})
         self.assertEqual(self.call("list", "--kind", "Variable")["records"][0], {
             **preview, "basis": "inference", "author_id": "agent-b", "created_by": "agent-a", "updated_at": edited["updated_at"],
             "layer": "workspace"})
@@ -128,16 +142,16 @@ class CLITests(unittest.TestCase):
     def test_connection_limits_and_link_updates(self):
         finding = self.create("Finding", "Capacity depends on power.")
         question = self.create("Finding", "Is power available?")
-        links = [self.call("link", finding["id"], question["id"], relation, "--input", "-",
-                           payload={"author_id": "agent-a"}) for relation in ("raises", "depends_on")]
+        links = [self.dated("link", finding["id"], question["id"], relation, "--input", "-",
+                            payload={"author_id": "agent-a"}) for relation in ("raises", "depends_on")]
         self.assertEqual(self.call("connections", finding["id"], "--limit", "1", "--full"),
                          {"links": links[:1], "has_more": True, "records": [question]})
         self.assertEqual(self.call("connections", question["id"], "--limit", "1")["links"][0]["other"],
                          {"id": finding["id"], "kind": "Finding", "text": finding["text"]})
         self.assertEqual(self.call("connections", finding["id"], "--relation", "depends_on", "--full")["links"], links[1:])
         fields = {"from_id": finding["id"], "to_id": question["id"], "relation": "concerns", "author_id": "agent-b"}
-        changed = self.call("update-link", links[0]["id"], "--input", "-", payload=fields)
-        self.call("update-link", changed["id"], "--input", "-", payload={**fields, "to_id": "missing"}, status=1)
+        changed = self.dated("update-link", links[0]["id"], "--input", "-", payload=fields)
+        self.dated("update-link", changed["id"], "--input", "-", payload={**fields, "to_id": "missing"}, status=1)
         self.assertEqual(self.call("get-link", changed["id"]), changed)
         listed = self.call("links", "--since", changed["updated_at"], "--relation", "concerns")
         self.assertEqual(listed, {"links": [changed | {"from": {"id": finding["id"], "kind": "Finding", "text": finding["text"]},
@@ -145,8 +159,8 @@ class CLITests(unittest.TestCase):
                                   "has_more": False})
         self.assertEqual(self.call("links", "--created-by", "agent-a", "--after", links[0]["id"][:8], "--full"),
                          {"links": links[1:], "has_more": False})
-        self.assertEqual(self.call("link", finding["id"], question["id"], "depends_on", "--input", "-",
-                                   payload={"author_id": "agent-b"}, status=1),
+        self.assertEqual(self.dated("link", finding["id"], question["id"], "depends_on", "--input", "-",
+                                    payload={"author_id": "agent-b"}, status=1),
                          {"error": f"an identical depends_on link already exists: {links[1]['id']}; patch it instead"})
 
     def test_table_ingestion_keeps_the_file_and_needs_a_release_date(self):
@@ -169,7 +183,8 @@ class CLITests(unittest.TestCase):
         source_file = self.directory / "filing.txt"
         source_file.write_bytes(text.encode("utf-8"))
         source = self.call("ingest", str(source_file), "--input", "-",
-                           payload={"description": "Fictional filing", "author_id": "agent-a"})
+                           payload={"description": "Fictional filing", "author_id": "agent-a",
+                                    "attributes": {"published": "2024-01-02"}})
         sid = source["id"]
         self.assertEqual(self.call("source-text", sid), text)
         self.assertEqual(self.call("source-text", sid, "--start-byte", "1", "--end-byte", "8"), "€🙂")
@@ -188,7 +203,7 @@ class CLITests(unittest.TestCase):
         stdin = self.run_cli("locate", sid, "-", stdin="Z\r\nGrid approval\n")
         self.assertEqual([(m["start_byte"], m["end_byte"]) for m in json.loads(stdin.stdout)["matches"]], [(8, 24)])
         self.call("locate", sid, " ", status=1)
-        finding = self.call("create", "Finding", "--input", "-", payload={
+        finding = self.dated("create", "Finding", "--input", "-", payload={
             "text": "Approval is pending.", "author_id": "agent-a",
             "citations": [{"source_id": sid, "quote": "Grid approval is pending."}]})
         self.assertEqual(finding["attributes"]["citations"],
@@ -254,7 +269,7 @@ class CLITests(unittest.TestCase):
                 "key": "revenue", "role": "output", "value": [11400, 13680], "formula": "gw * price"}}],
             "links": [{"from_id": ref, "to_id": model["id"], "relation": "in_model"} for ref in ("gw", "price", "rev")]
             + [{"from_id": "rev", "to_id": ref, "relation": "depends_on"} for ref in ("gw", "price")]}
-        self.call("contribute", "--input", "-", payload=payload)
+        self.dated("contribute", "--input", "-", payload=payload)
         result = self.call("check-model", model["id"][:8], "--tolerance", "0.001")
         self.assertEqual((result["model_id"], result["inputs"], result["outputs"], result["without_formula"]),
                          (model["id"], 2, 1, []))
@@ -285,7 +300,8 @@ class CLITests(unittest.TestCase):
         self.assertEqual(self.call("--as-of", "24/02/2023", "list", status=1),
                          {"error": "as_of must be a date, like 2023-02-24, or None"})
         self.env["STATED_AS_OF"] = "2023-02-24"
-        finding = self.create("Finding", "Written at the cutoff.")
+        finding = self.call("create", "Finding", "--input", "-",  # The environment's cutoff, not the tests'.
+                            payload={"text": "Written at the cutoff.", "author_id": "agent-a"})
         self.assertEqual(finding["as_of"], "2023-02-24")
         self.assertEqual(self.call("search", "Release"), {"records": []})
         self.assertEqual(self.call("--as-of", "2023-03-10", "search", "Release", status=1),
@@ -304,15 +320,15 @@ class CLITests(unittest.TestCase):
             definition = self.call("define-feature", "--input", "-", payload={
                 "author_id": "r", "key": key, "type": "number", "instructions": f"The {key}.",
                 **({"formula": attributes["formula"]} if "formula" in attributes else {})})
-            keys[key] = self.call("create", "Variable", "--input", "-", payload={
+            keys[key] = self.dated("create", "Variable", "--input", "-", payload={
                 "text": key, "author_id": "agent-a", "attributes": {"key": key, "feature": definition["id"], **attributes}})
-            self.call("link", keys[key]["id"], bank["id"], "about", "--input", "-", payload={"author_id": "agent-a"})
-        self.call("link", keys["b"]["id"], keys["a"]["id"], "depends_on", "--input", "-", payload={"author_id": "agent-a"})
-        filled = self.call("fill-model", keys["b"]["id"][:8], "--input", "-", payload={"author_id": "agent-a"})
+            self.dated("link", keys[key]["id"], bank["id"], "about", "--input", "-", payload={"author_id": "agent-a"})
+        self.dated("link", keys["b"]["id"], keys["a"]["id"], "depends_on", "--input", "-", payload={"author_id": "agent-a"})
+        filled = self.dated("fill-model", keys["b"]["id"][:8], "--input", "-", payload={"author_id": "agent-a"})
         self.assertEqual(filled, {"model_id": keys["b"]["id"],
                                   "written": [{"key": "b", "stored": None, "value": 2 / 3, "id": keys["b"]["id"]}]})
         self.assertEqual([c["exact"] for c in self.call("check-model", bank["id"])["checked"]], [True])
-        rows = self.call("state", "--entity", bank["id"][:8], "--feature", "b")["rows"]
+        rows = self.dated("state", "--entity", bank["id"][:8], "--feature", "b")["rows"]
         self.assertEqual([(r["entity"], r["date"], r["values"], r["stamps"]) for r in rows],
                          [("A bank", keys["b"]["as_of"], {"b": 2 / 3}, {"b": keys["b"]["as_of"]})])
         self.assertEqual(self.call("state", "--feature", "none", status=1), {"error": "Not found: no feature none"})

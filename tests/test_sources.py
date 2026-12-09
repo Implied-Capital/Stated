@@ -106,7 +106,8 @@ class SourceTests(unittest.TestCase):
         for text in ("", b"bytes", None, "\ud800"):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 self.ingest(text)
-        finding = self.db.create("Finding", text="A claim", author_id="alice")
+        with RecordStore(self.path, as_of="2024-06-28") as dated:
+            finding = dated.create("Finding", text="A claim", author_id="alice")
         unprocessed = self.db.create("Source", text="A source reference", author_id="alice")
         for source_id in ("missing", finding.id, unprocessed.id):
             with self.subTest(source_id=source_id), self.assertRaises(KeyError):
