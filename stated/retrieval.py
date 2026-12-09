@@ -7,7 +7,7 @@ from .embedding import Embedder
 from .hosted import search as search_service, service_address
 from .reranking import Reranker, ScoredSegment
 from .rse import ExtractedSegment, extract_segments
-from .store import RecordStore, SourceSegment
+from .store import EXACT_VECTORS, RecordStore, SourceSegment
 
 
 @dataclass(frozen=True)
@@ -24,12 +24,16 @@ def candidates(db: RecordStore, query: str, *, source_ids: Iterable[str] | None 
 
     A search inside named Sources takes every passage when there are no more than `limit`: the reranker
     reads them all, and nothing is lost to a first cut. With more, it takes the nearest by embedding when
-    every one of those passages has an embedding of the embedder's model. Otherwise, as for a search of
-    everything, passages are found by the query's words. A failed embedding call falls back to words.
+    every one of those passages has an embedding of the embedder's model. Otherwise passages are found by
+    the query's words. A failed embedding call falls back to words.
+
+    A search of everything takes the nearest by embedding too, when the database holds no more than
+    EXACT_VECTORS embeddings and every passage a read at the cutoff sees has one. A larger database, or one
+    with passages that were never embedded, is searched by words.
 
     Words find only passages in the keyword index, which a layer of very many documents may go without. A
     search inside such documents that cannot go by embedding is an error, not an empty answer. A search of
-    everything covers the layers that have a keyword index.
+    everything by words covers the layers that have a keyword index.
     """
     if source_ids is not None:
         source_ids = tuple(source_ids)
@@ -48,6 +52,13 @@ def candidates(db: RecordStore, query: str, *, source_ids: Iterable[str] | None 
                 f"these documents have {passages} passages and are not in the keyword index, so they are searched "
                 f"by embedding: " + ("set OPENAI_API_KEY or OPENROUTER_API_KEY" if embedder is None else
                                      f"{passages - embedded} passages have no embedding of {embedder.model}"))
+    elif embedder is not None and db.vector_model() == embedder.model and db.vectors_within(EXACT_VECTORS):
+        passages, embedded = db.count_passages()
+        if passages and embedded == passages:
+            try:
+                return db.nearest_passages(embedder.embed([query])[0], limit=limit), "embedding"
+            except RuntimeError:
+                pass  # The model could not be reached: the query's words still find what they can.
     return db.search_documents(query, source_ids=source_ids, limit=limit), "keyword"
 
 
