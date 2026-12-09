@@ -867,23 +867,33 @@ class RecordStore:
                 WHERE p.source_key IN (SELECT value FROM json_each(?)) AND {self._seen('r')}
                 ORDER BY p.source_key, p.ordinal""", (self._source_keys(source_ids),)).fetchall())
 
-    def nearest_passages(self, vector: bytes, *, source_ids: Iterable[str] | None = None, limit: int = 10) -> tuple[SourceSegment, ...]:
+    def nearest_passages(self, vector: bytes, *, source_ids: Iterable[str] | None = None, limit: int = 10,
+                         shortlist: Iterable[int] | None = None, after: int = 0) -> tuple[SourceSegment, ...]:
         """The passages whose embeddings are nearest `vector`, nearest first, of those a read at the cutoff sees.
 
         With `source_ids`, the passages of those Sources, which suits one document or one company's
         documents. Without, the passages of every Source, in a database of no more than EXACT_VECTORS
-        embeddings. Either way every embedding is compared exactly and no index is used. `vector` must lie
-        in this database's vector space.
+        embeddings. A larger database is searched through its index (vector_index.py), which gives
+        `shortlist`, the keys of the passages to compare, and `after`, the last passage it covers: every
+        passage numbered after that is compared as well. Each embedding considered is compared exactly.
+        `vector` must lie in this database's vector space.
         """
         _check_limit(limit)
         space = self._db.execute("SELECT dimensions FROM vector_space").fetchone()
         if type(vector) is not bytes or space is None or len(vector) != space["dimensions"]:
             raise ValueError("vector must be bytes of the length of this database's vector space")
-        if source_ids is None and not self.vectors_within(EXACT_VECTORS):
+        if shortlist is not None:
+            if source_ids is not None:
+                raise ValueError("give source_ids or a shortlist, not both")
+            within = """p.passage_key IN (SELECT value FROM json_each(?)
+                                          UNION ALL SELECT passage_key FROM passage_vectors WHERE passage_key > ?)"""
+            given = (json.dumps([int(key) for key in shortlist]), after)
+        elif source_ids is None and not self.vectors_within(EXACT_VECTORS):
             raise ValueError(f"this database holds more than {EXACT_VECTORS:,} embeddings, too many to compare one by one: "
-                             "search inside a company's documents or named ones")
+                             "build its index with stated index-vectors, or search inside a company's documents or named ones")
+        else:
+            within, given = self._within(source_ids)
         query = memoryview(vector).cast("b")
-        within, given = self._within(source_ids)
         rows = self._db.execute(
             f"""SELECT {_SEGMENT_COLUMNS}, v.vector FROM passages p
                 JOIN passage_vectors v ON v.passage_key = p.passage_key {_SEGMENT_JOINS}

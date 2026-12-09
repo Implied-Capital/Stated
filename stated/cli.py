@@ -231,6 +231,12 @@ def _parser():
     served.add_argument("--port", type=int, default=8766)
     served.add_argument("--log", metavar="FILE", help="Append each search to this file, one JSON object a line: its "
                                                       "time, cutoff, scope and question. Without it, none is kept.")
+    indexed = command("index-vectors", "index_vectors", "Build the index a search of every document reads when "
+                      "the database holds too many embeddings to compare one by one, or add to it the passages "
+                      "embedded since. Needs Faiss: pip install \"stated[index]\".")
+    indexed.add_argument("--rebuild", action="store_true", help="Train the index again instead of adding to it.")
+    indexed.add_argument("--train-vectors", type=int, metavar="N",
+                         help="How many embeddings to train on (default: 50 a cluster). Fewer takes less memory.")
     listing = command("list", "list_records", "List records in creation order; continue with --after LAST_ID.")
     listing.add_argument("--full", action="store_true", help="Return complete records instead of previews.")
     listing.add_argument("--kind")
@@ -473,6 +479,14 @@ def main(argv=None):
             print(json.dumps({"error": str(error)}), file=sys.stderr)
             return 1
     path = Path(given or "research.sqlite")
+    if options["method"] == "index_vectors":
+        from .vector_index import index_vectors
+        try:
+            print(json.dumps(index_vectors(path, rebuild=options["rebuild"], train_vectors=options["train_vectors"])))
+            return 0
+        except (OSError, ValueError, sqlite3.Error) as error:
+            print(json.dumps({"error": str(error)}), file=sys.stderr)
+            return 1
     if options["method"] in ("run_features", "derive_features"):
         return _run_features(path, options, fixed or as_of)
     if options.get("where") is not None:

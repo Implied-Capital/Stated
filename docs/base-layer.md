@@ -69,7 +69,7 @@ stated --as-of 2020-06-30 search-documents "share repurchase authorization" --ab
 
 - **Find a company by its CIK**, the SEC's number for a filer, which never changes. The dataset's [company list](https://data.statedlabs.com/companies.json) gives each company's CIK with its latest name and tickers. `stated search NAME` also works, on names as they were filed: a company's Entity is named as on its earliest filing here, and each filing's description carries the name of its day.
 - **`sources ENTITY_ID`** lists the company's filings. Each is described in a line, such as `Apple Inc. 10-K filed 2019-10-31, fiscal 2019 FY, for the period ended 2019-09-28`, so a session can pick the report it wants without opening one.
-- **`search-documents QUESTION --about ENTITY_ID`** searches every filing of one company, and `--source-id SOURCE_ID` searches inside named documents. A search that names neither finds your own documents and nothing in the base: the base is too large to compare passage by passage, and it has no keyword index.
+- **`search-documents QUESTION --about ENTITY_ID`** searches every filing of one company, and `--source-id SOURCE_ID` searches inside named documents. A search that names neither finds your own documents and nothing in the base, which is too large to compare passage by passage and has no keyword index. When you hold the full base, `stated index-vectors` builds the index such a search needs (see the [CLI guide](cli.md)).
 
 ## At a past cutoff
 
