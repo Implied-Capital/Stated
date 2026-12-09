@@ -35,6 +35,9 @@ def _parser():
                         help="Read as a reader on this date could have: only sources published by then, and records "
                              "whose evidence or stamp is by then; writes are stamped with it, and Findings, Models and Variables "
                              "are written only with it (default: $STATED_AS_OF).")
+    parser.add_argument("--read-only", action="store_true", default=os.environ.get("STATED_READ_ONLY") == "1",
+                        help="Only search and read: every command that writes is refused, and the database is opened "
+                             "so that nothing can write to it (default: on when $STATED_READ_ONLY is 1).")
     commands = parser.add_subparsers(dest="command", required=True)
 
     def command(name, method, description, *arguments, payload=None):
@@ -422,6 +425,12 @@ def _compact(db, method, result, options):
 
 
 # Every result is a JSON object; collections sit under a named key so parsers can rely on one shape.
+# The store methods a read-only session may call: each reads the graph or its documents and writes nothing.
+READS = frozenset({"layers", "read", "read_link", "search_records", "search_documents", "list_records", "list_links",
+                   "connections", "sources_about", "expand", "relation_usage", "cited_by", "read_source_text",
+                   "locate_source_text", "read_document_context", "check_model", "state_rows", "read_feature",
+                   "list_features", "feature_values", "pending_work"})
+
 LIST_KEYS = {"search_records": "records", "search_documents": "excerpts", "locate_source_text": "matches",
              "state_rows": "rows", "list_features": "features",
              "relation_usage": "relations", "layers": "layers"}
@@ -437,8 +446,12 @@ def _shape(method, result):
 
 def main(argv=None):
     options = vars(_parser().parse_args(argv))
-    given, as_of = options.pop("db"), options.pop("as_of")
+    given, as_of, read_only = options.pop("db"), options.pop("as_of"), options.pop("read_only")
     fixed = os.environ.get("STATED_AS_OF") or None
+    if read_only and options["method"] not in READS:  # Whoever started the session set this; no command lifts it.
+        print(json.dumps({"error": f"{options['command']} is not available in a read-only session, which searches "
+                                   "and reads the graph and its documents and writes nothing"}), file=sys.stderr)
+        return 1
     if options["method"] == "ui":
         from .ui.server import serve
         try:
@@ -511,7 +524,7 @@ def main(argv=None):
         if options.pop("catalog", False):
             from .pull import start_from_catalog
             started = start_from_catalog(path, layer=own)
-        with RecordStore(path, layer=own, as_of=as_of) as db:
+        with RecordStore(path, layer=own, as_of=as_of, read_only=read_only) as db:
             # Positional IDs may be unique prefixes of 8+ characters, like the short IDs in reports.
             for name in ("record_id", "source_id", "from_id", "to_id", "link_id", "model_id", "keep_id", "duplicate_id",
                          "entity_id", "about"):

@@ -274,26 +274,49 @@ _LINK_SELECT = """
 _WRITABLE_LAYER = "(SELECT layer_key FROM layers WHERE writable = 1)"
 
 
+class _ReadOnlyConnection(sqlite3.Connection):
+    """A connection that refuses to begin a write, as every write here does with BEGIN IMMEDIATE, so the
+    refusal says why. `PRAGMA query_only`, set beside it, has SQLite refuse any write that begins otherwise."""
+
+    def execute(self, sql, *parameters):
+        if sql.lstrip().upper().startswith("BEGIN IMMEDIATE"):
+            raise PermissionError("this store is read-only: it reads the graph and its documents and writes nothing")
+        return super().execute(sql, *parameters)
+
+
 class RecordStore:
-    def __init__(self, path: str | Path, *, layer: str = "workspace", as_of: str | None = None):
+    def __init__(self, path: str | Path, *, layer: str = "workspace", as_of: str | None = None,
+                 read_only: bool = False):
         """Open a store, creating it with `layer` as the name of its own writable layer if new.
 
         With `as_of`, a date, every read sees only what a reader on that date could have seen (the
         record_visibility view in schema.sql says what that is), and every write is stamped with it.
+        With `read_only`, the store reads a database that already exists and every write raises
+        `PermissionError`: what a session that only answers questions is given.
         """
         if not isinstance(layer, str) or not layer.strip():
             raise ValueError("layer must be a nonblank string")
         if as_of is not None and (not isinstance(as_of, str) or len(as_of) != 10 or _date(as_of) is None):
             raise ValueError("as_of must be a date, like 2023-02-24, or None")
-        self.as_of = as_of
+        if type(read_only) is not bool:
+            raise ValueError("read_only must be a boolean")
+        self.as_of, self.read_only = as_of, read_only
         if sqlite3.sqlite_version_info < (3, 51, 3):
             raise RuntimeError("SQLite 3.51.3+ is required for the WAL-reset fix")
         self._path = None if str(path) == ":memory:" else Path(path).resolve()
-        self._db = sqlite3.connect(path, isolation_level=None, timeout=5.0)
+        if read_only and not (self._path and self._path.is_file()):  # Connecting would create the file.
+            raise ValueError(f"a read-only store needs a database that exists: {path}")
+        self._db = sqlite3.connect(path, isolation_level=None, timeout=5.0,
+                                   factory=_ReadOnlyConnection if read_only else sqlite3.Connection)
         self._db.row_factory = sqlite3.Row
         try:
             version = self._schema_version()
-            self._db.execute("PRAGMA journal_mode = WAL")
+            if read_only:
+                if version == 0:
+                    raise ValueError(f"a read-only store needs a database that exists: {path} holds none")
+                self._db.execute("PRAGMA query_only = ON")
+            else:
+                self._db.execute("PRAGMA journal_mode = WAL")
             self._db.execute("PRAGMA synchronous = FULL")
             self._db.execute("PRAGMA foreign_keys = ON")
             if version == 0:
