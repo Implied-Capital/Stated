@@ -1,1 +1,2 @@
-"""The Features view: a local, read-only page of feature definitions, values and their evidence."""
+"""The local app: a Features view of definitions, values and their evidence, and an Ask view of questions and
+their checked answers. Neither writes to the graph."""

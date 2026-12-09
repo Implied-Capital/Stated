@@ -212,7 +212,7 @@ def _parser():
             "writing it again.", "value_id", payload="author_id, optional expires (a date)")
     features = command("features", "list_features", "List the current feature definitions by key.")
     features.add_argument("--replaced", action="store_true", help="Include definitions that were replaced.")
-    ui = command("ui", "ui", "Run the local Features view for this workspace until interrupted.")
+    ui = command("ui", "ui", "Run the local app for this workspace until interrupted.")
     ui.add_argument("--port", type=int, default=8765)
     ui.add_argument("--harness", default="claude-code", choices=["claude-code", "codex"],
                     help="The coding agent to install the bundled skills for (default: claude-code).")

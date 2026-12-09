@@ -45,7 +45,7 @@ zstd -d base-2026.12.01.sqlite.zst
 stated ui --base base-2026.12.01.sqlite
 ```
 
-`zstd -d` checks the download as it unpacks it, and the `.zst` file can be deleted afterwards. The first run moves the unpacked file to `~/Stated/research.sqlite`, gives it a layer for your work and opens the Features view. Without the app, put the file where you want the database and run `stated --db FILE init`. A firm can also run the service for its own folders: `stated serve` over this file, with `STATED_SERVICE` set to its address on each machine (see [Serving a database](cli.md#serving-a-database)).
+`zstd -d` checks the download as it unpacks it, and the `.zst` file can be deleted afterwards. The first run moves the unpacked file to `~/Stated/research.sqlite`, gives it a layer for your work and opens the app. Without the app, put the file where you want the database and run `stated --db FILE init`. A firm can also run the service for its own folders: `stated serve` over this file, with `STATED_SERVICE` set to its address on each machine (see [Serving a database](cli.md#serving-a-database)).
 
 Either way `stated layers` lists your layer and the base with its version, and `STATED_SERVICE=0` turns reading from a service off. One limit for now: a research folder that already exists cannot be moved onto the base or from the catalog to the full file, so start a new one.
 
