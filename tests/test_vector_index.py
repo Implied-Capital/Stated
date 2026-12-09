@@ -1,16 +1,20 @@
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import StringIO
 import json
 import os
 from pathlib import Path
+import shutil
 from tempfile import TemporaryDirectory
+from threading import Thread
 import unittest
 from unittest.mock import patch
 
-from stated import Embedder, RecordStore
+from stated import Embedder, LayerWriter, RecordStore
 from stated.cli import main
 from stated.retrieval import candidates
-from stated.vector_index import index_folder, index_vectors, open_index
+from stated.vector_index import fetch_index, index_folder, index_vectors, open_index
 
 try:
     import faiss  # noqa: F401
@@ -145,3 +149,89 @@ class VectorIndexTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+@unittest.skipIf(np is None, "the vector index needs Faiss and NumPy")
+class FetchedIndexTests(unittest.TestCase):
+    """A publisher builds the index over a layer's first file and lists it; a database started from that file
+    downloads it instead of building one."""
+
+    def setUp(self):
+        for module in ("store", "retrieval", "vector_index"):
+            self.enterContext(patch(f"stated.{module}.EXACT_VECTORS", 100))
+        self.enterContext(patch.dict(os.environ, {"STATED_FETCH": ""}))
+        self.directory = Path(self.enterContext(TemporaryDirectory()))
+        self.site = self.directory / "site"
+        self.site.mkdir()
+        self.rng = np.random.default_rng(2)
+        published = self.write("base.sqlite", documents=3)
+        with quiet():
+            index_vectors(published)
+        shutil.copytree(index_folder(published), self.site / "base-1.vectors")
+        self.path = self.directory / "research.sqlite"
+        shutil.copy(published, self.path)
+        with RecordStore(self.path) as db:  # The user's own layer, with a document embedded after the index was built.
+            db.start_own_layer("fund")
+            self.own = db.ingest_source(description="A note", document_text="mine\n" * 50, author_id="loader", attributes={"published": "2024-05-01"})
+            db.set_passages(self.own.id, [(5 * n, 5 * n + 5) for n in range(50)])
+            db.set_passage_vectors(self.own.id, self.stored(50), model="stored")
+        self.listing = {"layer": "base", "versions": [{"version": "1", "file": "base-1.sqlite.zst", "vectors": "base-1.vectors/"}]}
+        self.list()
+        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(self.site)))
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.address = f"http://127.0.0.1:{server.server_port}/"
+
+    def stored(self, count):
+        numbers = self.rng.standard_normal((count, 512))
+        return [row.tobytes() for row in np.clip(np.rint(400 * numbers / np.linalg.norm(numbers, axis=1, keepdims=True)), -127, 127).astype(np.int8)]
+
+    def write(self, name, documents):
+        writer = LayerWriter(self.directory / name, name="base", version="1", author_id="builder", written="2024-01-01T00:00:00+00:00", keyword_index=False)
+        for n in range(documents):
+            writer.source(f"00000000-0000-4000-8000-00000000000{n}", f"Report {n}", "line\n" * 200, attributes={"published": f"202{n}-03-01"},
+                          ranges=[(5 * at, 5 * at + 5) for at in range(200)], vectors=self.stored(200), model="stored")
+        return Path(writer.seal().path)
+
+    def list(self):
+        (self.site / "versions.json").write_text(json.dumps(self.listing))
+
+    def test_a_published_index_is_downloaded_and_takes_the_passages_embedded_since(self):
+        out = StringIO()
+        with quiet(), redirect_stdout(out), redirect_stderr(StringIO()):
+            self.assertEqual(main(["--db", str(self.path), "index-vectors", "--fetch", "--address", self.address]), 0)
+        about = json.loads(out.getvalue())
+        self.assertEqual((about["indexed"], about["trained_on"], about["through"]), (650, 600, 650))
+        self.assertFalse(index_folder(self.path).with_name("research.vectors.part").exists())
+        with RecordStore(self.path, as_of="2022-12-31") as db:
+            vector = db._db.execute("SELECT vector FROM passage_vectors WHERE passage_key = 450").fetchone()[0]
+            self.assertEqual(candidates(db, "anything", embedder=Stored(vector), limit=1)[0][0].start_byte, 5 * 49)
+            self.assertEqual(max(open_index(self.path).nearest(vector, as_of=db.as_of)), 600)  # The 2022 report's last passage.
+
+    def test_an_index_that_does_not_fit_this_database_is_refused_and_nothing_is_kept(self):
+        other = self.write("other.sqlite", documents=2)  # A first file that numbers its passages differently.
+        with quiet():
+            index_vectors(other)
+        shutil.rmtree(self.site / "base-1.vectors")
+        shutil.copytree(index_folder(other), self.site / "base-1.vectors")
+        with self.assertRaisesRegex(ValueError, "did not start from that layer's first file"):
+            fetch_index(self.path, self.address)
+        (self.site / "base-1.vectors" / "days.npy").write_bytes(b"cut short")
+        with self.assertRaisesRegex(ValueError, "does not hold a whole index"):
+            fetch_index(self.path, self.address)
+        for change, message in (({"versions": [{"version": "1", "file": "base-1.sqlite.zst"}]}, "names no index for base"),
+                                ({"versions": [{"version": "2", "file": "base-2.sqlite.zst", "vectors": "base-2.vectors/"}]}, "holds no version of base"),
+                                ({"versions": [{"version": "1", "file": "f", "vectors": "http://example.invalid/v/"}]}, "names a folder outside its own address")):
+            with self.subTest(message):
+                (self.site / "versions.json").write_text(json.dumps(self.listing | change))
+                with self.assertRaisesRegex(ValueError, message):
+                    fetch_index(self.path, self.address)
+        with patch.dict(os.environ, {"STATED_FETCH": "0"}), self.assertRaisesRegex(ValueError, "fetching from the web is off"):
+            fetch_index(self.path, self.address)
+        self.assertEqual(sorted(path.name for path in self.directory.glob("research*")), ["research.sqlite"])

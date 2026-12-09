@@ -12,6 +12,10 @@ could see; the store checks every passage it returns against the cutoff again. P
 was built are compared exactly alongside its shortlist, and `index_vectors` adds them to it. It trains again
 once fewer than half the embeddings were there when it was last trained.
 
+A published layer may come with its index already built, named in the layer's list of versions: `fetch_index`
+downloads it, which saves building one over millions of passages. It fits any database started from that
+layer's first file, whose passages are numbered as the index numbers them.
+
 Building and reading the index need Faiss and NumPy: `pip install "stated[index]"`.
 """
 
@@ -21,7 +25,12 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
+from urllib.error import URLError
+from urllib.parse import urljoin
+from urllib.request import Request, urlopen
 
+from .pull import _AGENT, BASE, _unfetched
 from .store import EXACT_VECTORS, RecordStore
 
 SHORTLIST = 500  # Passages the compressed index hands back for exact comparison: minDB's default.
@@ -111,14 +120,20 @@ def _train(db, faiss, np, count: int, through: int, dimensions: int, train_vecto
     clusters = max(1, int(0.2 * count ** 0.75))
     sample = min(count, train_vectors or TRAINING_PER_CLUSTER * clusters)
     keys = np.sort(np.random.default_rng(0).choice(through, min(through, int(sample * through / count)), replace=False)) + 1
-    stored = b"".join(row[0] for start in range(0, len(keys), 10_000) for row in db.execute(
-        "SELECT vector FROM passage_vectors WHERE passage_key IN (SELECT value FROM json_each(?))",
-        (json.dumps(keys[start:start + 10_000].tolist()),)))
-    stored = np.frombuffer(stored, dtype=np.int8).reshape(-1, dimensions)
+    stored, held = np.empty((len(keys), dimensions), dtype=np.int8), 0  # Filled in place: the sample is the most memory a build takes.
+    for start in range(0, len(keys), 10_000):
+        rows = b"".join(row[0] for row in db.execute(
+            "SELECT vector FROM passage_vectors WHERE passage_key IN (SELECT value FROM json_each(?))",
+            (json.dumps(keys[start:start + 10_000].tolist()),)))
+        stored[held:held + len(rows) // dimensions] = np.frombuffer(rows, dtype=np.int8).reshape(-1, dimensions)
+        held += len(rows) // dimensions
+    stored = stored[:held]
     reduce = faiss.PCAMatrix(dimensions, min(PCA, dimensions))
-    reduce.train(stored[:200_000].astype(np.float32))
-    reduced = np.concatenate([reduce.apply(stored[start:start + 100_000].astype(np.float32))
-                              for start in range(0, len(stored), 100_000)])
+    reduce.train(stored[::max(1, held // 200_000)].astype(np.float32))  # Spread over the sample, which is in the order written.
+    reduced = np.empty((held, reduce.d_out), dtype=np.float32)
+    for start in range(0, held, 100_000):
+        reduced[start:start + 100_000] = reduce.apply(stored[start:start + 100_000].astype(np.float32))
+    del stored
     size = next(n for n in (BYTES, 16, 8, 4, 2, 1) if reduced.shape[1] % n == 0)
     grouped = faiss.index_factory(reduced.shape[1], f"IVF{clusters},PQ{size}")
     grouped.do_polysemous_training = False  # The factory turns it on; nothing here reads what it makes.
@@ -134,8 +149,9 @@ def _train(db, faiss, np, count: int, through: int, dimensions: int, train_vecto
     return index, (reduce, grouped), clusters, max(1, int(nprobe))
 
 
-def index_vectors(db_path: str | Path, *, rebuild: bool = False, train_vectors: int | None = None) -> dict:
+def index_vectors(db_path: str | Path, *, rebuild: bool = False, train_vectors: int | None = None, say=None) -> dict:
     """Build the database's index, or add to it the passages embedded since. Returns what the index holds.
+    `say`, if given, is called with a line as the work goes on: a build over millions takes hours.
 
     A database of no more than EXACT_VECTORS embeddings needs none: a search compares them all. The index is
     trained on a sample (`train_vectors` of them, by default 50 a cluster) when there is none, when `rebuild`
@@ -156,6 +172,8 @@ def index_vectors(db_path: str | Path, *, rebuild: bool = False, train_vectors: 
         if old is None:
             index, parts, clusters, nprobe = _train(db, faiss, np, count, through, space["dimensions"], train_vectors)
             days, after, trained_on = np.full(through + 1, NEVER, dtype=np.uint16), 0, count
+            if say is not None:
+                say(f"trained {clusters:,} clusters for {count:,} embeddings")
         else:
             index = faiss.read_index(str(folder / "index.faiss"))
             days = np.full(through + 1, NEVER, dtype=np.uint16)
@@ -168,6 +186,8 @@ def index_vectors(db_path: str | Path, *, rebuild: bool = False, train_vectors: 
                 seen[source] = _day(db.execute("SELECT visible_from FROM record_visibility WHERE record_key = ?", (source,)).fetchone()[0])
             index.add_with_ids(vectors, keys)
             days[keys] = [seen[source] for source in sources]
+            if say is not None and index.ntotal % 1_000_000 < len(keys):
+                say(f"{index.ntotal:,} of {count:,} embeddings indexed")
     about = {"model": space["model"], "dimensions": space["dimensions"], "indexed": index.ntotal, "through": through,
              "trained_on": trained_on, "clusters": clusters, "nprobe": nprobe}
     folder.mkdir(exist_ok=True)
@@ -178,3 +198,66 @@ def index_vectors(db_path: str | Path, *, rebuild: bool = False, train_vectors: 
     for name in ("index.faiss", "days.npy", "about.json"):  # The description last: readers open by it.
         os.replace(folder / (name + ".new"), folder / name)
     return about | {"embeddings": count, "needed": True, "folder": str(folder)}
+
+
+def fetch_index(db_path: str | Path, address: str = BASE, *, open_url=urlopen, say=None) -> dict:
+    """Download the index published for the layer whose versions are listed at an address, put it beside the
+    database, and add to it the passages embedded since. Returns what `index_vectors` does.
+
+    The list's first entry names the index's folder as `vectors`. The index numbers passages as the layer's
+    first file does, so the database must have started from that file: it is refused when this database does
+    not hold as many passages under those numbers, or when the index does not find a sample of them by their own
+    embeddings."""
+    if os.environ.get("STATED_FETCH", "").strip() == "0":
+        raise ValueError("fetching from the web is off in this session: it reads only what the graph holds (STATED_FETCH=0)")
+    faiss, np = _libraries()
+    address = address.rstrip("/") + "/"
+    try:
+        with open_url(Request(address + "versions.json", headers=_AGENT), timeout=60) as response:
+            listing = json.loads(response.read(5_000_000))
+        name, listed = listing["layer"], {entry["version"] for entry in listing["versions"]}
+        named = next((entry.get("vectors") for entry in listing["versions"] if "follows" not in entry), None)
+    except (URLError, TimeoutError) as error:
+        raise _unfetched(address + "versions.json", error) from None
+    except (ValueError, KeyError, TypeError):
+        raise ValueError(f"{address}versions.json is not a list of a layer's versions") from None
+    if not isinstance(named, str) or not named:
+        raise ValueError(f"{address}versions.json names no index for {name}: build one with stated index-vectors")
+    source = urljoin(address, named.rstrip("/") + "/")
+    if not source.startswith(address):
+        raise ValueError(f"{address}versions.json names a folder outside its own address: {named}")
+    with RecordStore(db_path, read_only=True) as store:
+        if not any(layer.name == name and not layer.writable and layer.version in listed for layer in store.layers()):
+            raise ValueError(f"this database holds no version of {name} that {address} lists, so its index does not fit")
+        folder = index_folder(db_path)
+        part = folder.with_name(folder.name + ".part")
+        shutil.rmtree(part, ignore_errors=True)
+        part.mkdir()
+        try:
+            for file in ("about.json", "days.npy", "index.faiss"):
+                try:
+                    with open_url(Request(source + file, headers=_AGENT), timeout=60) as response, open(part / file, "wb") as out:
+                        shutil.copyfileobj(response, out, 1 << 20)
+                except (URLError, TimeoutError) as error:
+                    raise _unfetched(source + file, error) from None
+                if say is not None:
+                    say(f"fetched {file}, {(part / file).stat().st_size:,} bytes")
+            try:
+                fetched = VectorIndex(part)  # Opening it checks that the three files agree.
+            except (ValueError, KeyError, RuntimeError, OSError):
+                raise ValueError(f"{source} does not hold a whole index") from None
+            about = fetched.about
+            held = store._db.execute("SELECT count(*) FROM passage_vectors WHERE passage_key <= ?", (about["through"],)).fetchone()[0]
+            sample = [store._db.execute("SELECT passage_key, vector FROM passage_vectors WHERE passage_key BETWEEN ? AND ? LIMIT 1",
+                                        (1 + n * about["through"] // 20, about["through"])).fetchone() for n in range(20)]
+            found = sum(row is not None and row[0] in fetched.nearest(row[1], limit=10) for row in sample)
+            del fetched
+            if held != about["indexed"] or store.vector_model() != about["model"] or found < 10:
+                raise ValueError(f"the index at {source} covers {about['indexed']:,} passages numbered up to {about['through']:,}; "
+                                 f"this database holds {held:,} there, so it did not start from that layer's first file")
+            folder.mkdir(exist_ok=True)
+            for file in ("index.faiss", "days.npy", "about.json"):  # The description last: readers open by it.
+                os.replace(part / file, folder / file)
+        finally:
+            shutil.rmtree(part, ignore_errors=True)
+    return index_vectors(db_path, say=say)

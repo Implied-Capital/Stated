@@ -11,10 +11,9 @@
 # base at /srv/stated/base.sqlite, searches logged to /srv/stated/queries.jsonl, the service `stated` listening on
 # this machine only (port 8766), a timer that brings the base to its latest version each day, and a firewall
 # open for SSH and the web. Searches need a key to embed the question: put OPENAI_API_KEY in /etc/stated.env,
-# then `systemctl restart stated`. A search that names no company needs the index over every passage, which
-# this script does not build: `stated --db /srv/stated/base.sqlite index-vectors` as the user `stated` builds it
-# in /srv/stated/base.vectors. On a machine this size that is slow and needs memory for the training sample
-# (see --train-vectors); it has not been timed. The service reads the index from then on without a restart.
+# then `systemctl restart stated`. A search that names no company needs the index over every passage, kept in
+# /srv/stated/base.vectors. This script downloads the one published with the base when there is one and never
+# builds one, which a machine this size is too small to do well; the service reads it without a restart.
 set -eu
 ref=${STATED_REF:-main}
 base=${STATED_BASE_URL:-}
@@ -102,6 +101,11 @@ if [ -n "$base" ] && [ ! -f "$home/base.sqlite" ]; then
     runuser -u stated -- env LD_LIBRARY_PATH=/opt/sqlite/lib "$home/venv/bin/stated" --db "$home/base.sqlite" init --layer service
 fi
 chown -R stated:stated "$home"
+if [ -f "$home/base.sqlite" ] && [ ! -d "$home/base.vectors" ]; then
+    # The index over every passage, if the base's list of versions names one. Without it a search must name a company.
+    (cd "$home" && runuser -u stated -- env LD_LIBRARY_PATH=/opt/sqlite/lib "$home/venv/bin/stated" --db "$home/base.sqlite" index-vectors --fetch) \
+        || echo "no index over every passage was fetched: a search must name a company"
+fi
 if [ -f "$home/base.sqlite" ]; then
     systemctl enable --now stated.service stated-pull.timer
     systemctl restart stated.service
