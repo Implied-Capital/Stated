@@ -76,10 +76,17 @@ class PointInTimeTests(unittest.TestCase):
                 store.patch_link(link.id, author_id="agent", explanation="Changed")
             with self.assertRaisesRegex(ValueError, "cannot be edited"):
                 store.update_link(link.id, from_id=finding.id, to_id=self.bank.id, relation="about", author_id="agent")
-        # The other way round is refused the same way: what a loader wrote is not edited at a cutoff. Entities are exempt.
+        # The other way round is refused the same way: what a loader wrote is not edited at a cutoff.
         with self.assertRaisesRegex(ValueError, "written without a cutoff and cannot be edited as of 2023-03-01"):
             march.patch(self.annual.id, author_id="agent", text="Changed")
-        self.assertEqual(self.live.patch(company.id, author_id="agent", attributes={"aliases": ["ACME"]}).as_of, self.today)
+        # An Entity is no exception: a run's is edited at its cutoff, a loader's without one.
+        with self.assertRaisesRegex(ValueError, "written as of 2023-02-24 and cannot be edited without a cutoff"):
+            self.live.patch(company.id, author_id="agent", attributes={"aliases": ["ACME"]})
+        with self.assertRaisesRegex(ValueError, "written without a cutoff and cannot be edited as of 2023-03-01"):
+            march.patch(self.bank.id, author_id="agent", attributes={"aliases": ["SVB"]})
+        self.assertEqual(then.patch(company.id, author_id="agent", attributes={"aliases": ["ACME"]}).as_of, "2023-02-24")
+        self.assertEqual(self.live.patch(self.bank.id, author_id="agent", attributes={"aliases": ["SVB"]}).as_of, self.today)
+        self.assertEqual(self.live.seen_from([self.bank.id, company.id]), {self.bank.id: "", company.id: "2023-02-24"})
         self.assertEqual(self.live.read(finding.id).text, "Then.")
 
     def test_findings_models_variables_and_their_links_need_a_cutoff(self):
@@ -167,6 +174,21 @@ class PointInTimeTests(unittest.TestCase):
             day.read(disclosed.id)
         self.assertEqual({r.id for r in march.list_records(kind="Finding").records}, {disclosed.id, inference.id})
         self.assertEqual([c.record.id for c in march.cited_by(self.annual.id).citations], [disclosed.id, inference.id])
+
+    def test_an_entity_a_run_creates_is_seen_from_its_cutoff(self):
+        march = self.at("2023-03-01")
+        buyer = march.create("Entity", text="First Citizens, which bought the bank", author_id="agent")
+        march.create_link(self.annual.id, buyer.id, "about", author_id="agent")
+        self.assertEqual(self.live.seen_from([self.bank.id, buyer.id]), {self.bank.id: "", buyer.id: "2023-03-01"})
+        day = self.at("2023-02-24")  # A reader before the run sees the loader's Entity and not the run's.
+        self.assertEqual([r.id for r in day.list_records(kind="Entity").records], [self.bank.id])
+        self.assertEqual(len(day.search_records("First Citizens")), 0)
+        for hidden in (lambda: day.read(buyer.id),
+                       lambda: day.create_link(self.annual.id, buyer.id, "about", author_id="agent")):
+            with self.assertRaisesRegex(KeyError, "not visible as of 2023-02-24"):
+                hidden()
+        self.assertEqual({r.id for r in march.list_records(kind="Entity").records}, {self.bank.id, buyer.id})
+        self.assertEqual(self.at("2023-03-13").read(buyer.id), buyer)
 
     def test_a_file_created_with_an_earlier_rule_is_read_by_this_one(self):
         march = self.at("2023-03-01")

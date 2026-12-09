@@ -287,6 +287,11 @@ def _schema_statements() -> list[str]:
     return statements
 
 
+def _written_at(item: "Record | Link") -> str | None:
+    """The cutoff a row was written at; None for one written without a cutoff, whose stamp is the day of the write."""
+    return item.as_of if item.as_of != item.updated_at[:10] else None
+
+
 class _ReadOnlyConnection(sqlite3.Connection):
     """A connection that refuses to begin a write, as every write here does with BEGIN IMMEDIATE, so the
     refusal says why. `PRAGMA query_only`, set beside it, has SQLite refuse any write that begins otherwise."""
@@ -682,8 +687,8 @@ class RecordStore:
 
     def seen_from(self, record_ids: Iterable[str]) -> dict[str, str | None]:
         """The date a read at a cutoff first sees each record, by full ID: a Source's publication date, an
-        Entity's empty string (always seen), otherwise its stamp; None for a Source with no date, which no
-        cutoff sees. IDs not found are left out."""
+        empty string for an Entity written without a cutoff (always seen), otherwise its stamp; None for a
+        Source with no date, which no cutoff sees. IDs not found are left out."""
         ids = list(dict.fromkeys(record_ids))
         found = {}
         for start in range(0, len(ids), 500):
@@ -706,11 +711,8 @@ class RecordStore:
 
     def _check_editable(self, item: "Record | Link") -> None:
         """A row written at a cutoff is edited only at that cutoff, and one written without a cutoff only
-        without one, so what a reader at a date sees is not rewritten from another date. Entities are
-        reference data, always seen, and exempt."""
-        if getattr(item, "kind", None) == "Entity":
-            return
-        written_at = item.as_of if item.as_of != item.updated_at[:10] else None
+        without one, so what a reader at a date sees is not rewritten from another date."""
+        written_at = _written_at(item)
         if written_at != self.as_of:
             describe = lambda cutoff: f"as of {cutoff}" if cutoff else "without a cutoff"
             raise ValueError(f"{item.id} was written {describe(written_at)} and cannot be edited "
@@ -1305,10 +1307,11 @@ class RecordStore:
 
     def merge(self, keep_id: str, duplicate_id: str, *, author_id: str) -> Merge:
         """Fold a duplicate record into the one kept: every link of the duplicate is moved to the kept
-        record (one the kept record already has is left on the duplicate), the duplicate's aliases and
-        name join the kept record's aliases when it can be edited, and the duplicate is retired as
-        superseded by the kept record. The duplicate must be in the workspace's own layer; the kept
-        record may be anywhere. Each step is its own transaction, as with the commands it is built from.
+        record (one the kept record already has, or one this store may not edit, is left on the duplicate),
+        the duplicate's aliases and name join the kept record's aliases when it can be edited, and the
+        duplicate is retired as superseded by the kept record. The duplicate must be in the workspace's own
+        layer and editable from this store, which is checked before anything moves; the kept record may be
+        anywhere. Each step is its own transaction, as with the commands it is built from.
         """
         keep, duplicate = self.read(keep_id), self.read(duplicate_id)
         if keep.id == duplicate.id:
@@ -1321,6 +1324,8 @@ class RecordStore:
         if duplicate.layer != own:
             raise ValueError(f"the duplicate is in the read-only {duplicate.layer} layer; only a record in the "
                              f"writable {own} layer can be folded into another")
+        self._check_dated(duplicate.kind)  # Retiring it is an edit of it: refuse before any link moves.
+        self._check_editable(duplicate)
         moved = dropped = 0
         for direction, field in (("in", "to_id"), ("out", "from_id")):
             for link in self._links_of(duplicate.id, direction, None, 10000)[0]:
@@ -1332,7 +1337,7 @@ class RecordStore:
                     moved += 1
                 except ValueError:
                     dropped += 1
-        if keep.layer == own:
+        if keep.layer == own and _written_at(keep) == self.as_of:
             aliases = keep.attributes.get("aliases") if isinstance(keep.attributes.get("aliases"), list) else []
             others = duplicate.attributes.get("aliases") if isinstance(duplicate.attributes.get("aliases"), list) else []
             name = duplicate.text.split(" (")[0].split(",")[0].strip()

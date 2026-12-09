@@ -15,10 +15,11 @@ class ServerTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         db_path = self.db_path = Path(directory.name) / "research.sqlite"
+        with RecordStore(db_path) as db:  # The company is what a loader brings: always seen.
+            self.entity = db.create("Entity", text="PowerFrame Inc. (PowerFrame)", author_id="a").id
         with RecordStore(db_path, as_of="2024-06-28") as db:  # A Finding and its links are written only at a cutoff.
             finding = db.create("Finding", text="Two customers were 22% and 14% of revenue.", author_id="a").id
             self.finding = finding
-            self.entity = db.create("Entity", text="PowerFrame Inc. (PowerFrame)", author_id="a").id
             db.create_link(finding, self.entity, "about", author_id="a")
             source = db.ingest_source(description="PowerFrame 10-K", document_text="Sales to one customer were 22%.",
                                       author_id="a", attributes={"published": "2024-01-02"}).id

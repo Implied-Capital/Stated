@@ -101,14 +101,16 @@ CREATE INDEX links_layer ON links (layer_key, link_key);
 -- When a read at a cutoff date first sees each record. A Source is seen from its publication date
 -- (attributes.published, a date; a Source without one is never seen). Every other record is seen from
 -- its stamp, the cutoff it was written at: a Finding too, whatever it cites, since which facts a
--- session chose to record is itself something its date knew. Entities are reference data and always
--- seen. The views filter evidence by date; they do not reconstruct earlier contents, which are not
--- kept. The store defines them again on each connection (as temporary views, found before these), so
--- a file created with an earlier definition is read by this one.
+-- session chose to record is itself something its date knew. An Entity a loader wrote, without a
+-- cutoff, is reference data and always seen; one a run wrote at a cutoff (its stamp is not the day it
+-- was written) is seen from that cutoff, like the rest of what the run wrote. The views filter
+-- evidence by date; they do not reconstruct earlier contents, which are not kept. The store defines
+-- them again on each connection (as temporary views, found before these), so a file created with an
+-- earlier definition is read by this one.
 CREATE VIEW record_visibility AS
     SELECT r.record_key,
            CASE r.kind
-               WHEN 'Entity' THEN ''
+               WHEN 'Entity' THEN CASE WHEN r.as_of <> substr(r.updated_at, 1, 10) THEN r.as_of ELSE '' END
                WHEN 'Source' THEN CASE WHEN json_extract(r.attributes, '$.published')
                                             GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
                                        THEN substr(json_extract(r.attributes, '$.published'), 1, 10) END

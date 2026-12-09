@@ -50,18 +50,36 @@ class MergeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "already superseded"):
                 db.merge(self.keep, self.dup, author_id="review")
 
-    def test_without_a_cutoff_only_what_a_loader_wrote_moves(self):
+    def test_a_record_is_folded_only_from_where_it_was_written(self):
+        with RecordStore(self.db_path) as db:  # Two Entities a loader wrote, and a filing about the duplicate.
+            keep = db.create("Entity", text="Frontier Power", author_id="a").id
+            dup = db.create("Entity", text="Frontier Power LLC", author_id="a").id
+            source = db.ingest_source(description="A filing", document_text="Frontier Power.", author_id="a",
+                                      attributes={"published": "2024-01-02"}).id
+            db.create_link(source, dup, "about", author_id="a")
+        with RecordStore(self.db_path, as_of="2024-06-28") as db:  # A run's Finding about the duplicate.
+            finding = db.create("Finding", text="Frontier Power sells to Related.", author_id="b").id
+            db.create_link(finding, dup, "about", author_id="b")
+            with self.assertRaisesRegex(ValueError, "written without a cutoff and cannot be edited as of 2024-06-28"):
+                db.merge(keep, dup, author_id="review")
+            self.assertEqual(len(db.connections(keep, limit=50).links), 0)  # Refused before anything moved.
+            # The run's own duplicate folds into a loader's Entity, which it leaves as it is.
+            own = db.create("Entity", text="Frontier Power (developer)", author_id="b").id
+            self.assertEqual(db.merge(keep, own, author_id="review"), Merge(keep, own, 0, 0))
+            self.assertNotIn("aliases", db.read(keep).attributes)
+        links = lambda db, record: {(l.from_id, l.to_id, l.relation) for l in db.connections(record, limit=50).links}
         with RecordStore(self.db_path) as db:
-            source = db.ingest_source(description="A filing", document_text="Related Digital.", author_id="a").id
-            db.create_link(source, self.dup, "about", author_id="a")  # Between a Source and an Entity: moves.
-            # The Findings' links were written at a cutoff and stay where a reader at that date saw them.
-            self.assertEqual(db.merge(self.keep, self.dup, author_id="review"), Merge(self.keep, self.dup, 1, 2))
-            self.assertEqual(db.read(self.dup).attributes["status"], "superseded")
-            links = {(l.from_id, l.to_id, l.relation) for l in db.connections(self.dup, limit=50).links}
-            self.assertEqual(links, {(self.finding, self.dup, "about"), (self.dup, self.question, "raises"),
-                                     (self.keep, self.dup, "relates_to"), (self.keep, self.dup, "supersedes")})
-            self.assertIn((source, self.keep, "about"), {(l.from_id, l.to_id, l.relation)
-                                                         for l in db.connections(self.keep, limit=50).links})
+            # The filing's link moves; the Finding's was written at a cutoff and stays where its reader saw it.
+            self.assertEqual(db.merge(keep, dup, author_id="review"), Merge(keep, dup, 1, 1))
+            self.assertEqual(db.read(dup).attributes["status"], "superseded")
+            self.assertEqual(db.read(keep).attributes["aliases"], ["Frontier Power LLC"])
+            self.assertEqual(links(db, dup), {(finding, dup, "about"), (keep, dup, "supersedes")})
+            self.assertEqual(links(db, keep), {(source, keep, "about"), (keep, dup, "supersedes"), (keep, own, "supersedes")})
+            # And what a run wrote is not folded without its cutoff.
+            with self.assertRaisesRegex(ValueError, "written as of 2024-06-28 and cannot be edited without a cutoff"):
+                db.merge(self.keep, self.dup, author_id="review")
+            self.assertNotIn("status", db.read(self.dup).attributes)
+            self.assertNotIn((self.keep, self.dup, "supersedes"), links(db, self.dup))
 
     def test_the_kept_record_may_be_in_the_base_layer(self):
         with RecordStore(self.db_path, as_of="2024-06-28") as db:
