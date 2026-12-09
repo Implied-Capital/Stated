@@ -237,6 +237,11 @@ def _parser():
     indexed.add_argument("--rebuild", action="store_true", help="Train the index again instead of adding to it.")
     indexed.add_argument("--train-vectors", type=int, metavar="N",
                          help="How many embeddings to train on (default: 50 a cluster). Fewer takes less memory.")
+    indexed.add_argument("--fetch", action="store_true",
+                         help="Download the index published for the base layer instead of building one, then add "
+                              "the passages embedded since. For a database started from the full base.")
+    indexed.add_argument("--address", metavar="URL", help="With --fetch: where the layer's versions are listed "
+                                                          "(default: the base layer's address).")
     listing = command("list", "list_records", "List records in creation order; continue with --after LAST_ID.")
     listing.add_argument("--full", action="store_true", help="Return complete records instead of previews.")
     listing.add_argument("--kind")
@@ -480,9 +485,19 @@ def main(argv=None):
             return 1
     path = Path(given or "research.sqlite")
     if options["method"] == "index_vectors":
-        from .vector_index import index_vectors
+        from .pull import BASE
+        from .vector_index import fetch_index, index_vectors
         try:
-            print(json.dumps(index_vectors(path, rebuild=options["rebuild"], train_vectors=options["train_vectors"])))
+            def say(line):  # To the error stream: the result alone goes to standard output.
+                print(line, file=sys.stderr, flush=True)
+            if options["fetch"]:
+                if options["rebuild"] or options["train_vectors"]:
+                    raise ValueError("--fetch downloads an index as built; it takes no --rebuild or --train-vectors")
+                print(json.dumps(fetch_index(path, options["address"] or BASE, say=say)))
+            elif options["address"]:
+                raise ValueError("--address goes with --fetch")
+            else:
+                print(json.dumps(index_vectors(path, rebuild=options["rebuild"], train_vectors=options["train_vectors"], say=say)))
             return 0
         except (OSError, ValueError, sqlite3.Error) as error:
             print(json.dumps({"error": str(error)}), file=sys.stderr)
