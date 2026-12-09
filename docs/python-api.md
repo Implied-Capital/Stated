@@ -33,14 +33,13 @@ A change to what a Variable says as of a date is not an edit but a new version. 
 `RecordStore(path, as_of="2023-02-24")` opens the store at a cutoff date. Every read then sees only what a reader on that date could have seen, and every write is stamped with that date. A Finding, Model or Variable, and any link to or from one, is written only by a store opened at a cutoff: a feature run, or code that opens the store as of the date its record describes. A store without a cutoff takes what loaders bring (Entities, Sources, their text and passages, and the links between them) and raises `ValueError` for the rest. The `record_visibility` view in the schema says when each record is first seen:
 
 - a Source from its publication date, `attributes.published`, which must start with a `YYYY-MM-DD` date; a Source without one is never seen at any cutoff;
-- a disclosed Finding (`attributes.basis` is `"disclosed"`) from the latest publication date of the Sources it is `supported_by`, whenever it was written, because its figure is checked against those sources; when it cites no Source, or one without a date, from its stamp;
 - an Entity always, as reference data;
-- every other record from its stamp, `as_of`;
+- every other record from its stamp, `as_of`, the cutoff it was written at. A Finding is no exception, whatever it cites: the document was public on its own date, but which of its facts a session chose to record is something only that session's date knew;
 - a link from the latest of its stamp and the dates its two ends are seen from.
 
 `seen_from(record_ids)` returns that date for each record found, by full ID: an empty string for an Entity and `None` for a Source with no publication date.
 
-This is a filter on evidence dates and stamps, not a reconstruction: earlier contents are not kept. Reads of a record, link or Source the cutoff hides raise `KeyError` saying so, as does a write at a cutoff that would cite or link one; `search_records`, `search_documents`, `list_records`, `list_links`, `connections`, `expand`, `cited_by`, `relation_usage` and the model checks leave hidden rows out. `as_of` must be a `YYYY-MM-DD` date or `None`.
+This is a filter on evidence dates and stamps, not a reconstruction: earlier contents are not kept. The store defines the views again on each connection, as temporary views found before the stored ones, so a file created with an earlier rule is read by this one and nothing in the file is rewritten. Reads of a record, link or Source the cutoff hides raise `KeyError` saying so, as does a write at a cutoff that would cite or link one; `search_records`, `search_documents`, `list_records`, `list_links`, `connections`, `expand`, `cited_by`, `relation_usage` and the model checks leave hidden rows out. `as_of` must be a `YYYY-MM-DD` date or `None`.
 
 `RecordStore(path, read_only=True)` opens a database that already exists for reading alone, with or without a cutoff. Every read works as in any other store. A write raises `PermissionError` before it begins, and SQLite itself refuses any change through the connection (`PRAGMA query_only`), so the guarantee does not rest on each method remembering to check. A path with no database raises `ValueError` and creates nothing. It is what a session that only answers questions is given: it sees what the store's other sessions commit, and adds nothing.
 

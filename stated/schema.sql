@@ -99,11 +99,12 @@ CREATE INDEX links_in_all ON links (to_key, link_key);
 CREATE INDEX links_layer ON links (layer_key, link_key);
 
 -- When a read at a cutoff date first sees each record. A Source is seen from its publication date
--- (attributes.published, a date; a Source without one is never seen). A disclosed Finding is seen from
--- the latest publication date of the Sources it cites, since its figure is checked against them
--- whenever it was written; when it cites none, or one without a date, from its stamp. Every other
--- record is seen from its stamp. Entities are reference data and always seen. The views filter
--- evidence by date; they do not reconstruct earlier contents, which are not kept.
+-- (attributes.published, a date; a Source without one is never seen). Every other record is seen from
+-- its stamp, the cutoff it was written at: a Finding too, whatever it cites, since which facts a
+-- session chose to record is itself something its date knew. Entities are reference data and always
+-- seen. The views filter evidence by date; they do not reconstruct earlier contents, which are not
+-- kept. The store defines them again on each connection (as temporary views, found before these), so
+-- a file created with an earlier definition is read by this one.
 CREATE VIEW record_visibility AS
     SELECT r.record_key,
            CASE r.kind
@@ -111,16 +112,6 @@ CREATE VIEW record_visibility AS
                WHEN 'Source' THEN CASE WHEN json_extract(r.attributes, '$.published')
                                             GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
                                        THEN substr(json_extract(r.attributes, '$.published'), 1, 10) END
-               WHEN 'Finding' THEN coalesce(
-                   CASE WHEN json_extract(r.attributes, '$.basis') = 'disclosed' THEN
-                       (SELECT CASE WHEN count(*) > 0 AND count(*) = count(d.published) THEN max(d.published) END
-                        FROM (SELECT CASE WHEN json_extract(s.attributes, '$.published')
-                                               GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
-                                          THEN substr(json_extract(s.attributes, '$.published'), 1, 10) END AS published
-                              FROM links l JOIN records s ON s.record_key = l.to_key
-                              WHERE l.from_key = r.record_key AND l.relation = 'supported_by'
-                                AND s.kind = 'Source') d)
-                   END, r.as_of)
                ELSE r.as_of
            END AS visible_from
     FROM records r;

@@ -274,6 +274,19 @@ _LINK_SELECT = """
 _WRITABLE_LAYER = "(SELECT layer_key FROM layers WHERE writable = 1)"
 
 
+def _schema_statements() -> list[str]:
+    """The statements of schema.sql, in order."""
+    statements, statement = [], ""
+    for line in Path(__file__).with_name("schema.sql").read_text().splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            statements.append(statement)
+            statement = ""
+    if statement.strip():
+        raise ValueError("Incomplete statement in schema.sql")
+    return statements
+
+
 class _ReadOnlyConnection(sqlite3.Connection):
     """A connection that refuses to begin a write, as every write here does with BEGIN IMMEDIATE, so the
     refusal says why. `PRAGMA query_only`, set beside it, has SQLite refuse any write that begins otherwise."""
@@ -311,6 +324,11 @@ class RecordStore:
         self._db.row_factory = sqlite3.Row
         try:
             version = self._schema_version()
+            # What a cutoff sees is this code's rule, not the rule of the day a file was created: each view of
+            # schema.sql is defined again for the connection, where it is found before the one the file stores.
+            for statement in _schema_statements():
+                if "\nCREATE VIEW " in "\n" + statement:
+                    self._db.execute(statement.replace("CREATE VIEW ", "CREATE TEMP VIEW ", 1))
             if read_only:
                 if version == 0:
                     raise ValueError(f"a read-only store needs a database that exists: {path} holds none")
@@ -339,15 +357,8 @@ class RecordStore:
             self._db.execute("BEGIN IMMEDIATE")
             if self._schema_version() == _SCHEMA_VERSION:
                 return
-            # executescript would commit before running; keep schema creation atomic.
-            statement = ""
-            for line in Path(__file__).with_name("schema.sql").read_text().splitlines(keepends=True):
-                statement += line
-                if sqlite3.complete_statement(statement):
-                    self._db.execute(statement)
-                    statement = ""
-            if statement.strip():
-                raise ValueError("Incomplete statement in schema.sql")
+            for statement in _schema_statements():  # executescript would commit first; keep creation atomic.
+                self._db.execute(statement)
             self._db.execute("INSERT INTO layers (name, version, writable) VALUES (?, '', 1)", (layer,))
             self._db.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
 
@@ -670,9 +681,9 @@ class RecordStore:
         return pull(self, address or BASE)
 
     def seen_from(self, record_ids: Iterable[str]) -> dict[str, str | None]:
-        """The date a read at a cutoff first sees each record, by full ID: a Source's publication date, a
-        disclosed Finding's latest Source date, an Entity's empty string (always seen), otherwise its stamp;
-        None for a Source with no date, which no cutoff sees. IDs not found are left out."""
+        """The date a read at a cutoff first sees each record, by full ID: a Source's publication date, an
+        Entity's empty string (always seen), otherwise its stamp; None for a Source with no date, which no
+        cutoff sees. IDs not found are left out."""
         ids = list(dict.fromkeys(record_ids))
         found = {}
         for start in range(0, len(ids), 500):
