@@ -1,5 +1,7 @@
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
+import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -41,7 +43,7 @@ class PointInTimeTests(unittest.TestCase):
         self.assertEqual(self.live.seen_from([self.annual.id, self.undated.id, self.bank.id, disclosed.id, inferred.id,
                                               "missing"]),
                          {self.annual.id: "2023-02-24", self.undated.id: None, self.bank.id: "",
-                          disclosed.id: "2023-02-24", inferred.id: "2023-03-01"})
+                          disclosed.id: "2023-03-01", inferred.id: "2023-03-01"})
 
     def test_writes_are_stamped_with_the_cutoff_or_the_date(self):
         self.assertEqual(self.bank.as_of, self.today)
@@ -145,24 +147,48 @@ class PointInTimeTests(unittest.TestCase):
             day.resolve_id(self.later.id[:8])
         self.assertEqual(len(self.live.list_records(kind="Source").records), 3)
 
-    def test_disclosed_findings_are_seen_from_their_evidence(self):
+    def test_findings_are_seen_from_the_cutoff_they_were_written_at(self):
         cite = lambda *sources: [{"source_id": s.id, "quote": "Deposits"} for s in sources]
         march = self.at("2023-03-01")  # Written in March, each citing the February report.
         disclosed = march.create("Finding", text="Deposits were $173.1 billion.", author_id="agent",
                                  attributes={"basis": "disclosed"}, citations=cite(self.annual))
         inference = march.create("Finding", text="Deposits looked fragile.", author_id="agent",
                                  attributes={"basis": "inference"}, citations=cite(self.annual))
-        unlabelled = march.create("Finding", text="Deposits.", author_id="agent", citations=cite(self.annual))
         with self.assertRaisesRegex(KeyError, "not visible as of 2023-03-01"):  # No cutoff sees an undated Source.
             march.create("Finding", text="Deposits fell.", author_id="agent", attributes={"basis": "disclosed"},
                          citations=cite(self.annual, self.undated))
-        day = self.at("2023-02-24")
-        self.assertEqual({r.id for r in day.list_records(kind="Finding").records}, {disclosed.id})
-        self.assertEqual([c.record.id for c in day.cited_by(self.annual.id).citations], [disclosed.id])
-        self.assertEqual({r.id for r in march.list_records(kind="Finding").records},
-                         {disclosed.id, inference.id, unlabelled.id})
-        with self.assertRaises(KeyError):
-            self.at("2023-02-23").read(disclosed.id)
+        # The report was public in February, but which of its figures to record was chosen in March: a reader
+        # between the two sees the report and neither Finding, disclosed or not.
+        day = self.at("2023-02-28")
+        self.assertEqual(day.read(self.annual.id).id, self.annual.id)
+        self.assertEqual(day.list_records(kind="Finding").records, ())
+        self.assertEqual(day.cited_by(self.annual.id).citations, ())
+        with self.assertRaisesRegex(KeyError, "not visible as of 2023-02-28"):
+            day.read(disclosed.id)
+        self.assertEqual({r.id for r in march.list_records(kind="Finding").records}, {disclosed.id, inference.id})
+        self.assertEqual([c.record.id for c in march.cited_by(self.annual.id).citations], [disclosed.id, inference.id])
+
+    def test_a_file_created_with_an_earlier_rule_is_read_by_this_one(self):
+        march = self.at("2023-03-01")
+        finding = march.create("Finding", text="Deposits were $173.1 billion.", author_id="agent",
+                               attributes={"basis": "disclosed"},
+                               citations=[{"source_id": self.annual.id, "quote": "Deposits"}])
+        march.close()
+        self.live.close()
+        with closing(sqlite3.connect(self.path)) as sql, sql:  # As an earlier version left it: Findings always seen.
+            sql.execute("DROP VIEW record_visibility")
+            sql.execute("CREATE VIEW record_visibility AS SELECT record_key, '' AS visible_from FROM records")
+        for read_only in (False, True):
+            with self.subTest(read_only=read_only), RecordStore(self.path, as_of="2023-02-28",
+                                                                read_only=read_only) as day:
+                self.assertEqual(day.list_records(kind="Finding").records, ())
+                self.assertEqual(day.seen_from([finding.id, self.undated.id]),
+                                 {finding.id: "2023-03-01", self.undated.id: None})
+                with self.assertRaisesRegex(KeyError, "not visible as of 2023-02-28"):
+                    day.connections(finding.id)  # The link's view reads the record's, by this rule too.
+        with closing(sqlite3.connect(self.path)) as sql:  # Opening it rewrote nothing in the file.
+            self.assertIn("'' AS visible_from", sql.execute(
+                "SELECT sql FROM sqlite_master WHERE name = 'record_visibility'").fetchone()[0])
 
     def test_records_written_at_a_cutoff_are_seen_from_it(self):
         then = self.at("2023-02-24")
