@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import threading
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 from stated import Embedder, RecordStore
@@ -59,7 +60,7 @@ class ServeTests(unittest.TestCase):
         return response.status, json.loads(data) if response.getheader("Content-Type") == "application/json" else data
 
     def test_a_company_is_found_by_cik_or_name_and_its_filings_listed_as_of_a_date(self):
-        self.assertEqual(self.get("/v1")[1], {"layers": [{"name": "workspace", "version": ""}], "embedding_model": "marks"})
+        self.assertEqual(self.get("/v1")[1], {"layers": [{"name": "workspace", "version": ""}], "embedding_model": "marks", "search_everything": True})
         self.assertEqual([r["id"] for r in self.get("/v1/companies", cik="0000000042")[1]["records"]], [self.company])
         self.assertEqual([r["text"] for r in self.get("/v1/companies", q="acme")[1]["records"]], ["Acme Corp"])
         path = f"/v1/companies/{self.company}/filings"
@@ -95,9 +96,26 @@ class ServeTests(unittest.TestCase):
                          [("about 25", "2024-07-01", None, [self.letter], 2), ("about 25", None, self.company, [], 5)])
         self.assertEqual(set(entries[0]), {"at", "as_of", "company", "filings", "query", "passages", "stage_one"})
 
+    def test_a_search_that_names_no_company_covers_every_document_at_the_cutoff(self):
+        self.assertIs(self.get("/v1")[1]["search_everything"], True)
+        status, found = self.get("/v1/search", q="about 25", limit="3")
+        self.assertEqual((status, found["stage_one"], [p["text"] for p in found["passages"]]),
+                         (200, "embedding", ["report 29\n", "report 28\n", "report 27\n"]))
+        earlier = self.get("/v1/search", q="about 25", limit="40", as_of="2024-03-01")[1]  # Before the letter.
+        self.assertEqual((len(earlier["passages"]), {p["source_id"] for p in earlier["passages"]}), (30, {self.report}))
+        entries = [json.loads(line) for line in self.log.read_text().splitlines()]
+        self.assertEqual([(e["company"], e["filings"], e["as_of"], e["passages"]) for e in entries],
+                         [(None, [], None, 3), (None, [], "2024-03-01", 30)])
+        # With more embeddings than can be compared one by one and no index, the service says it cannot.
+        with patch("stated.serve.EXACT_VECTORS", 31), patch("stated.store.EXACT_VECTORS", 31), patch("stated.retrieval.EXACT_VECTORS", 31):
+            self.assertIs(self.get("/v1")[1]["search_everything"], False)
+            status, refused = self.get("/v1/search", q="about 25")
+            self.assertEqual((status, "no index over every document" in refused["error"]), (400, True))
+            self.assertEqual(self.get("/v1/search", q="about 25", company=self.company, limit="5")[0], 200)
+
     def test_bad_requests_are_refused_and_nothing_is_written(self):
         before = self.db_path.read_bytes()
-        for path, query in (("/v1/search", {"q": "x 1"}), ("/v1/search", {"q": "x 1", "company": self.company, "filing": self.letter}),
+        for path, query in (("/v1/search", {"q": " "}), ("/v1/search", {"q": "x 1", "company": self.company, "filing": self.letter}),
                             ("/v1/search", {"company": self.company}), ("/v1/companies", {}),
                             ("/v1/companies", {"cik": "1", "as_of": "March"}),
                             (f"/v1/filings/{self.letter}/text", {"start": "-1"})):

@@ -69,7 +69,7 @@ Run `stated COMMAND --help` for flags and the expected payload fields. Positiona
 | `cited-by SOURCE_ID [--start-byte N] [--end-byte N] [--limit N]` | List records citing any part of a source range. An end past the text means the end. |
 | `locate SOURCE_ID QUOTE\|- [--limit N]` | Find exact byte ranges of a quotation for citations. |
 | `chunk SOURCE_ID [--max-chars N]` | Split source text into searchable passages. |
-| `search-documents QUERY [--source-id ID] [--about ID] [--limit N] [--max-tokens N]` | Return relevant excerpts with citations; repeat `--source-id` to scope to several sources, or give `--about` to search every Source about one record, such as a company. With neither, every document is searched: by embedding through the database's index when `index-vectors` built one, or in a database of up to 25,000 embedded passages where every passage has one; otherwise by words, which covers only layers with a keyword index. |
+| `search-documents QUERY [--source-id ID] [--about ID] [--limit N] [--max-tokens N]` | Return relevant excerpts with citations; repeat `--source-id` to scope to several sources, or give `--about` to search every Source about one record, such as a company. With neither, every document is searched: by embedding through the database's index when `index-vectors` built one, or in a database of up to 25,000 embedded passages where every passage has one; otherwise by words, which covers only layers with a keyword index. In a folder on a catalog, the service is asked as well when it says it answers a search that names no company. |
 | `index-vectors [--rebuild] [--train-vectors N]` | Build the index a search of every document reads when the database holds more than 25,000 embeddings, in a folder beside it (`research.vectors`), or add to it the passages embedded since. It trains on a sample of the embeddings, 50 a cluster unless `--train-vectors` says fewer, and trains again by itself once half or more of the embeddings arrived after the last training; `--rebuild` trains now. Needs Faiss and NumPy: `pip install "stated[index]"`. A smaller database needs no index, and the command says so. |
 | `set-context SOURCE_ID --input FILE` | Set the document title, summary and provenance. |
 | `get-context SOURCE_ID` | Read the document context. |
@@ -100,11 +100,11 @@ Record searches return at most 10 hits by default. Connections cover both direct
 
 | Request | Returns |
 | --- | --- |
-| `GET /v1` | The layers served with their versions, and the embedding model. |
+| `GET /v1` | The layers served with their versions, the embedding model, and `search_everything`: whether a search may name no company, which a database of more than 25,000 embeddings answers only once `index-vectors` has built its index. |
 | `GET /v1/companies?cik=CIK` or `?q=WORDS` | Entities by an exact `cik` attribute, or by words of their name. |
 | `GET /v1/companies/ID/filings` | The Sources about a company, newest first, as records without their text. `since=DATE` keeps those published after it; `limit` is up to 1000, and `has_more` reports more. |
 | `GET /v1/filings/ID/text` | A Source's text, or the bytes from `start` to `end`, with `bytes` and `sha256` of the whole text. |
-| `GET /v1/search?q=QUESTION&company=ID` | The passages nearest the question inside one company's documents, or inside named ones with `filing=ID`, repeated. With `between=N`, also the passages lying between hits fewer than N apart, which cutting excerpts needs. |
+| `GET /v1/search?q=QUESTION&company=ID` | The passages nearest the question inside one company's documents, or inside named ones with `filing=ID`, repeated. With neither, among every document, when `search_everything` is true. With `between=N`, also the passages lying between hits fewer than N apart, which cutting excerpts needs. |
 
 Every request takes `as_of=DATE` and is answered as a reader on that date would be: a filing published later is not found by any of them. A search returns the first-stage candidates, chosen as a local `search-documents` chooses them; the caller scores them and cuts excerpts. Embedding the question uses the server's `OPENAI_API_KEY` or `OPENROUTER_API_KEY`.
 

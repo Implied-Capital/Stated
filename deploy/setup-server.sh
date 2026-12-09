@@ -11,7 +11,10 @@
 # base at /srv/stated/base.sqlite, searches logged to /srv/stated/queries.jsonl, the service `stated` listening on
 # this machine only (port 8766), a timer that brings the base to its latest version each day, and a firewall
 # open for SSH and the web. Searches need a key to embed the question: put OPENAI_API_KEY in /etc/stated.env,
-# then `systemctl restart stated`.
+# then `systemctl restart stated`. A search that names no company needs the index over every passage, which
+# this script does not build: `stated --db /srv/stated/base.sqlite index-vectors` as the user `stated` builds it
+# in /srv/stated/base.vectors. On a machine this size that is slow and needs memory for the training sample
+# (see --train-vectors); it has not been timed. The service reads the index from then on without a restart.
 set -eu
 ref=${STATED_REF:-main}
 base=${STATED_BASE_URL:-}
@@ -39,7 +42,7 @@ fi
 id stated > /dev/null 2>&1 || useradd --system --home-dir "$home" --create-home --shell /usr/sbin/nologin stated
 [ -x "$home/venv/bin/python" ] || python3 -m venv "$home/venv"
 # Reinstalled each time: every commit has the same version number, so pip would otherwise keep the one it has.
-"$home/venv/bin/pip" install --quiet --force-reinstall "git+https://github.com/Implied-Capital/Stated@$ref"
+"$home/venv/bin/pip" install --quiet --force-reinstall "stated[index] @ git+https://github.com/Implied-Capital/Stated@$ref"
 if [ ! -f /etc/stated.env ]; then
     printf 'LD_LIBRARY_PATH=/opt/sqlite/lib\n# OPENAI_API_KEY=\n' > /etc/stated.env
     chmod 600 /etc/stated.env
@@ -74,6 +77,8 @@ User=stated
 WorkingDirectory=$home
 EnvironmentFile=/etc/stated.env
 ExecStart=$home/venv/bin/stated --db $home/base.sqlite pull
+# The index over every passage, when there is one, takes the day's new passages. It is never first built here.
+ExecStartPost=/bin/sh -c 'test ! -d $home/base.vectors || $home/venv/bin/stated --db $home/base.sqlite index-vectors'
 UNIT
 cat > /etc/systemd/system/stated-pull.timer <<UNIT
 [Unit]

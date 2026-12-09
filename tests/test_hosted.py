@@ -209,6 +209,28 @@ class SearchFromServiceTests(unittest.TestCase):
                 self.assertEqual({e.segment.source_id for e in self.find(db, about=self.company).excerpts}, {own.id, self.report})
         self.assertEqual([json.loads(line)["company"] for line in self.log.read_text().splitlines()], [self.company] * 2)
 
+    def test_a_search_of_everything_asks_a_service_that_answers_one(self):
+        with RecordStore(self.path) as db:
+            own = db.ingest_source(description="My note", document_text="needle 5\n", author_id="me", attributes={"published": "2024-01-10"})
+            db.chunk_source(own.id)
+            result = self.find(db)
+            self.assertEqual(result.stage_one, "keyword; service: embedding")
+            self.assertEqual({e.segment.source_id for e in result.excerpts}, {self.report, self.letter})  # "find 30" shares no word with the note.
+            self.assertEqual({e.segment.source_id for e in retrieve(db, "needle 30", reranker=Needles(), count_tokens=len).excerpts},
+                             {own.id, self.report, self.letter})
+        with RecordStore(self.path, as_of="2024-03-01") as db:
+            self.assertEqual({e.segment.source_id for e in self.find(db).excerpts}, {self.report})
+            # What a service returns for a document this folder does not show at its cutoff, or does not know, is dropped.
+            late = ((self.letter, 0, 10, "needle 27\n"), ("00000000-0000-0000-0000-000000000000", 0, 9, "needle 1\n"), (self.report, 0, 10, "needle 29\n"))
+            with patch("stated.retrieval.search_service", return_value=(late, (), "embedding")):
+                self.assertEqual({e.segment.source_id for e in self.find(db).excerpts}, {self.report})
+        asked = [json.loads(line) for line in self.log.read_text().splitlines()]
+        self.assertEqual([(e["company"], e["filings"], e["as_of"]) for e in asked], [(None, [], None), (None, [], None), (None, [], "2024-03-01")])
+        # A service that does not say it answers such a search, as an earlier one does not, is not asked.
+        with patch("stated.retrieval.searches_everything", return_value=False), RecordStore(self.path) as db:
+            self.assertEqual((self.find(db).stage_one, self.find(db).excerpts), ("keyword", ()))
+        self.assertEqual(len(self.log.read_text().splitlines()), 3)
+
     def test_without_a_service_only_documents_held_here_are_searched(self):
         with patch.dict(os.environ, {"STATED_SERVICE": "0"}), RecordStore(self.path) as db:
             self.assertEqual(self.find(db, about=self.company).excerpts, ())

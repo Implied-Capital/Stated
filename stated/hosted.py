@@ -125,17 +125,24 @@ def fetch_text(address: str, source_id: str, *, as_of: str | None = None, open_u
 
 def search(address: str, query: str, *, as_of: str | None = None, company: str | None = None,
            filings: tuple[str, ...] = (), limit: int = 50, between: int | None = None, open_url=urlopen):
-    """The first stage of a search, made by a service: the candidate passages inside one company's documents or
-    inside named ones, the passages between hits fewer than `between` apart, and how the candidates were
-    chosen. Each passage is (source_id, start_byte, end_byte, text). The service keeps the question."""
+    """The first stage of a search, made by a service: the candidate passages inside one company's documents,
+    inside named ones, or with neither among every document it holds; the passages between hits fewer than
+    `between` apart; and how the candidates were chosen. Each passage is (source_id, start_byte, end_byte,
+    text). The service keeps the question."""
     answer = _ask(address, "/v1/search", {"q": query, "as_of": as_of, "company": company, "filing": list(filings) or None,
-                                          "limit": limit, "between": between}, company or ", ".join(filings), open_url)
+                                          "limit": limit, "between": between}, company or ", ".join(filings) or "every document", open_url)
     try:
         cut = lambda name: tuple((p["source_id"], int(p["start_byte"]), int(p["end_byte"]), str(p["text"]))
                                  for p in answer.get(name) or ())
         return cut("passages"), cut("intervening"), str(answer["stage_one"])
     except (KeyError, TypeError, ValueError):
         raise RuntimeError(f"{address} did not answer the search as a Stated service does") from None
+
+
+def searches_everything(address: str, open_url=urlopen) -> bool:
+    """Whether a service answers a search that names no company and no document. One that predates such
+    searches, or has no index over its documents, does not say so and is not asked."""
+    return _ask(address, "/v1", {}, address, open_url).get("search_everything") is True
 
 
 def text_elsewhere(database: Path, source_id: str, digest: str, size: int, *, as_of: str | None = None) -> bytes | None:

@@ -1,12 +1,15 @@
 """A read-only HTTP service over a database of published documents, such as the base layer: the reads an agent
 session makes of documents it did not write, for a research folder that does not hold them.
 
-    GET /v1                                       the layers served, their versions, the embedding model
+    GET /v1                                       the layers served, their versions, the embedding model, and
+                                                  whether a search may name no company (search_everything)
     GET /v1/companies?cik=0000320193 | ?q=NAME    Entities, by an exact CIK or by words of the name
     GET /v1/companies/ID/filings?since=DATE       the Sources about one, newest first, without their text
     GET /v1/filings/ID/text?start=N&end=N         a Source's text or a byte range of it, with the whole text's hash
     GET /v1/search?q=QUESTION&company=ID          the passages nearest a question, inside one company's
-                                                  documents or inside named ones (&filing=ID, repeated);
+                                                  documents, inside named ones (&filing=ID, repeated), or
+                                                  with neither among every document, which a large database
+                                                  answers through its index (`stated index-vectors`);
                                                   with &between=N, also the passages lying between hits
                                                   fewer than N apart, which cutting excerpts needs
 
@@ -29,7 +32,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from .embedding import Embedder, embedder_from_environment
 from .retrieval import candidates
-from .store import RecordStore
+from .store import EXACT_VECTORS, RecordStore
+from .vector_index import open_index
 
 
 class Library:
@@ -45,10 +49,15 @@ class Library:
         self.log = None if log is None else Path(log)
         self._writing = threading.Lock()
 
+    def _searches_everything(self, db: RecordStore) -> bool:
+        """Whether a search that names no company finds passages by meaning here: there is an index over every
+        embedding, or few enough of them to compare one by one."""
+        return self.embedder is not None and (open_index(self.db_path) is not None or db.vectors_within(EXACT_VECTORS))
+
     def about(self) -> dict:
         with RecordStore(self.db_path) as db:
             return {"layers": [{"name": l.name, "version": l.version} for l in db.layers()],
-                    "embedding_model": db.vector_model()}
+                    "embedding_model": db.vector_model(), "search_everything": self._searches_everything(db)}
 
     def companies(self, *, as_of: str | None, cik: str | None = None, q: str | None = None) -> dict:
         if (cik is None) == (q is None):
@@ -75,10 +84,16 @@ class Library:
                limit: int = 50, between: int | None = None) -> dict:
         if not isinstance(query, str) or not query.strip():
             raise ValueError("q must be a question")
-        if (company is None) == (not filings):
+        if company is not None and filings:
             raise ValueError("search inside one company's documents (company) or named ones (filing), not both")
         with RecordStore(self.db_path, as_of=as_of) as db:
-            source_ids = db.source_ids_about(company) if company is not None else tuple(db.resolve_id(f) for f in filings)
+            if company is None and not filings:
+                if not self._searches_everything(db):
+                    raise ValueError("this service has no index over every document: search inside one company's "
+                                     "documents (company) or named ones (filing)")
+                source_ids = None
+            else:
+                source_ids = db.source_ids_about(company) if company is not None else tuple(db.resolve_id(f) for f in filings)
             found, stage_one = candidates(db, query, source_ids=source_ids, embedder=self.embedder, limit=limit)
             intervening = () if between is None else db._rse_intervening_passages(found, between)
         self._record({"at": datetime.now(UTC).isoformat(timespec="seconds"), "as_of": as_of, "company": company,
