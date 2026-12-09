@@ -8,6 +8,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
+from .answers import check_answer
 from .context import OpenRouterContextWriter, write_document_context
 from .fetch import contact, fetch_page, pdf_text
 from .store import RecordStore
@@ -118,6 +119,9 @@ def _parser():
                     "or one feature Variable against what it depends on.", "model_id")
     check.add_argument("--tolerance", type=float, default=1e-4,
                        help="Relative difference allowed between a stored value and its formula (default 1e-4).")
+    command("check-answer", "check_answer",
+            "Check an answer document against the graph and its documents: its sources, quotes and every charted "
+            "figure. It only reads.", payload="an answer document: title, body, optional sources and blocks")
     command("fill-model", "fill_model",
             "Store each formula's exact value where the stored value differs, for a Model, an Entity's features "
             "or one feature Variable; a changed value becomes a new version.", "model_id", payload="author_id")
@@ -430,7 +434,7 @@ def _compact(db, method, result, options):
 READS = frozenset({"layers", "read", "read_link", "search_records", "search_documents", "list_records", "list_links",
                    "connections", "sources_about", "expand", "relation_usage", "cited_by", "read_source_text",
                    "locate_source_text", "read_document_context", "check_model", "state_rows", "read_feature",
-                   "list_features", "feature_values", "pending_work"})
+                   "list_features", "feature_values", "pending_work", "check_answer"})
 
 LIST_KEYS = {"search_records": "records", "search_documents": "excerpts", "locate_source_text": "matches",
              "state_rows": "rows", "list_features": "features",
@@ -537,6 +541,8 @@ def main(argv=None):
                 options["seed_ids"] = [db.resolve_id(seed) for seed in options["seed_ids"]]
             if method == "search_documents":
                 result = _search_documents(db, options)
+            elif method == "check_answer":
+                result = check_answer(db, payload)
             else:
                 full = options.pop("full", True)
                 result = (getattr(db, method)(**options, **payload) if method
