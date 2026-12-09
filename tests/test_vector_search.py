@@ -94,10 +94,33 @@ class VectorSearchTests(unittest.TestCase):
             with self.subTest(name):
                 found, how = candidates(self.db, "letter", embedder=embedder, **scope)
                 self.assertEqual(([s.text for s in found], how), (["letter 25\n", "letter 3\n"], "keyword"))
-        self.assertEqual(candidates(self.db, "letter", embedder=Marks(), limit=3)[1], "keyword")  # A search of everything.
         bare = self.add("memo", range(4), "2024-03-01", embed=False)
         self.assertEqual(self.db.count_passages([self.report.id, bare.id]), (34, 30))
         self.assertEqual(candidates(self.db, "memo", source_ids=[self.report.id, bare.id], embedder=Marks(), limit=3)[1], "keyword")
+
+    def test_a_search_of_everything_goes_by_embedding_in_a_database_small_enough_to_compare_whole(self):
+        model = Marks()
+        found, how = candidates(self.db, "question 26", embedder=model, limit=3)
+        self.assertEqual(([s.text for s in found], how, model.asked), (["report 29\n", "report 28\n", "report 27\n"], "embedding", [("question 26",)]))
+        self.assertEqual([s.text for s in self.db.nearest_passages(pack(vector(-0.3)), limit=2)], ["report 0\n", "report 1\n"])
+        self.assertEqual(self.db.count_passages(), (32, 32))
+        with RecordStore(self.path, as_of="2024-03-31") as then:  # The letter was not yet published.
+            self.assertEqual((then.count_passages(), len(then.nearest_passages(pack(vector(0.3)), limit=40))), ((30, 30), 30))
+        # It goes by words when the model cannot be used, as a search inside documents does.
+        different = Marks()
+        different.model = "another-model"
+        for name, embedder in (("no embedder", None), ("another model's vectors", different), ("the model is unreachable", Offline())):
+            with self.subTest(name):
+                found, how = candidates(self.db, "letter", embedder=embedder, limit=3)
+                self.assertEqual(([s.text for s in found], how), (["letter 25\n", "letter 3\n"], "keyword"))
+        # And when there are too many embeddings to compare one by one, or some passage has none.
+        with patch("stated.retrieval.EXACT_VECTORS", 31), patch("stated.store.EXACT_VECTORS", 31):
+            self.assertEqual((self.db.vectors_within(32), self.db.vectors_within(31)), (True, False))
+            self.assertEqual(candidates(self.db, "letter", embedder=Marks(), limit=3)[1], "keyword")
+            with self.assertRaisesRegex(ValueError, "more than 31 embeddings"):
+                self.db.nearest_passages(pack(vector(0.3)))
+        self.add("memo", range(4), "2024-03-01", embed=False)
+        self.assertEqual(candidates(self.db, "memo", embedder=Marks(), limit=3)[1], "keyword")
 
     def test_a_search_about_a_company_covers_its_documents_as_of_the_cutoff(self):
         result = retrieve(self.db, "question 25", about=self.company.id, reranker=Needles(), count_tokens=len, embedder=Marks(), candidate_limit=6)

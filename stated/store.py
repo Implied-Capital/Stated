@@ -19,6 +19,7 @@ from .chunking import split_ranges
 
 
 _SCHEMA_VERSION = 24
+EXACT_VECTORS = 25_000  # How many embeddings a search of everything compares one by one; more need an index.
 
 
 @dataclass(frozen=True)
@@ -831,15 +832,25 @@ class RecordStore:
             self._decode_document_context(row["source_id"], row),
         ) for row in rows)
 
-    def count_passages(self, source_ids: Iterable[str]) -> tuple[int, int]:
+    def _within(self, source_ids: Iterable[str] | None) -> tuple[str, tuple]:
+        """A condition keeping the passages `p` of these Sources, or of every Source, and its parameters."""
+        if source_ids is None:
+            return "1", ()
+        return "p.source_key IN (SELECT value FROM json_each(?))", (self._source_keys(source_ids),)
+
+    def count_passages(self, source_ids: Iterable[str] | None = None) -> tuple[int, int]:
         """How many passages these Sources have that a read at the cutoff sees, and how many of those
-        have an embedding."""
+        have an embedding. Without `source_ids`, the passages of every Source."""
+        within, given = self._within(source_ids)
         return tuple(self._db.execute(
             f"""SELECT count(*), count(v.passage_key) FROM passages p
                 JOIN records r ON r.record_key = p.source_key
                 LEFT JOIN passage_vectors v ON v.passage_key = p.passage_key
-                WHERE p.source_key IN (SELECT value FROM json_each(?)) AND {self._seen('r')}""",
-            (self._source_keys(source_ids),)).fetchone())
+                WHERE {within} AND {self._seen('r')}""", given).fetchone())
+
+    def vectors_within(self, limit: int) -> bool:
+        """Whether this database holds at most `limit` embeddings, found without counting past that."""
+        return self._db.execute("SELECT count(*) FROM (SELECT 1 FROM passage_vectors LIMIT ?)", (limit + 1,)).fetchone()[0] <= limit
 
     def keyword_indexed(self, source_ids: Iterable[str]) -> bool:
         """Whether every one of these Sources is in a layer with a keyword index, so that a search of them
@@ -856,22 +867,28 @@ class RecordStore:
                 WHERE p.source_key IN (SELECT value FROM json_each(?)) AND {self._seen('r')}
                 ORDER BY p.source_key, p.ordinal""", (self._source_keys(source_ids),)).fetchall())
 
-    def nearest_passages(self, vector: bytes, *, source_ids: Iterable[str], limit: int = 10) -> tuple[SourceSegment, ...]:
-        """The passages of these Sources whose embeddings are nearest `vector`, nearest first.
+    def nearest_passages(self, vector: bytes, *, source_ids: Iterable[str] | None = None, limit: int = 10) -> tuple[SourceSegment, ...]:
+        """The passages whose embeddings are nearest `vector`, nearest first, of those a read at the cutoff sees.
 
-        Every embedding in the Sources is compared exactly; no index is used, which suits one document
-        or one company's documents. `vector` must lie in this database's vector space.
+        With `source_ids`, the passages of those Sources, which suits one document or one company's
+        documents. Without, the passages of every Source, in a database of no more than EXACT_VECTORS
+        embeddings. Either way every embedding is compared exactly and no index is used. `vector` must lie
+        in this database's vector space.
         """
         _check_limit(limit)
         space = self._db.execute("SELECT dimensions FROM vector_space").fetchone()
         if type(vector) is not bytes or space is None or len(vector) != space["dimensions"]:
             raise ValueError("vector must be bytes of the length of this database's vector space")
+        if source_ids is None and not self.vectors_within(EXACT_VECTORS):
+            raise ValueError(f"this database holds more than {EXACT_VECTORS:,} embeddings, too many to compare one by one: "
+                             "search inside a company's documents or named ones")
         query = memoryview(vector).cast("b")
+        within, given = self._within(source_ids)
         rows = self._db.execute(
             f"""SELECT {_SEGMENT_COLUMNS}, v.vector FROM passages p
                 JOIN passage_vectors v ON v.passage_key = p.passage_key {_SEGMENT_JOINS}
-                WHERE p.source_key IN (SELECT value FROM json_each(?)) AND {self._seen('r')}
-                ORDER BY p.source_key, p.ordinal""", (self._source_keys(source_ids),)).fetchall()
+                WHERE {within} AND {self._seen('r')}
+                ORDER BY p.source_key, p.ordinal""", given).fetchall()
         scores = [sum(map(mul, query, memoryview(row["vector"]).cast("b"))) for row in rows]
         nearest = sorted(range(len(rows)), key=lambda n: -scores[n])[:limit]  # Ties keep document order.
         return self._segments(rows[n] for n in nearest)
