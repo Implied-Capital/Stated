@@ -922,6 +922,15 @@ class RecordStore:
                     WHERE r.id IN ({','.join('?' * len(chunk))})""", chunk))
         return tuple(i for i in ids if i not in elsewhere), tuple(i for i in ids if i in elsewhere)
 
+    def held_elsewhere(self, source_ids: Iterable[str]) -> set[str]:
+        """Of these full Source IDs, those a read at the cutoff sees and whose text a catalog leaves to a
+        service. IDs this database does not know are left out, not refused."""
+        return {row[0] for row in self._db.execute(
+            f"""SELECT r.id FROM records r JOIN withheld_sources w ON w.source_key = r.record_key
+                JOIN layers y ON y.layer_key = r.layer_key AND y.catalog = 1
+                WHERE r.id IN (SELECT value FROM json_each(?)) AND {self._seen('r')}""",
+            (json.dumps(sorted(set(source_ids))),))}
+
     def source_ids_about(self, record_id: str) -> tuple[str, ...]:
         """Every Source linked `about` a record that a read at the cutoff sees: the documents a search
         of one company covers."""

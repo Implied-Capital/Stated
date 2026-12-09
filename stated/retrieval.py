@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from .embedding import Embedder
-from .hosted import search as search_service, service_address
+from .hosted import search as search_service, searches_everything, service_address
 from .reranking import Reranker, ScoredSegment
 from .rse import ExtractedSegment, extract_segments
 from .store import EXACT_VECTORS, RecordStore, SourceSegment
@@ -82,7 +82,9 @@ def retrieve(db: RecordStore, query: str, *, reranker: Reranker,
     Documents whose text this database does not hold are searched by the service the environment names
     (hosted.py), which keeps the question: it returns its candidates and the passages between them, and they
     join the local ones before scoring. What it returns for a document this database does not show at its
-    cutoff is dropped. With no service named, only documents held here are searched.
+    cutoff is dropped. With no service named, only documents held here are searched. A search of everything
+    asks the service too, when this database has a catalog layer and the service says it answers a search
+    that names no company; one that does not is left out, and the search covers what is held here.
     """
     # Reject invalid budgets before performing paid calls, including on empty searches.
     extract_segments((), (), count_tokens=count_tokens, **selection)
@@ -91,20 +93,24 @@ def retrieve(db: RecordStore, query: str, *, reranker: Reranker,
             raise ValueError("give source_ids or about, not both")
         source_ids = db.source_ids_about(about)
     between = selection.get("max_segment_passages", 32)
-    elsewhere, address = (), None
-    if source_ids is not None:
+    elsewhere, address, everything = (), None, source_ids is None
+    if not everything:
         source_ids, elsewhere = db.text_held(source_ids)
         address = service_address() if elsewhere else None
-    if address is not None and not source_ids:
+    elif any(layer.catalog for layer in db.layers()):
+        address = service_address()
+        if address is not None and not searches_everything(address):
+            address = None
+    if address is not None and not everything and not source_ids:
         found, intervening, stage_one = (), (), None  # Nothing to search here.
     else:
         found, stage_one = candidates(db, query, source_ids=source_ids, embedder=embedder, limit=candidate_limit)
         intervening = db._rse_intervening_passages(found, between)
     if address is not None:
         # One company's documents are named by the company; a list of them could be thousands long.
-        scope = {"company": about} if about is not None else {"filings": elsewhere}
+        scope = {} if everything else {"company": about} if about is not None else {"filings": elsewhere}
         theirs, their_gaps, how = search_service(address, query, as_of=db.as_of, limit=candidate_limit, between=between, **scope)
-        seen = set(elsewhere)
+        seen = db.held_elsewhere(passage[0] for passage in theirs + their_gaps) if everything else set(elsewhere)
         found += tuple(SourceSegment(*passage) for passage in theirs if passage[0] in seen)
         intervening += tuple(SourceSegment(*passage) for passage in their_gaps if passage[0] in seen)
         stage_one = f"service: {how}" if stage_one is None else f"{stage_one}; service: {how}"
