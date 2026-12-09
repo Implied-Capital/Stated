@@ -1,10 +1,12 @@
-// The Features view: every feature definition, one feature's subjects and their latest values, and one subject's
-// values over time, each opening to the evidence it rests on. Read-only.
+// The app's page. Features: every feature definition, one feature's subjects and their latest values, and one
+// subject's values over time, each opening to the evidence it rests on. Ask: questions, each answered by one
+// read-only session, and their checked answers. Nothing here writes to the graph.
 const state = { status: null, view: "features", coverage: [], feature: null, series: null,
-                sort: { key: "subject", desc: false }, onlyNull: false };
+                sort: { key: "subject", desc: false }, onlyNull: false, threads: [], thread: null, timer: null };
 const $ = (id) => document.getElementById(id);
-const api = async (path) => {
-  const response = await fetch(path);
+const api = async (path, body) => {
+  const response = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || response.statusText);
   return data;
@@ -252,6 +254,7 @@ async function openSeries(feature, subject) {
 }
 
 async function openFeatures() {
+  clearTimeout(state.timer);
   try { state.coverage = await api("/api/features"); } catch (error) { return alert(error.message); }
   state.view = "features";
   render();
@@ -266,9 +269,216 @@ async function openFeature(feature) {
 }
 
 
+// Ask. An answer document as the check resolved it: a title, a body whose [n] markers point at the sources
+// list, the blocks, and the sources, each opening to the record or document it names.
+const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const SHADES = ["#1A1A1A", "#6B6B6B", "#A3A3A3", "#C9C9C9"];  // Parts in fixed order; the remainder is outlined.
+
+// Text with [n] markers becomes paragraphs (split on blank lines) whose markers link to the sources list.
+function cited(text, sources, anchor) {
+  const node = el("div", { class: "prose" });
+  for (const part of text.split(/\n\s*\n/).filter((p) => p.trim())) {
+    const paragraph = el("p");
+    paragraph.innerHTML = escape(part.trim()).replace(/\[(\d+)\]/g, (match, n) =>
+      n >= 1 && n <= sources.length ? `<sup><a href="#${anchor}-${n}">${n}</a></sup>` : match);
+    node.append(paragraph);
+  }
+  return node;
+}
+
+// Horizontal bars, one row per entry; several parts stack. Width is a share of `whole` when the chart
+// has one, else of the largest row. Every segment carries its full label and value as a tooltip.
+function renderChart(block) {
+  const figure = el("figure", { class: "chart" + (block.lead ? " lead" : "") });
+  const labels = [...new Set(block.rows.flatMap((row) => row.parts.map((part) => part.label)))];
+  const totals = block.rows.map((row) => row.parts.reduce((sum, part) => sum + part.value, 0));
+  const scale = block.whole || Math.max(...totals, 0) || 1;
+  const plain = block.rows.every((row) => row.parts.length === 1);  // One bar per row: the row label names it.
+  if (labels.length > 1 && !plain) figure.append(el("div", { class: "legend" }, labels.map((label, i) =>
+    el("span", {}, [el("i", { style: `background:${SHADES[i % SHADES.length]}` }), el("span", { text: label })]))));
+  const rows = el("div", { class: "rows" });
+  block.rows.forEach((row, r) => {
+    const bar = el("div", { class: "bar" });
+    row.parts.forEach((part) => {
+      const share = Math.max(0, part.value) / scale, shade = labels.indexOf(part.label) % SHADES.length;
+      const segment = el("div", { class: "part", title: `${row.label} · ${part.label}: ${number(part.value)} ${block.unit}`,
+        style: `width:${(share * 100).toFixed(2)}%;background:${SHADES[shade]};color:${shade < 2 ? "#FFFFFF" : "#1A1A1A"}` });
+      if (share >= 0.07 && !(plain && !block.whole)) segment.append(el("span", { text: number(part.value) }));
+      bar.append(segment);
+    });
+    const rest = block.whole ? block.whole - totals[r] : 0;
+    if (rest > 0) bar.append(el("div", { class: "part rest", style: `width:${(rest / scale * 100).toFixed(2)}%`,
+      title: `${row.label} · ${block.rest_label || "Rest"}: ${number(rest)} ${block.unit}` }, [el("span", { text: block.rest_label || "" })]));
+    if (!block.whole) bar.append(el("b", { text: number(totals[r]) }));
+    rows.append(el("span", { class: "label", text: row.label }), bar);
+  });
+  figure.append(rows, el("figcaption", { text: [block.caption, block.unit].filter(Boolean).join(" · ") }));
+  return figure;
+}
+
+const flowNode = (spec, cls) => el("div", { class: `node ${cls}` }, [
+  el("div", { class: "title", text: spec.label }),
+  ...(spec.note ? [el("div", { class: "note", text: spec.note })] : []),
+  ...(spec.items || []).map((item) => el("div", { class: "item", text: item }))]);
+
+// A source on the left, parts stacked in proportion in the middle, and an optional destination on the
+// right. Heights are shares of `whole`, or of the parts' sum when there is none.
+function renderFlow(block) {
+  const total = block.parts.reduce((sum, part) => sum + Math.max(0, part.value), 0);
+  const scale = block.whole || total || 1, rest = block.whole ? block.whole - total : 0;
+  const column = el("div", { class: "column" }, block.parts.map((part, i) => {
+    const share = Math.max(0, part.value) / scale, shade = i % SHADES.length;
+    return el("div", { class: "part", title: `${part.label}: ${number(part.value)} ${block.unit || ""}`,
+      style: `flex-grow:${share.toFixed(4)};background:${SHADES[shade]};color:${shade < 2 ? "#FFFFFF" : "#1A1A1A"}` }, [
+      el("span", { class: "name", text: part.label + (part.note && share >= 0.2 ? ` · ${part.note}` : "") }),
+      el("b", { text: number(part.value) })]);
+  }));
+  if (rest > 0) column.append(el("div", { class: "part rest", style: `flex-grow:${(rest / scale).toFixed(4)}`,
+    title: `${block.rest_label || "Rest"}: ${number(rest)} ${block.unit || ""}` },
+    [el("span", { class: "name", text: block.rest_label || "" }), el("b", { text: number(rest) })]));
+  const lanes = el("div", { class: "lanes" }, [flowNode(block.from, "from"), el("div", { class: "link" }), column]);
+  if (block.to) lanes.append(el("div", { class: "link dashed" }), flowNode(block.to, "to"));
+  return el("figure", { class: "flow" + (block.lead ? " lead" : "") }, [
+    lanes, el("figcaption", { text: [block.caption, block.unit].filter(Boolean).join(" · ") })]);
+}
+
+// The name a source goes by: the document a quote is from, else the start of the record's own text.
+const sourceName = (source) => (source.cited && source.cited.title) || source.text || `${source.kind} ${source.record.slice(0, 8)}`;
+
+function renderBlock(block, sources, anchor) {
+  if (block.type === "text") return cited(block.text, sources, anchor);
+  if (block.type === "chart") return renderChart(block);
+  if (block.type === "flow") return renderFlow(block);
+  const source = sources[block.source - 1];
+  return el("blockquote", {}, [el("p", { text: `“${source.quote}”` }), el("small", { text: `${block.source} · ${sourceName(source)}` })]);
+}
+
+// A source entry: what it is, opening to the record itself, and under it the words quoted from it.
+function renderSource(source, i, anchor) {
+  const name = sourceName(source), body = el("div", { class: "evidence" });
+  const details = el("details", {}, [el("summary", { text: name.length > 150 ? name.slice(0, 149) + "…" : name }), body]);
+  details.ontoggle = () => { if (details.open && !body.hasChildNodes()) openRecord(body, source.record, []); };
+  return el("li", { id: `${anchor}-${i + 1}` }, [details, ...(source.quote ? [el("q", { text: source.quote })] : [])]);
+}
+
+function renderAnswer(answer, anchor) {
+  const sources = answer.sources || [];
+  const node = el("div", { class: "answer" }, [el("h2", { text: answer.title }), cited(answer.body, sources, anchor)]);
+  for (const block of answer.blocks || []) node.append(renderBlock(block, sources, anchor));
+  if (sources.length) node.append(el("ol", { class: "sources" }, sources.map((source, i) => renderSource(source, i, anchor))));
+  return node;
+}
+
+const minutes = (effort) => `${effort} minute${effort === 1 ? "" : "s"}`;
+const elapsed = (turn) => {
+  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(turn.started_at)) / 1000));
+  return `Answering · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} of about ${minutes(turn.effort)}`;
+};
+
+// The question box: the question, an optional cutoff date, and how long the session may take. `threadId`
+// makes it a follow-up; `asOf` is the cutoff the box starts with.
+function composer(threadId, asOf) {
+  const ask = (state.status || {}).ask || {};
+  if (!ask.harness) return el("p", { class: "muted", text: "This app was started without an agent, so it shows earlier answers and takes no question." });
+  const question = el("textarea", { rows: "3", placeholder: threadId ? "Ask a follow-up" : "Ask a question", "aria-label": "Question" });
+  const date = el("input", { type: "date", "aria-label": "As of", ...(asOf ? { value: asOf } : {}) });
+  const effort = el("select", { "aria-label": "Time" }, (ask.efforts || []).map((n) =>
+    el("option", { value: String(n), text: minutes(n), ...(n === ask.default_effort ? { selected: "" } : {}) })));
+  const send = el("button", { type: "submit", text: "Ask" }), problem = el("p", { class: "late" });
+  const form = el("form", { class: "composer" }, [question, el("div", { class: "options" }, [
+    el("label", {}, [el("span", { text: "As of" }), date]), el("label", {}, [el("span", { text: "Time" }), effort]), send]), problem]);
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (!question.value.trim()) return;
+    send.disabled = true;
+    try {
+      showThread(await api(threadId ? `/api/threads/${threadId}/turns` : "/api/threads",
+                           { question: question.value, effort: Number(effort.value), as_of: date.value || null }));
+    } catch (error) { problem.textContent = error.message; send.disabled = false; }
+  };
+  return form;
+}
+
+// What the session that answers may do, said where the question is typed.
+function terms() {
+  const ask = (state.status || {}).ask || {};
+  if (!ask.harness) return [];
+  const lines = [`One session of ${ask.harness} answers from the graph and its documents. It only reads: it writes nothing and does not use the web. With a date, it sees what could be seen on that date.`];
+  if (ask.service) lines.push(`Filings are read and searched through ${ask.service}, which logs the questions searched.`);
+  return lines.map((text) => el("p", { class: "muted", text }));
+}
+
+function renderAsk(threads) {
+  const node = el("div", { class: "features ask" }, [el("h1", { text: "Ask" }), composer(null, null), ...terms()]);
+  if (threads.length) node.append(el("h2", { text: "Asked before" }), el("ul", { class: "threads" }, threads.map((thread) => {
+    const open = el("button", { type: "button", class: "link", text: thread.title });
+    open.onclick = () => openThread(thread.id);
+    return el("li", {}, [open, el("span", { class: "muted", text: thread.created_at.slice(0, 10) })]);
+  })));
+  return node;
+}
+
+function renderThread(thread) {
+  const back = el("button", { type: "button", class: "link", text: "All questions" });
+  back.onclick = openAsk;
+  const node = el("div", { class: "features ask" }, [back]);
+  for (const turn of thread.turns) {
+    const facts = [turn.as_of ? `As of ${turn.as_of}` : "Everything held", minutes(turn.effort), thread.harness].join(" · ");
+    node.append(el("section", { class: "turn" }, [el("h1", { text: turn.question }), el("p", { class: "muted", text: facts }),
+      turn.status === "running" ? el("p", { class: "running", "data-turn": String(turn.id), text: elapsed(turn) })
+      : turn.answer ? renderAnswer(turn.answer, `source-${turn.id}`) : el("p", { class: "late", text: turn.error || "No answer." })]));
+  }
+  const last = thread.turns[thread.turns.length - 1];
+  if (!last || last.status !== "running") node.append(composer(thread.id, last ? last.as_of : null));
+  return node;
+}
+
+// Show a thread and, while its last question is being answered, look again every two seconds: the clock is
+// updated in place and the page is drawn again only when the answer arrives, so nothing the reader opened closes.
+function showThread(thread) {
+  clearTimeout(state.timer);
+  Object.assign(state, { view: "thread", thread });
+  render();
+  const running = thread.turns.filter((turn) => turn.status === "running");
+  if (!running.length) return;
+  state.timer = setTimeout(async function poll() {
+    if (state.view !== "thread" || state.thread.id !== thread.id) return;
+    let found;
+    try { found = await api(`/api/threads/${thread.id}`); } catch (error) { return; }
+    if (found.turns.some((turn) => turn.status === "running")) {
+      for (const turn of running) {
+        const clock = document.querySelector(`[data-turn="${turn.id}"]`);
+        if (clock) clock.textContent = elapsed(turn);
+      }
+      state.timer = setTimeout(poll, 2000);
+    } else showThread(found);
+  }, 2000);
+}
+
+async function openThread(threadId) {
+  try { showThread(await api(`/api/threads/${threadId}`)); } catch (error) { return alert(error.message); }
+  window.scrollTo(0, 0);
+}
+
+async function openAsk() {
+  clearTimeout(state.timer);
+  try { state.threads = await api("/api/threads"); } catch (error) { return alert(error.message); }
+  state.view = "ask";
+  render();
+  window.scrollTo(0, 0);
+}
+
+
 function render() {
-  $("features").replaceChildren(state.view === "feature" ? renderFeature(state.feature)
-    : state.view === "series" ? renderSeries(state.series) : renderFeatures(state.coverage));
+  const asking = state.view === "ask" || state.view === "thread";
+  $("nav").replaceChildren(...[["Ask", openAsk, asking], ["Features", openFeatures, !asking]].map(([name, open, here]) => {
+    const tab = el("button", { type: "button", text: name, ...(here ? { "aria-current": "page" } : {}) });
+    tab.onclick = open;
+    return tab;
+  }));
+  $("view").replaceChildren(state.view === "feature" ? renderFeature(state.feature)
+    : state.view === "series" ? renderSeries(state.series) : state.view === "ask" ? renderAsk(state.threads)
+    : state.view === "thread" ? renderThread(state.thread) : renderFeatures(state.coverage));
   renderStatus();
 }
 

@@ -1,6 +1,6 @@
 :root { --ink: #1A1A1A; --mute: #6B6B6B; --line: #D0D0D0; --fill: #EDEDED; }
 html, body { margin: 0; height: 100%; background: #FFFFFF; color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
-button, input { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: #FFFFFF; border: 1px solid var(--ink); padding: 0 14px; height: 36px; }
 .evidence { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 4px; }
 .evidence p { margin: 0; font-size: 13px; }
@@ -13,7 +13,10 @@ button { cursor: pointer; background: #FFFFFF; border: 1px solid var(--ink); pad
 .evidence .links button, .evidence .back { height: auto; padding: 0; border: 0; background: none; text-align: left; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .evidence .muted { color: var(--mute); font-size: 12px; }
 #main { min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
-#features { width: min(760px, 100% - 48px); padding: 40px 0 48px; flex-grow: 1; }
+#nav { width: min(760px, 100% - 48px); padding: 16px 0 0; display: flex; gap: 20px; }
+#nav button { height: auto; padding: 0 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 14px; color: var(--mute); }
+#nav button[aria-current] { color: var(--ink); border-bottom-color: var(--ink); }
+#view { width: min(760px, 100% - 48px); padding: 32px 0 48px; flex-grow: 1; }
 #status { width: min(760px, 100% - 48px); padding: 12px 0 16px; border-top: 1px solid var(--line); color: var(--mute); font-size: 12px; }
 .features { display: flex; flex-direction: column; gap: 16px; }
 .features h1 { margin: 0; font-size: 30px; line-height: 1.25; font-weight: 600; }
@@ -58,3 +61,59 @@ svg.series .null { text-anchor: middle; font-size: 11px; }
 .evidence .links .seen { width: auto; text-align: left; }
 .evidence .late { color: #B3261E; font-size: 12px; }
 .evidence blockquote small .seen { margin-left: 8px; }
+.ask .composer { display: flex; flex-direction: column; gap: 8px; }
+.ask textarea { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--ink); border-radius: 0; resize: vertical; }
+.ask .options { display: flex; align-items: center; gap: 16px; font-size: 13px; }
+.ask .options label { display: flex; align-items: center; gap: 8px; color: #555555; }
+.ask .options input, .ask .options select { height: 36px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--line); border-radius: 0; background: #FFFFFF; }
+.ask .options button { margin-left: auto; background: var(--ink); color: #FFFFFF; }
+.ask .options button:disabled { opacity: 0.5; cursor: default; }
+.ask .late { color: #B3261E; font-size: 13px; }
+.ask .late:empty { display: none; }
+.ask .threads { list-style: none; margin: 0; padding: 0; }
+.ask .threads li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.ask .threads li:first-child { border-top: 1px solid var(--ink); }
+.ask .turn { display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+.ask .turn h1 { font-size: 20px; }
+.ask .running { color: var(--mute); font-variant-numeric: tabular-nums; }
+.answer { display: flex; flex-direction: column; gap: 20px; padding-top: 8px; }
+.features .answer h2 { margin: 0 0 -8px; font-size: 30px; line-height: 1.25; font-weight: 600; color: var(--ink); text-wrap: balance; }
+.answer .prose { display: flex; flex-direction: column; gap: 12px; }
+.answer sup a { color: var(--ink); text-decoration: none; font-size: 12px; }
+.answer sup + sup { margin-left: 3px; }
+.answer > blockquote { margin: 0; border-left: 2px solid var(--ink); padding: 2px 0 2px 14px; }
+.answer > blockquote p { font-style: italic; font-size: 16px; }
+.answer > blockquote small { color: var(--mute); font-size: 12px; }
+.answer .sources { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.answer .sources summary { cursor: pointer; color: #555555; }
+.answer .sources details[open] summary { color: var(--ink); }
+.answer .sources q { display: block; color: #555555; font-style: italic; }
+.answer .sources li { padding-bottom: 4px; }
+.answer .sources .evidence { padding-left: 0; }
+.chart, .flow { margin: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.chart.lead, .flow.lead { border: 1px solid var(--ink); padding: 22px 24px; gap: 14px; }
+.chart .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: #555555; }
+.chart .legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart .legend i { width: 12px; height: 12px; }
+.chart .rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+.chart .label { color: #555555; }
+.chart .bar { display: flex; align-items: center; gap: 2px; height: 28px; }
+.chart .part { height: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 500; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap; }
+.chart .part.rest, .flow .part.rest { color: #555555; font-weight: 400; background: #FFFFFF; border: 1px solid var(--line); }
+.chart .part.rest { justify-content: flex-start; padding-left: 8px; }
+.chart .bar b { margin-left: 8px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.chart figcaption, .flow figcaption { color: var(--mute); font-size: 12px; }
+.flow figcaption:empty { display: none; }
+.flow .lanes { display: grid; grid-template-columns: 160px 32px minmax(0, 1fr) 32px 170px; align-items: center; }
+.flow .lanes:has(.column:last-child) { grid-template-columns: 160px 32px minmax(0, 1fr); }
+.flow .link { height: 1px; background: var(--ink); }
+.flow .link.dashed { background: none; border-top: 1px dashed var(--ink); }
+.flow .node { border: 1px solid var(--ink); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.flow .node.to { border-style: dashed; }
+.flow .node .title { font-weight: 600; }
+.flow .node .note { color: #555555; font-size: 12px; }
+.flow .column { display: flex; flex-direction: column; gap: 2px; height: 260px; }
+.flow .part { min-height: 18px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow: hidden; }
+.flow .part .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.flow .part b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.flow .part.rest .name, .flow .part.rest b { font-weight: 400; font-size: 12px; }
