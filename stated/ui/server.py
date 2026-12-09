@@ -1,5 +1,5 @@
-"""A local HTTP server for the Features view: feature definitions, their values and the evidence behind them,
-read-only."""
+"""A local HTTP server for the app: the Features view (definitions, their values and the evidence behind them)
+and Ask (questions, each answered by one read-only session). Nothing it serves writes to the graph."""
 
 from contextlib import closing
 from functools import partial
@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlparse
 
 from ..harness import SKILLS, ClaudeCode, Codex, install_skills
 from ..store import RecordStore
+from .threads import DEFAULT_EFFORT, EFFORTS, ThreadStore, check_turn, run_turn
 
 STATIC = Path(__file__).with_name("static")
 HARNESSES = {"claude-code": ClaudeCode, "codex": Codex}
@@ -23,35 +24,58 @@ _TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=
 
 
 class App:
-    """The state behind the handler: the workspace it reads."""
+    """The state behind the handler: the workspace it reads, the app's own file of questions and answers,
+    and the harness whose sessions answer. Without a harness the app shows answers and takes no question."""
 
-    def __init__(self, db_path: str | Path):
-        self.db_path = Path(db_path).resolve()
+    def __init__(self, db_path: str | Path, *, harness=None):
+        self.db_path, self.harness = Path(db_path).resolve(), harness
+        self.store = ThreadStore(self.db_path.with_name(self.db_path.stem + ".threads.sqlite"))
+        self.store.fail_interrupted()  # A session does not outlive the app that started it.
 
     def status(self) -> dict:
-        """What the page's foot shows: the folder and the layers."""
-        with RecordStore(self.db_path) as db:
-            layers = [{"name": l.name, "version": l.version, "writable": l.writable} for l in db.layers()]
-        return {"workspace": str(self.db_path.parent), "database": str(self.db_path), "layers": layers}
+        """What the page's foot and its Ask view show: the folder, the layers, and who answers. `service` is
+        where a catalog layer's documents are read and searched, which logs the questions searched."""
+        from ..hosted import service_address
+        with RecordStore(self.db_path, read_only=True) as db:
+            found = db.layers()
+        layers = [{"name": l.name, "version": l.version, "writable": l.writable} for l in found]
+        return {"workspace": str(self.db_path.parent), "database": str(self.db_path), "layers": layers,
+                "ask": {"harness": getattr(self.harness, "name", None), "efforts": list(EFFORTS),
+                        "default_effort": DEFAULT_EFFORT,
+                        "service": service_address() if any(l.catalog for l in found) else None}}
+
+    def ask(self, thread_id: str | None, question, effort, as_of) -> dict:
+        """Start a question, in a new thread or as the next turn of one, and return the thread at once; one
+        read-only session answers it in the background."""
+        if self.harness is None:
+            raise ValueError("this app was started without an agent to answer questions")
+        effort = DEFAULT_EFFORT if effort is None else effort
+        check_turn(question, effort, as_of)  # Before a thread is made for a question that cannot be asked.
+        if thread_id is None:
+            thread_id = self.store.create_thread(question, harness=self.harness.name)
+        turn_id = self.store.start_turn(thread_id, question, effort=effort, as_of=as_of)
+        threading.Thread(target=run_turn, args=(self.store, turn_id),
+                         kwargs={"db_path": self.db_path, "harness": self.harness}, daemon=True).start()
+        return self.store.thread(thread_id)
 
     def features(self) -> list:
         """The current feature definitions, each with how many subjects have a value and the latest value's date."""
-        with RecordStore(self.db_path) as db:
+        with RecordStore(self.db_path, read_only=True) as db:
             return [asdict(c) for c in db.feature_coverage()]
 
     def feature(self, feature: str) -> dict:
         """A feature definition by key or ID, with every subject's latest value and the dates still due."""
-        with RecordStore(self.db_path) as db:
+        with RecordStore(self.db_path, read_only=True) as db:
             return asdict(db.feature_subjects(feature))
 
     def feature_series(self, feature: str, subject_id: str) -> dict:
         """Every value of a feature about one subject in date order, and the dates it was confirmed."""
-        with RecordStore(self.db_path) as db:
+        with RecordStore(self.db_path, read_only=True) as db:
             return asdict(db.feature_series(feature, subject_id))
 
     def record(self, record_id: str) -> dict:
         """A record for the reader: its text and attributes, the passages it cites, and one hop of links."""
-        with RecordStore(self.db_path) as db:
+        with RecordStore(self.db_path, read_only=True) as db:
             record = db.read(db.resolve_id(record_id))
             citations = []
             for citation in record.attributes.get("citations") or []:
@@ -127,7 +151,40 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(self.app.record(path[13:]))
             except (KeyError, ValueError):
                 return self._error(HTTPStatus.NOT_FOUND, "no such record")
+        if path == "/api/threads":
+            return self._json(self.app.store.threads())
+        if path.startswith("/api/threads/"):
+            try:
+                return self._json(self.app.store.thread(path[13:]))
+            except KeyError:
+                return self._error(HTTPStatus.NOT_FOUND, "no such thread")
         self._error(HTTPStatus.NOT_FOUND, "not found")
+
+    def do_POST(self):
+        """Ask a question: POST /api/threads starts a thread, POST /api/threads/ID/turns asks a follow-up.
+        Only this page may ask: a session spends the user's own subscription, so a request from another
+        site's page, or one that is not JSON (which a form on another site could send), is refused."""
+        path, origin = urlparse(self.path).path, self.headers.get("Origin")
+        if origin is not None and urlparse(origin).netloc != self.headers.get("Host"):
+            return self._error(HTTPStatus.FORBIDDEN, "questions are asked from this app's own page")
+        if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            return self._error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "send a JSON object")
+        if path == "/api/threads":
+            thread_id = None
+        elif path.startswith("/api/threads/") and path.endswith("/turns"):
+            thread_id = path[13:-6]
+        else:
+            return self._error(HTTPStatus.NOT_FOUND, "not found")
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError("the request body must be a JSON object")
+            self._json(self.app.ask(thread_id, body.get("question"), body.get("effort"), body.get("as_of")),
+                       HTTPStatus.CREATED)
+        except KeyError:
+            self._error(HTTPStatus.NOT_FOUND, "no such thread")
+        except (ValueError, TypeError) as error:
+            self._error(HTTPStatus.BAD_REQUEST, str(error))
 
     def _file(self, name):
         path = STATIC / name
@@ -150,9 +207,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def make_server(db_path, *, host="127.0.0.1", port=0) -> ThreadingHTTPServer:
-    """A server bound to localhost; port 0 picks a free one. Call serve_forever() to run it."""
-    return ThreadingHTTPServer((host, port), partial(Handler, App(db_path)))
+def make_server(db_path, *, harness=None, host="127.0.0.1", port=0) -> ThreadingHTTPServer:
+    """A server bound to localhost; port 0 picks a free one. Call serve_forever() to run it. `harness` answers
+    the questions asked; without one the app only shows."""
+    return ThreadingHTTPServer((host, port), partial(Handler, App(db_path, harness=harness)))
 
 
 DEFAULT_WORKSPACE = Path.home() / "Stated"
@@ -220,8 +278,9 @@ def prepare_workspace(db_path: Path | None, *, base: Path | None = None, catalog
 
 
 def serve(db_path=None, *, harness_name="claude-code", port=8765, base=None, contact=None, open_browser=True, empty=False) -> int:
-    """Run the Features view until interrupted, setting the workspace up on first run and installing the bundled
-    skills for the harness that feature runs use; returns the exit status."""
+    """Run the app until interrupted, setting the workspace up on first run and installing the bundled skills
+    for the harness, which feature runs use and whose sessions answer the questions asked; returns the exit
+    status."""
     if harness_name not in HARNESSES:
         raise ValueError(f"unknown harness {harness_name}; choose from {', '.join(HARNESSES)}")
     harness = HARNESSES[harness_name]()
@@ -240,7 +299,7 @@ def serve(db_path=None, *, harness_name="claude-code", port=8765, base=None, con
     if written := install_skills(harness):
         print(f"Installed the {' and '.join(written)} skill(s) for {harness.name} in {harness.skills_directories()[0]}")
     try:
-        server = make_server(db_path, port=port)
+        server = make_server(db_path, harness=harness, port=port)
     except OSError as error:
         if error.errno in (48, 98):  # Address in use, on macOS and Linux.
             raise ValueError(f"Port {port} is already in use, perhaps by another `stated ui`. "

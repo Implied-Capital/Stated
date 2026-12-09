@@ -28,6 +28,16 @@ def time_limit(effort: int) -> float:
     return 60 * max(2 * effort, effort + 5)
 
 
+def check_turn(question, effort, as_of) -> None:
+    """Raise ValueError unless these can be asked: a question, an effort in minutes, and a cutoff date or None."""
+    if not isinstance(question, str) or not question.strip():
+        raise ValueError("question must be a nonblank string")
+    if effort not in EFFORTS:
+        raise ValueError(f"effort must be one of {', '.join(map(str, EFFORTS))} (minutes)")
+    if as_of is not None and (not isinstance(as_of, str) or _date(as_of) is None):
+        raise ValueError("as_of must be a date, like 2023-02-24, or None")
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="microseconds")
 
@@ -84,12 +94,7 @@ class ThreadStore:
 
     def start_turn(self, thread_id: str, question: str, *, effort: int = DEFAULT_EFFORT, as_of: str | None = None) -> int:
         """Record a question as running and return its turn; run_turn answers it. One at a time per thread."""
-        if not isinstance(question, str) or not question.strip():
-            raise ValueError("question must be a nonblank string")
-        if effort not in EFFORTS:
-            raise ValueError(f"effort must be one of {', '.join(map(str, EFFORTS))} (minutes)")
-        if as_of is not None and (not isinstance(as_of, str) or _date(as_of) is None):
-            raise ValueError("as_of must be a date, like 2023-02-24, or None")
+        check_turn(question, effort, as_of)
         with self._db() as db:
             if db.execute("SELECT 1 FROM threads WHERE id = ?", (thread_id,)).fetchone() is None:
                 raise KeyError(thread_id)
