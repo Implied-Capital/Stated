@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -138,8 +139,16 @@ class FetchTests(unittest.TestCase):
             source = call("--url", self.base + "/moved", attributes={"published": "2026-08-01"})
             self.assertEqual(source["attributes"] | {"retrieved_at": ""},
                              {"url": self.base + "/filing.htm", "retrieved_at": "", "published": "2026-08-01"})
+            today = datetime.now(UTC).date().isoformat()
             with RecordStore(path) as db:
                 self.assertEqual(db.read_source_text(source["id"]), TEXT)
+                self.assertEqual(db.seen_from([source["id"]]), {source["id"]: today})  # Not the date it was given.
+            # The time of the fetch is the command's to say, and a cutoff sees the page from that day at the earliest.
+            note = call("--url", self.base + "/note.txt", attributes={"published": "2020-01-02",
+                                                                      "retrieved_at": "2020-01-02T00:00:00+00:00"})
+            self.assertEqual(note["attributes"]["retrieved_at"][:10], today)
+            with RecordStore(path) as db:
+                self.assertEqual(db.seen_from([note["id"]]), {note["id"]: today})
             self.assertIn("identical text is already ingested", call("--url", self.base + "/filing.htm")["error"])
             self.assertEqual(call()["error"], "give ingest a text file or --url, not both")
             self.assertEqual(call("x.txt", "--url", self.base + "/note.txt")["error"], "give ingest a text file or --url, not both")

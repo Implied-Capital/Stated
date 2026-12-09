@@ -99,21 +99,29 @@ CREATE INDEX links_in_all ON links (to_key, link_key);
 CREATE INDEX links_layer ON links (layer_key, link_key);
 
 -- When a read at a cutoff date first sees each record. A Source is seen from its publication date
--- (attributes.published, a date; a Source without one is never seen). Every other record is seen from
--- its stamp, the cutoff it was written at: a Finding too, whatever it cites, since which facts a
--- session chose to record is itself something its date knew. An Entity a loader wrote, without a
--- cutoff, is reference data and always seen; one a run wrote at a cutoff (its stamp is not the day it
--- was written) is seen from that cutoff, like the rest of what the run wrote. The views filter
--- evidence by date; they do not reconstruct earlier contents, which are not kept. The store defines
--- them again on each connection (as temporary views, found before these), so a file created with an
--- earlier definition is read by this one.
+-- (attributes.published, a date; a Source without one is never seen). A page Stated fetched itself
+-- (attributes.retrieved_at, a time) is not seen before the day it was fetched, whatever publication
+-- date it is given, and is seen from that day when it is given none: its text is what the page said
+-- that day. Every other record is seen from its stamp, the cutoff it was written at: a Finding too,
+-- whatever it cites, since which facts a session chose to record is itself something its date knew.
+-- An Entity a loader wrote, without a cutoff, is reference data and always seen; one a run wrote at a
+-- cutoff (its stamp is not the day it was written) is seen from that cutoff, like the rest of what
+-- the run wrote. The views filter evidence by date; they do not reconstruct earlier contents, which
+-- are not kept. The store defines them again on each connection (as temporary views, found before
+-- these), so a file created with an earlier definition is read by this one.
 CREATE VIEW record_visibility AS
     SELECT r.record_key,
            CASE r.kind
                WHEN 'Entity' THEN CASE WHEN r.as_of <> substr(r.updated_at, 1, 10) THEN r.as_of ELSE '' END
-               WHEN 'Source' THEN CASE WHEN json_extract(r.attributes, '$.published')
-                                            GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
-                                       THEN substr(json_extract(r.attributes, '$.published'), 1, 10) END
+               WHEN 'Source' THEN
+                   (SELECT CASE WHEN d.retrieved IS NULL THEN d.published
+                                ELSE max(coalesce(d.published, ''), d.retrieved) END
+                    FROM (SELECT CASE WHEN json_extract(r.attributes, '$.published')
+                                           GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
+                                      THEN substr(json_extract(r.attributes, '$.published'), 1, 10) END AS published,
+                                 CASE WHEN json_extract(r.attributes, '$.retrieved_at')
+                                           GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
+                                      THEN substr(json_extract(r.attributes, '$.retrieved_at'), 1, 10) END AS retrieved) d)
                ELSE r.as_of
            END AS visible_from
     FROM records r;

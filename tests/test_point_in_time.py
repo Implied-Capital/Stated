@@ -190,6 +190,33 @@ class PointInTimeTests(unittest.TestCase):
         self.assertEqual({r.id for r in march.list_records(kind="Entity").records}, {self.bank.id, buyer.id})
         self.assertEqual(self.at("2023-03-13").read(buyer.id), buyer)
 
+    def test_a_fetched_page_is_seen_from_the_day_it_was_fetched(self):
+        fetched = "2023-03-05T09:30:00+00:00"
+        page = lambda name, **attributes: self.live.ingest_source(
+            description=name, document_text=f"{name}: deposits fell.", author_id="setup",
+            attributes={"url": f"https://example.com/{name}"} | attributes).id
+        backdated = page("backdated", published="2023-02-01", retrieved_at=fetched)  # Given a date before the fetch.
+        undated = page("undated", retrieved_at=fetched)
+        after = page("after", published="2023-03-08", retrieved_at=fetched)
+        unread = page("unread", published="2023-02-01", retrieved_at="last week")  # Not a time: the date stands.
+        self.assertEqual(self.live.seen_from([backdated, undated, after, unread, self.annual.id]),
+                         {backdated: "2023-03-05", undated: "2023-03-05", after: "2023-03-08", unread: "2023-02-01",
+                          self.annual.id: "2023-02-24"})
+        before, on = self.at("2023-03-04"), self.at("2023-03-05")
+        self.assertEqual({r.id for r in before.list_records(kind="Source").records}, {self.annual.id, unread})
+        with self.assertRaisesRegex(KeyError, "not visible as of 2023-03-04"):
+            before.read_source_text(backdated)
+        self.assertEqual({r.id for r in on.list_records(kind="Source").records},
+                         {self.annual.id, unread, backdated, undated})
+        self.assertEqual(on.read_source_text(undated), "undated: deposits fell.")
+        # A Source written at a cutoff cannot have been fetched after it.
+        with self.assertRaisesRegex(ValueError, "written as of 2023-03-04 cannot have been fetched after it"):
+            before.ingest_source(description="Late", document_text="Late.", author_id="agent",
+                                 attributes={"published": "2023-02-01", "retrieved_at": fetched})
+        kept = on.ingest_source(description="Same day", document_text="Same day.", author_id="agent",
+                                attributes={"published": "2023-02-01", "retrieved_at": fetched})
+        self.assertEqual(on.seen_from([kept.id]), {kept.id: "2023-03-05"})
+
     def test_a_file_created_with_an_earlier_rule_is_read_by_this_one(self):
         march = self.at("2023-03-01")
         finding = march.create("Finding", text="Deposits were $173.1 billion.", author_id="agent",

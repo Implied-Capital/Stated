@@ -250,7 +250,8 @@ def _parser():
                      payload="description, author_id, optional attributes")
     ingest.add_argument("source_file", nargs="?", help="Path to the extracted text file, or to a PDF")
     ingest.add_argument("--url", help="Fetch this HTML or plain-text page or PDF and ingest its text instead of a file; "
-                                      "records url and retrieved_at in the Source's attributes.")
+                                      "records url and retrieved_at in the Source's attributes. A cutoff sees the "
+                                      "page from the day it was fetched, whatever publication date it is given.")
     tabular = command("ingest-table", "ingest_table",
                       "Ingest a CSV file as a Source: one release of structured data, public from attributes.published, "
                       "kept byte for byte so a Variable cites its row. No model sees it and it is not chunked.",
@@ -502,7 +503,9 @@ def main(argv=None):
                 options["document_text"] = page.text
                 if not isinstance(payload.get("attributes") or {}, dict):
                     raise ValueError("attributes must be a JSON object")
-                payload["attributes"] = {"url": page.url, "retrieved_at": page.retrieved_at} | (payload.get("attributes") or {})
+                # The time of the fetch is the command's to say: a cutoff sees the page from that day at the earliest.
+                payload["attributes"] = ({"url": page.url} | (payload.get("attributes") or {})
+                                         | {"retrieved_at": page.retrieved_at})
         if method == "ingest_table":
             options["table_text"] = Path(options.pop("table_file")).read_bytes().decode("utf-8")
         if (subjects_file := options.pop("subjects_file", None)) is not None:
