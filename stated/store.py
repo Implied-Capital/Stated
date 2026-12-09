@@ -686,9 +686,10 @@ class RecordStore:
         return pull(self, address or BASE)
 
     def seen_from(self, record_ids: Iterable[str]) -> dict[str, str | None]:
-        """The date a read at a cutoff first sees each record, by full ID: a Source's publication date, an
-        empty string for an Entity written without a cutoff (always seen), otherwise its stamp; None for a
-        Source with no date, which no cutoff sees. IDs not found are left out."""
+        """The date a read at a cutoff first sees each record, by full ID: a Source's publication date, or the
+        day it was fetched when that is later or it has no date; an empty string for an Entity written without
+        a cutoff (always seen); otherwise its stamp. None for a Source with neither date, which no cutoff sees.
+        IDs not found are left out."""
         ids = list(dict.fromkeys(record_ids))
         found = {}
         for start in range(0, len(ids), 500):
@@ -729,13 +730,17 @@ class RecordStore:
                              "the graph takes only Entities, Sources and the links between them")
 
     def _check_published(self, attributes: dict[str, object] | None) -> None:
-        """At a cutoff, a Source must carry a publication date on or before it, or it would never be seen."""
+        """At a cutoff, a Source must carry a publication date on or before it, and no later day it was fetched
+        on, or the cutoff would not see it."""
         if self.as_of is None:
             return
-        published = (attributes or {}).get("published")
+        published, retrieved = (attributes or {}).get("published"), (attributes or {}).get("retrieved_at")
         if not isinstance(published, str) or _date(published[:10]) is None or published[:10] > self.as_of:
             raise ValueError(f"a Source written as of {self.as_of} needs attributes.published, a date on or before "
                              f"the cutoff; it has {published!r}")
+        if isinstance(retrieved, str) and _date(retrieved[:10]) is not None and retrieved[:10] > self.as_of:
+            raise ValueError(f"a Source written as of {self.as_of} cannot have been fetched after it; "
+                             f"attributes.retrieved_at is {retrieved!r}")
 
     def _missing(self, record_id: str, link: bool = False) -> KeyError:
         """KeyError for an ID or prefix a read found nothing for, saying so when the cutoff is the reason."""
