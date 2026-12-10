@@ -14,7 +14,7 @@ Two more parts will read the map and are not built yet: factors, and a risk mode
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
 
-[Install](#install) · [Data](#data) · [Search](#search) · [Ask](#ask-a-question) · [Features](#build-features) · [Use your own agent](#use-your-own-agent) · [How the graph is organised](#how-the-graph-is-organised) · [Status](#status) · [CLI](docs/cli.md) · [Python API](docs/python-api.md) · [Feature guide](docs/features.md) · [Base layer](docs/base-layer.md)
+[Install](#install) · [Data](#data) · [Search](#search) · [Ask](#ask-a-question) · [Features](#build-features) · [Use your own agent](#use-your-own-agent) · [How the graph is organised](#how-the-graph-is-organised) · [Status](#status) · [CLI](docs/cli.md) · [Python API](docs/python-api.md) · [Feature guide](docs/features.md) · [Base layer](docs/base-layer.md) · [Map design](docs/map.md)
 
 ## Install
 

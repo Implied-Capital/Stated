@@ -1,0 +1,74 @@
+# The map: relationships and features whose value is a set
+
+**This is a design. Nothing on this page is built.** It says how the map will be stored and written, so that the code for it can be reviewed against one page. The [feature guide](features.md) describes what exists.
+
+The map is what feature runs write and the other parts read: companies, what they sell and who they deal with, each relationship dated and tied to the passage it rests on. Two things are missing for it today. A link between two records holds a relation and an explanation, with no quantity, no end and no citation. And a feature writes one value for a subject and a date, where a company's business mix or its named customers are many values with one date.
+
+Both are settled here without changing the database format, which the published base layer is pinned to.
+
+## A relationship is a Variable
+
+A relationship is stored as a Variable, the record that already carries a value, its units, its citations and its versions.
+
+| Part of a relationship | Where it is held |
+| --- | --- |
+| The company it is read from | The Variable is linked `about` that Entity, its subject. |
+| The other end, when it is a record | The Variable is linked `with` that Entity: the customer, the holder, the target. |
+| The other end, when it is a name on a closed list | The attribute `member`: a business line, a region. |
+| Its kind | The attribute `kind`, said from the subject's side: `customer` means the other end is a customer of the subject. |
+| A quantity, where the source states one | `value` and `units`, as on any Variable. Null when the source names the relationship and gives no figure. |
+| The passage it rests on | Its citations: a quote checked against the stored text, with its place in the document. |
+| The definition it was written under | The attribute `set`: the feature definition's ID. |
+| When it became known | The cutoff it was written at, which is its date. The cited document's own `published` time says when it became public. |
+| A change | A new version linked `updates` the one before, which keeps its value and its date. |
+| Its end | A new version with `retired: true`, dated by the cutoff at which a run found it ended. |
+
+The other end is linked `with`, not `about`. Everything that reads feature values takes the one Entity a Variable is `about` as its subject, so a customer linked `about` would be listed as a subject with a value of its own. `with` is a new relation name and needs no change to the schema: a link's relation is free text.
+
+A relationship's identity is its `key`: the kind and the other end, as `customer:ENTITY_ID` or `revenue_share:power generation`. The relationships that stand for a subject as of a date are the latest version of each key written by that date, leaving out those whose latest version is retired. That is the rule a driver model's Variables are already read by, and the same code reads both.
+
+**The other end is an Entity that exists by then.** A company in the base is found by its CIK. A party the base does not hold, such as a private customer, is an Entity the run creates, which is seen from the run's cutoff. Matching a name in a document to an Entity is the agent's work, never a pattern over text, and a relationship feature is not ready until its matching has been measured: how often two names for one party became two Entities, and how often two parties became one. `stated merge` folds a duplicate into the record kept.
+
+## A feature whose value is a set
+
+Every relationship is written by a feature run, so each has a definition, a schedule and a cutoff. The feature keeps one value for a subject and a date, as today. That value is the set's head, and the relationships are its members.
+
+| Set | Definition | The head's value | A member |
+| --- | --- | --- | --- |
+| Shares over a closed list, such as revenue by business line | Type `number` from 0 to 1, with `categories` naming the list. Today only a `category` feature may carry categories; a number with categories will mean one value for each. | The share the members cover together, such as 0.97. Null when the company does not disclose the split. | `member` is one of the categories and `value` its share. |
+| Named parties, such as customers named in the annual report | Type `count`. | How many members stand. | Linked `with` the party, and a `value` only where the source gives one. |
+
+Keeping the head as the feature's one value means nothing else changes. A date is pending until the head has a value or a check. A session that finds nothing changed confirms the head, and every member stands. A session that finds a change writes a new head and, in the same commit, new versions of the members that changed and retirements of those that ended. The feature table shows the head as a column, and the app's Features view opens it to its members.
+
+A session writes members with the calls it already uses for a value. What Stated checks when it does:
+
+- a member's `member` is one of the definition's categories, and its `value` fits the definition's type and bounds;
+- no two standing members of one subject share a key;
+- the head of a shares feature equals the sum of the members standing at its date, within a small tolerance, and the sum is not above 1;
+- the head of a count feature that has members equals how many stand.
+
+**One thing is not checked.** A count feature has no mark saying its value is a set, so a session that writes a count of 3 and no members is accepted, as a plain count would be. The instructions tell the session to write each party, and a review lists heads with fewer members than their count. Closing this in the store takes one column on the definition, which is a change of format: it should ride with the next change the base needs for another reason, not be the reason for one.
+
+## Reading the map
+
+| Read | Returns |
+| --- | --- |
+| `stated relationships ENTITY_ID [--kind KIND]` | The relationships standing for a company as of the session's cutoff, from both ends: those it is the subject of, and those linked `with` it. Each with its kind, the other end, its value, the date of the version that stands and the passage. |
+| `stated members FEATURE --from DATE --out FILE.csv` | One row for each subject, member and date a member changed: the member's name or the other Entity's ID and CIK, its value, and the date it ended if it has. This is the table a factor or a risk model reads. |
+
+Both apply the cutoff as every read does. A relationship that has since ended is still found at any date before the run that retired it, with the value it had then.
+
+## The map layer
+
+The base layer stays filings and nothing else. A published map layer sits on top of it and holds what standing feature runs wrote for every covered company: the heads, their members and the Entities the runs created. A user's own layer sits on top of both, and a user's own relationship features write there.
+
+## A single reading
+
+A feature run opens a full agent session for each subject and date. A standing field read once a year for a thousand companies needs a reading that costs cents. This will be a second way to run an agentic feature, chosen when it is run and not part of its definition. The run gives one request the passages a search of the subject's newest counted document returns, and the answer must carry a quote for each value. Stated checks every quote against the stored text and writes nothing for an answer whose quote is not found. It is designed in its own change, after the first relationship feature has been run by sessions.
+
+## Order of work
+
+1. Relationships: the `with` link, the member attributes and their checks, and `stated relationships`.
+2. Sets: categories on a number feature, the head's checks, `stated members`, and the Features view opening a head to its members.
+3. The first relationship feature, business mix over a closed list of lines, run by sessions for a few companies, with its matching and its agreement between two runs measured.
+4. The single reading, then the same feature across the base's companies as the first content of the map layer.
