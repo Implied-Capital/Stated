@@ -169,6 +169,8 @@ def index_vectors(db_path: str | Path, *, rebuild: bool = False, train_vectors: 
         old = None if rebuild or not (folder / "about.json").is_file() else json.loads((folder / "about.json").read_text(encoding="utf-8"))
         if old is not None and (old["model"] != space["model"] or old["trained_on"] <= RETRAIN_AT * count):
             old = None
+        if old is not None and old["through"] == through:  # Nothing was embedded since: the files stay as they are.
+            return old | {"embeddings": count, "needed": True, "folder": str(folder)}
         if old is None:
             index, parts, clusters, nprobe = _train(db, faiss, np, count, through, space["dimensions"], train_vectors)
             days, after, trained_on = np.full(through + 1, NEVER, dtype=np.uint16), 0, count

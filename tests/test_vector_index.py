@@ -124,6 +124,10 @@ class VectorIndexTests(unittest.TestCase):
                 self.assertEqual((found[0].text, how), ("second passage 12\n", "embedding"))
             added = index_vectors(path)
             self.assertEqual((added["indexed"], added["trained_on"], added["through"]), (900, 600, 900))
+            written = (path.with_suffix(".vectors") / "index.faiss").stat().st_mtime_ns
+            again = index_vectors(path)  # Nothing was embedded since: the files are left as they are.
+            self.assertEqual((again["indexed"], again["through"], again["needed"]), (900, 900, True))
+            self.assertEqual((path.with_suffix(".vectors") / "index.faiss").stat().st_mtime_ns, written)
             with RecordStore(path) as db:  # Half or more arrived since the training: it trains again.
                 self.add(db, "third", "2024-06-01", centers, rng, count=400)
             self.assertEqual({key: index_vectors(path)[key] for key in ("indexed", "trained_on")}, {"indexed": 1300, "trained_on": 1300})
