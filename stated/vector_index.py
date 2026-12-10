@@ -162,15 +162,18 @@ def index_vectors(db_path: str | Path, *, rebuild: bool = False, train_vectors: 
     folder = index_folder(db_path)
     with RecordStore(db_path, read_only=True) as store:
         db = store._db
-        count, through = db.execute("SELECT count(*), coalesce(max(passage_key), 0) FROM passage_vectors").fetchone()
+        old = None if rebuild or not (folder / "about.json").is_file() else json.loads((folder / "about.json").read_text(encoding="utf-8"))
+        through = db.execute("SELECT coalesce(max(passage_key), 0) FROM passage_vectors").fetchone()[0]
+        space = db.execute("SELECT model, dimensions FROM vector_space").fetchone()
+        if old is not None and old["through"] == through and space is not None and old["model"] == space["model"]:
+            # Nothing was embedded since: the files stay as they are, and the embeddings are not even counted,
+            # which over millions takes minutes.
+            return old | {"embeddings": old["indexed"], "needed": True, "folder": str(folder)}
+        count = db.execute("SELECT count(*) FROM passage_vectors").fetchone()[0]
         if count <= EXACT_VECTORS:
             return {"indexed": 0, "embeddings": count, "needed": False}
-        space = db.execute("SELECT model, dimensions FROM vector_space").fetchone()
-        old = None if rebuild or not (folder / "about.json").is_file() else json.loads((folder / "about.json").read_text(encoding="utf-8"))
         if old is not None and (old["model"] != space["model"] or old["trained_on"] <= RETRAIN_AT * count):
             old = None
-        if old is not None and old["through"] == through:  # Nothing was embedded since: the files stay as they are.
-            return old | {"embeddings": count, "needed": True, "folder": str(folder)}
         if old is None:
             index, parts, clusters, nprobe = _train(db, faiss, np, count, through, space["dimensions"], train_vectors)
             days, after, trained_on = np.full(through + 1, NEVER, dtype=np.uint16), 0, count
