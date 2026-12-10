@@ -9,7 +9,7 @@
 #
 # What it leaves: SQLite in /opt/sqlite (Ubuntu's is older than Stated needs), Stated in /srv/stated/venv, the
 # base at /srv/stated/base.sqlite, searches logged to /srv/stated/queries.jsonl, the service `stated` listening on
-# this machine only (port 8766), a timer that brings the base to its latest version each day, and a firewall
+# this machine only (port 8766), a timer that brings the base to its latest version within minutes of its publication, and a firewall
 # open for SSH and the web. Searches need a key to embed the question: put OPENAI_API_KEY in /etc/stated.env,
 # then `systemctl restart stated`. A search that names no company needs the index over every passage, kept in
 # /srv/stated/base.vectors. This script downloads the one published with the base when there is one and never
@@ -76,15 +76,17 @@ User=stated
 WorkingDirectory=$home
 EnvironmentFile=/etc/stated.env
 ExecStart=$home/venv/bin/stated --db $home/base.sqlite pull
-# The index over every passage, when there is one, takes the day's new passages. It is never first built here.
+# The index over every passage, when there is one, takes the new passages. It is never first built here.
 ExecStartPost=/bin/sh -c 'test ! -d $home/base.vectors || $home/venv/bin/stated --db $home/base.sqlite index-vectors'
 UNIT
 cat > /etc/systemd/system/stated-pull.timer <<UNIT
 [Unit]
-Description=Stated: bring the base to its latest version each day
+Description=Stated: bring the base to its latest version soon after it is published
 
 [Timer]
-OnCalendar=*-*-* 09:30:00 UTC
+# Every ten minutes: a research folder takes a new version's catalog as soon as it is published, and its
+# sessions read the text from here. A run that finds nothing new costs one small request.
+OnCalendar=*:0/10
 Persistent=true
 
 [Install]
