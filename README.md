@@ -1,11 +1,20 @@
 # Stated
 
-**Most of the information that moves markets is qualitative. Stated turns it into data a systematic strategy can use.** Agents read filings, transcripts, news, research and any other text you bring, the way an analyst would, and record typed, point-in-time values for every company and date you schedule, each tied to the evidence behind it. Structured data you bring, such as XBRL financials, sits beside the text as dated tables. Stated builds the features; your models do the predicting.
+**Stated is a point-in-time map of the economy that agents build from documents.** Systematic investors want to use LLMs to turn text into trading signals. A signal has to be backtested, and the backtest covers years the LLM was trained on, so what it remembers of later events leaks into the signal: lookahead bias. Stated is built to keep it out. Everything read from it as of a date could have been known on that date, and agents only describe a company as it stood then, from what was public by then. Your models do the predicting.
+
+Each part can be used on its own:
+
+- **[Data](#data)**: documents as clean text, each stamped with the time it became public, beside dated tables you bring.
+- **[Search](#search)**: the passages that answer a question, in one company's documents or across all of them, as of any date.
+- **[Ask](#ask-a-question)**: a question answered from the map and its documents by a session that only reads, with every citation checked.
+- **[Features](#build-features)**: a typed value for every subject and date you schedule, each tied to the evidence behind it. Features are what write the map.
+
+Two more parts will read the map and are not built yet: factors, and a risk model.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
 
-[Install](#install) · [Build features](#build-features) · [Use your own agent](#use-your-own-agent) · [How the graph is organised](#how-the-graph-is-organised) · [Status](#status) · [CLI](docs/cli.md) · [Python API](docs/python-api.md) · [Feature guide](docs/features.md) · [Base layer](docs/base-layer.md)
+[Install](#install) · [Data](#data) · [Search](#search) · [Ask](#ask-a-question) · [Features](#build-features) · [Use your own agent](#use-your-own-agent) · [How the graph is organised](#how-the-graph-is-organised) · [Status](#status) · [CLI](docs/cli.md) · [Python API](docs/python-api.md) · [Feature guide](docs/features.md) · [Base layer](docs/base-layer.md)
 
 ## Install
 
@@ -20,6 +29,38 @@ stated ui
 The first run creates a research folder at `~/Stated`, installs the bundled skills for your agent, and opens the app in your browser. A new folder starts from the base layer's catalog: every covered company and each of its SEC filings since 2016, by record. A filing's text is read from Stated's service when a session opens it, and searches of filings go to that service, which logs the questions searched. To keep everything on your machine, [download the full base](docs/base-layer.md#start-from-it), about 34 GB unpacked, and run the first time with `stated ui --base FILE`; `stated ui --empty` starts with no base at all. The [base layer guide](docs/base-layer.md) covers what it holds and what it leaves out: it is a starting point, and an edge is more likely to come from the data you bring.
 
 To work on Stated itself, clone the repository anywhere but `~/Stated`, which the app uses for research, and install it in editable mode (`python -m pip install -e '.[cli]'` inside a virtual environment); `stated` then runs from your checkout.
+
+## Data
+
+Stated holds documents as text, each with the time it became public, so a reader at any date sees only what had been published by then. It starts from a published [base layer](docs/base-layer.md) of company filings, already split into passages and embedded, and a new version comes out each day there are new filings. A research folder starts from the base's catalog and reads text from Stated's service as it is wanted; the full base is also one file to download.
+
+```bash
+stated list --kind Entity --where 'cik="0000320193"'     # a company, by its SEC number
+stated --as-of 2020-06-30 sources ENTITY_ID              # what it had filed by that date
+stated source-text SOURCE_ID                             # a document's text
+stated pull                                              # the filings published since
+```
+
+Your own documents go beside the base, in your own layer: transcripts, news, research, anything in text. `stated ingest` takes a document with the date it became public, and `stated ingest-table` takes a CSV file as one dated release, so a value can cite the row it came from. The base layer guide covers [bringing your own data](docs/base-layer.md#bring-your-own-data).
+
+## Search
+
+A search returns the passages that answer a question, each with its place in its document, so it can be cited. It looks inside one company's documents, inside documents you name, or across every document, and at a cutoff it finds only what had been published by then.
+
+```bash
+stated --as-of 2019-06-30 search-documents "customers that account for more than ten percent of revenue"
+stated --as-of 2019-06-30 search-documents "share repurchase authorization" --about ENTITY_ID
+```
+
+`search-documents` needs `OPENROUTER_API_KEY` set, for the model that scores passages (see [Use your own agent](#use-your-own-agent)).
+
+The service behind the base layer is open, and answers the same search over HTTP with nothing installed. It returns the nearest passages by embedding, unscored; `search-documents` scores them and cuts excerpts. It logs the questions searched, and nothing about who asked.
+
+```bash
+curl "https://api.statedlabs.com/v1/search?q=customers+that+account+for+more+than+ten+percent+of+revenue&as_of=2019-06-30&limit=5"
+```
+
+The [CLI guide](docs/cli.md#serving-a-database) lists the service's requests, and how to run the same service yourself. When you know the company, name it: a search across everything works from a shortlist and can miss a passage that a search inside the company finds.
 
 ## Ask a question
 
@@ -112,7 +153,7 @@ What exists today:
 
 What is being worked on: a first run of a dynamic-model feature against a static template, quarterly updates as filings land, runs across many companies and years, and measuring how much hindsight still leaks into values.
 
-Where it is going: Stated is becoming a point-in-time map of the economy that agents build from documents, with parts you can use separately. Four exist today: the data, the search that sessions read through, a read-only Ask that answers a question with checked citations, and features. Two are not there yet: factors built from features and returns, and a risk model that reads the map. Only dated runs write to the graph, never a conversation, which is what keeps it point in time.
+Where it is going: four parts exist today, the data, search, a read-only Ask and features. Two are not there yet: factors built from features and returns, and a risk model that reads the map. Only dated runs write to the graph, never a conversation, which is what keeps it point in time.
 
 ## Contributing
 
