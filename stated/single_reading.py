@@ -93,8 +93,7 @@ def prompt(definition, subject: str, day: str, document, passages) -> str:
     from .feature_runs import _value_type
     if _is_set(definition):
         shape = ('{"members": [{"member": "<one of the list>", "value": 0.0, "quote": "<a passage copied from the '
-                 'excerpt, word for word, under 200 characters>"}]}\nGive every member that applies and leave out any '
-                 'whose value would be zero. Answer '
+                 'excerpt, word for word, under 200 characters>"}]}\nGive only the members that apply. Answer '
                  '{"members": []} if the excerpt does not let you tell.')
         listed = f"\nThe list a member is taken from: {', '.join(definition.categories)}."
     else:
@@ -129,6 +128,9 @@ def parse(definition, answer: str) -> dict:
         return {"value": value, "quote": quote if value is not None else None}
     out = {}
     for item in raw.get("members") if isinstance(raw.get("members"), list) else [None]:
+        if isinstance(item, dict) and item.get("member") in definition.categories and item.get("value") in (0, None) \
+                and not isinstance(item.get("value"), bool):
+            continue  # Listed only to say it does not apply.
         if not isinstance(item, dict) or item.get("member") not in definition.categories \
                 or isinstance(item.get("value"), (list, bool)) or not item.get("value") \
                 or not fits(definition, item["value"]) \
@@ -163,12 +165,13 @@ def write(db, definition, subject_id: str, source_id: str | None, passages, answ
     units = {"units": definition.units} if definition.units else {}
     records, links = [], []
     if _is_set(definition):
-        standing = {m["member"]: m for m in members(db, definition.id, subject_id)}
+        versions = {m["member"]: m for m in members(db, definition.id, subject_id, ended=True)}
+        standing = {name for name, m in versions.items() if not m.get("retired")}
         read = answer["members"]
-        for index, name in enumerate(sorted(read.keys() | standing.keys())):
+        for index, name in enumerate(sorted(read.keys() | standing)):
             value, quote = read.get(name, (None, None))
-            before = standing.get(name)
-            if before is not None and value is not None and abs(value - (before.get("value") or 0)) <= TOLERANCE:
+            before = versions.get(name)  # A member that returns updates the version that retired it.
+            if name in standing and value is not None and abs(value - (before.get("value") or 0)) <= TOLERANCE:
                 read[name] = (before.get("value"), quote)  # It stands as it is.
                 continue
             ref = f"m{index}"

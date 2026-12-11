@@ -143,11 +143,21 @@ class SingleReadingTests(unittest.TestCase):
         with RecordStore(self.path, as_of="2024-06-30", read_only=True) as db:
             self.assertEqual([v["value"] for v in db.feature_values("business_mix").values], [None])
 
-    def test_a_member_of_zero_writes_nothing(self):
-        (result,) = self.run_single(Answers({"members": [
-            {"member": "power generation", "value": 0.0, "quote": "power generation was 60% of revenue"}]}))
-        self.assertFalse(result.done)
-        self.assertEqual(self.mix("2024-03-31"), ({}, []))
+    def test_a_member_of_zero_is_left_out_and_one_that_returns_updates_its_retirement(self):
+        both = {"members": [
+            {"member": "power generation", "value": 0.6, "quote": "power generation was 60% of revenue"},
+            {"member": "retail electricity", "value": 0.4, "quote": "retail electricity was 40% of revenue"},
+            {"member": "other", "value": 0.0, "quote": ""}]}
+        self.run_single(Answers(both))
+        self.assertEqual(self.mix("2024-03-31")[0], {"power generation": 0.6, "retail electricity": 0.4})
+        self.document("10-K for fiscal 2024", LATER, "2025-02-20")
+        self.run_single(Answers({"members": [
+            {"member": "power generation", "value": 1.0, "quote": "power generation was 100% of revenue"}]}), end="2025-03-31")
+        self.document("10-K for fiscal 2025", REPORT.replace("2023", "2025"), "2026-02-20")
+        (result,) = self.run_single(Answers(both), end="2026-03-31")
+        self.assertTrue(result.done, result.detail)
+        self.assertEqual(self.mix("2026-03-31")[0], {"power generation": 0.6, "retail electricity": 0.4})
+        self.assertEqual(self.mix("2025-03-31")[0], {"power generation": 1.0})
 
     def test_questions_choose_the_excerpt_and_belong_to_a_single_reading(self):
         harness = Answers({"members": [
