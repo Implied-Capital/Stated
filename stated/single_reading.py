@@ -148,7 +148,12 @@ def _over(definition, value) -> bool:
     return definition.max is not None and definition.max < value <= definition.max + TOLERANCE
 
 
-def write(db, definition, subject_id: str, source_id: str, passages, answer: dict, author: str) -> str:
+def nothing(definition) -> dict:
+    """The answer when there is no document to read: no members, or no value."""
+    return {"members": {}} if _is_set(definition) else {"value": None, "quote": None}
+
+
+def write(db, definition, subject_id: str, source_id: str | None, passages, answer: dict, author: str) -> str:
     """Write what a reading found, at the store's cutoff, or confirm the latest value when it found the same.
     Every quote is found in the excerpt the reading was given and resolved against the document's stored text
     there; one that is not in the excerpt refuses the whole write."""
@@ -190,7 +195,9 @@ def write(db, definition, subject_id: str, source_id: str, passages, answer: dic
     if same:
         return f"{definition.key}: {latest.id} already stands for this date."
     quote = None if _is_set(definition) else answer["quote"]
-    records.append({"ref": "head", "kind": "Variable", "text": f"A single reading of {source_id}.",
+    records.append({"ref": "head", "kind": "Variable",
+                    "text": f"A single reading of {source_id}." if source_id else
+                    "No document about the subject that the run counts was visible, so the value is unknown.",
                     "attributes": {"feature": definition.id, "key": definition.key, "value": value} | units}
                    | ({"citations": cite(quote)} if quote else {}))
     links.append(about("head"))
