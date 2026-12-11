@@ -136,6 +136,11 @@ td:last-child, th:last-child { padding-right: 0; }
 .shown blockquote { margin: 0; padding: 14px 22px; border-top: 1px solid var(--win-rule); }
 .shown blockquote p { margin: 0; color: var(--fg); font-size: 0.9375rem; }
 .shown blockquote footer { margin-top: 6px; font-size: 0.8125rem; color: var(--muted); }
+.shown-top.plain { grid-template-columns: 1fr; }
+.shown .line { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+.shown .line b { font-weight: 500; font-size: 1.25rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; min-width: 3.2rem; }
+.shown .line span { font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.feature + .feature { margin-top: 28px; }
 .shown blockquote mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1px 0; }
 
 .feature details { border-top: 1px solid var(--rule); }
@@ -263,6 +268,95 @@ td:last-child, th:last-child { padding-right: 0; }
           <li>The value is only as good as the disclosure. A company that says an acquisition added to revenue without saying how much gets <code>partly_adjusted</code>, and its value still contains the acquisition.</li>
           <li>Growth from a small base is large: a company that has just begun to earn revenue, or has absorbed a business many times its size without giving its contribution, can show growth of thousands of percent. The values are as read and are not capped.</li>
           <li>A results release that the <a href="../data/#sec-filings">filings set</a> does not hold, such as an exhibit filed as a scan, cannot be read. The value then arrives with the 10-Q or 10-K.</li>
+        </ul>
+      </div>
+    </details>
+  </article>
+
+  <article class="feature" id="business-mix">
+    <div class="feature-top">
+      <div>
+        <span class="feature-key">business_mix</span>
+        <h2>Business mix</h2>
+        <p class="feature-says">What a company sells, as shares of its revenue across one fixed list of business lines. Industry codes give a company one label. This gives each of its businesses a line and a size, the same lines for every company, so two companies can be compared by how much of what they sell is the same.</p>
+        <dl class="facts">
+          <dt>value</dt><dd>The share of revenue the lines account for: 1 when all of it is placed</dd>
+          <dt>also</dt><dd><code>members</code> lists each business line with its share and its passages</dd>
+          <dt>read from</dt><dd>Annual reports (10-K)</dd>
+          <dt>companies</dt><dd>Russell 1000 members, month by month</dd>
+          <dt>history</dt><dd>From March 31, 2018</dd>
+          <dt>updated</dt><dd>At each quarter end, from the annual reports filed since the last</dd>
+        </dl>
+        <div class="feature-get">
+          <a class="btn btn-light" href="https://data.statedlabs.com/features/business_mix/values.parquet">Download <small>values.parquet</small></a>
+          <a href="#fetch">Other ways to fetch it</a>
+        </div>
+      </div>
+      <div class="shown" aria-label="One company's business lines and the passages they rest on">
+        <div class="shown-bar"><span>Walt Disney · fiscal year ended September 27, 2025</span><span>3 lines</span></div>
+        <div class="shown-top plain">
+          <span class="what">Revenue by business line</span>
+          <span class="when">Could be known from November 13, 2025, 11:44 UTC, when the SEC accepted the 10-K</span>
+        </div>
+        <blockquote><div class="line"><b>38%</b><span>live_entertainment_sports_parks</span></div><p><mark>The Experiences segment primarily generates revenue from the sale of tickets for admissions to theme parks</mark></p><footer>10-K accepted November 13, 2025</footer></blockquote>
+        <blockquote><div class="line"><b>35%</b><span>streaming_studios</span></div><p><mark>Disney+: a global direct-to-consumer (DTC) service that primarily offers general entertainment and family programming</mark></p><footer>10-K accepted November 13, 2025</footer></blockquote>
+        <blockquote><div class="line"><b>27%</b><span>tv_networks_broadcasting</span></div><p><mark>Linear Networks, which primarily generates revenue from affiliate fees and advertising</mark></p><footer>10-K accepted November 13, 2025</footer></blockquote>
+      </div>
+    </div>
+
+    <details open id="mix-defined">
+      <summary>Definition</summary>
+      <div class="folded">
+        <p>A company's revenue for the latest fiscal year its annual report covers, split across a fixed list of 159 business lines. A line is something a company sells, described narrowly enough that two companies in the same line face much the same demand and costs: <code>cloud_infrastructure_services</code>, <code>regional_banks</code>, <code>beer</code>.</p>
+        <ul>
+          <li><strong>From the company's own segments.</strong> Each reported segment, or its revenue by product where that is finer, goes to the one line that best describes what it sells. A segment is split across lines only where the report gives the figures to do it.</li>
+          <li><strong>Shares of revenue from outside customers.</strong> For a bank, insurer or other financial company, shares of total net revenue. Corporate items and eliminations are left out.</li>
+          <li><strong>At most six lines.</strong> Anything under 5% is folded into the closest line already used.</li>
+          <li><strong>A company keeps its lines.</strong> Each reading is shown the lines the company already stands under, and keeps a business under its line unless the report shows the business itself changed.</li>
+        </ul>
+        <p><code>definition.json</code> holds the list of lines, what each covers, and the full instructions as the reader was given them, with the rules for cases that could go to more than one line. They are the same for every company and date.</p>
+      </div>
+    </details>
+    <details id="mix-members">
+      <summary>The lines of a row</summary>
+      <div class="folded">
+        <p>Each row carries the company's lines as they stood on its date, in <code>members</code>, largest first:</p>
+        <div class="table">
+          <table>
+            <tbody>
+              <tr><td><code>member</code></td><td>The business line's key, one of the list in <code>definition.json</code>.</td></tr>
+              <tr><td><code>value</code></td><td>Its share of revenue, a fraction.</td></tr>
+              <tr><td><code>since</code></td><td>The date from which the line has stood at this share. A line whose share moved by less than half a percentage point keeps its earlier date and value.</td></tr>
+              <tr><td><code>evidence</code></td><td>The passages it rests on, with the same fields as the row's own <code>evidence</code>, which holds every line's passages together.</td></tr>
+            </tbody>
+          </table>
+        </div>
+<pre>import pandas as pd
+
+mix = pd.read_parquet("https://data.statedlabs.com/features/business_mix/values.parquet")
+row = mix[mix["cik"] == "0001744489"].iloc[-1]
+for line in row["members"]:
+    print(line["member"], line["value"], line["evidence"][0]["quote"])</pre>
+        <p>A company gets a new row when a line is added, dropped or changes its share. A row's <code>value</code> is the total of its lines.</p>
+      </div>
+    </details>
+    <details id="mix-covered">
+      <summary>Coverage</summary>
+      <div class="folded">
+        <p>Domestic SEC filers that were members of the Russell 1000 at any time from 2018, with a value from March 31, 2018 on. The value is empty until a company's first annual report is visible.</p>
+        <p>The feature is read at quarter ends: an annual report changes the value on the first quarter end after it is filed, not on its filing day. <code>available</code> still gives the moment the report became public.</p>
+        <p>Companies that file only foreign forms (20-F, 40-F) are not covered.</p>
+      </div>
+    </details>
+    <details id="mix-limits">
+      <summary>Known limits</summary>
+      <div class="folded">
+        <ul>
+          <li>The values are read by an LLM, which can make mistakes. Every line comes with a passage so that any one can be checked. Read a second time independently, most companies get the same largest line; where two readings differ it is usually over which of two close lines a business belongs to, not over the figures.</li>
+          <li>The list of lines was written in December 2026. The values are point in time, but the choice of lines is not: the list was written knowing which businesses came to matter, so a backtest on it is an upper bound.</li>
+          <li>A reading sees an excerpt of the annual report, the passages on its segments and revenue, not the whole document.</li>
+          <li>Because a company keeps its lines, a wrong first choice of line can persist until a report shows the business changed.</li>
+          <li>Service, parts and software sold for a product a company makes go under the product's line, not under a services or software line.</li>
         </ul>
       </div>
     </details>
