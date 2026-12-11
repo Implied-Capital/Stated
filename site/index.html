@@ -210,26 +210,36 @@ mark.on { background-size: 100% 100%; }
 .tm-top { display: grid; gap: 20px 64px; align-items: end; margin-bottom: clamp(36px, 4.5vw, 56px); }
 @media (min-width: 900px) { .tm-top { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
 .tm-top p { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; max-width: 31rem; }
-.tm svg { display: block; width: 100%; height: auto; }
-.tm .edge line.show { stroke: var(--faint); stroke-width: 1.25; transition: stroke 300ms ease; }
-.tm .edge line.hit { stroke: transparent; stroke-width: 22; cursor: pointer; }
-.tm .edge text { font: 11.5px var(--mono); fill: var(--muted); text-anchor: middle; paint-order: stroke; stroke: var(--win); stroke-width: 7px; stroke-linejoin: round; pointer-events: none; transition: fill 300ms ease; }
-.tm .edge, .tm .node { transition: opacity 350ms ease; }
-.tm .edge.off, .tm .node.off { opacity: 0; pointer-events: none; }
-.tm .edge.new line.show, .tm .edge.on line.show { stroke: var(--accent); stroke-width: 2; }
-.tm .edge.new text, .tm .edge.on text { fill: var(--accent); }
-.tm .edge:focus { outline: none; }
-.tm .node circle { fill: var(--win); stroke: var(--fg); stroke-width: 1.5; }
-.tm .node.main circle { fill: var(--accent); stroke: var(--accent); }
-.tm .node text { font: 500 14px var(--sans); fill: var(--fg); text-anchor: middle; paint-order: stroke; stroke: var(--win); stroke-width: 6px; stroke-linejoin: round; }
-.tm-say { margin: 0; min-height: 3.4em; padding: 14px 20px; border-top: 1px solid var(--win-rule); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 0.9875rem; }
-.tm-say .src { font: 12px var(--mono); color: var(--faint); }
-.tm-bar { display: flex; align-items: center; gap: 18px; padding: 14px 20px 16px; border-top: 1px solid var(--win-rule); background: var(--win-bar); }
-.tm-bar button { appearance: none; width: 4.6rem; height: 34px; border: 0; border-radius: 999px; background: var(--fg); color: var(--bg); font: 500 13px var(--sans); cursor: pointer; }
-.tm-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tm-track { flex: 1; min-width: 0; display: grid; gap: 4px; }
-.tm-track input { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
-.tm-years { display: grid; grid-template-columns: 365fr 365fr 219fr; font: 11px var(--mono); color: var(--faint); }
+.econ { max-width: 1400px; margin: 0 auto; border-radius: 28px; overflow: hidden; background: #0B0B10; color: #F2F2F4; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.econ-stage { position: relative; height: clamp(540px, 56vw, 820px); background: radial-gradient(120% 90% at 50% 40%, #15131F 0%, #0B0B10 70%); }
+.econ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.econ-hud { position: absolute; left: 28px; top: 24px; pointer-events: none; }
+.econ-date b { font: 400 clamp(2.6rem, 4.6vw, 4.25rem)/1 var(--sans); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.econ-date span { margin-left: 12px; font: 13px var(--mono); color: rgba(255, 255, 255, 0.6); }
+.econ-count { margin-top: 10px; font: 12px var(--mono); color: rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; }
+.econ-tag { position: absolute; left: 28px; bottom: 20px; font: 12px var(--mono); color: rgba(255, 255, 255, 0.35); pointer-events: none; }
+.econ-panel { position: absolute; top: 20px; right: 20px; bottom: 20px; width: 330px; box-sizing: border-box; padding: 18px 20px; overflow: auto; border-radius: 18px; background: rgba(23, 24, 29, 0.82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); }
+.econ-panel button { appearance: none; border: 0; padding: 0; background: none; cursor: pointer; font: 12px var(--mono); color: rgba(255, 255, 255, 0.55); }
+.econ-panel button:hover { color: #fff; }
+.econ-panel h3 { margin: 18px 0 6px; font-size: 1.5rem; font-weight: 400; letter-spacing: -0.03em; line-height: 1.1; }
+.econ-panel .meta { margin: 0 0 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font: 12px var(--mono); color: rgba(255, 255, 255, 0.5); }
+.econ-panel .asof { background: #A98BFF; color: #0B0B10; }
+.econ-panel .fact { padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.econ-panel .say { font-size: 0.9375rem; line-height: 1.4; }
+.econ-panel .fact.new .say { color: #CDBBFF; }
+.econ-panel .src { margin-top: 4px; font: 11.5px/1.5 var(--mono); color: rgba(255, 255, 255, 0.45); }
+.econ-panel .none { padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.875rem; color: rgba(255, 255, 255, 0.5); }
+.econ-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; padding: 16px 24px 18px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.econ-bar button { appearance: none; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer; font: 500 13px var(--sans); background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.82); transition: background 160ms ease; }
+.econ-bar button:hover { background: rgba(255, 255, 255, 0.14); }
+.econ-bar button.go { width: 4.6rem; background: #F2F2F4; color: #0B0B10; }
+.econ-bar button[aria-pressed="true"] { background: #A98BFF; color: #0B0B10; }
+.econ button:focus-visible { outline: 2px solid #A98BFF; outline-offset: 2px; }
+.econ-track { flex: 1 1 320px; min-width: 0; display: grid; gap: 4px; }
+.econ-track input { width: 100%; margin: 0; accent-color: #A98BFF; cursor: pointer; }
+.econ-years { display: grid; grid-template-columns: repeat(10, 365fr) 334fr; font: 11px var(--mono); color: rgba(255, 255, 255, 0.4); }
+.econ-feats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.econ-feats span { margin-right: 4px; font: 12px var(--mono); color: rgba(255, 255, 255, 0.45); }
 .card-foot { padding: 12px 20px; border-top: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
 
 .rec { list-style: none; margin: 0; padding: 4px 20px; }
@@ -427,20 +437,36 @@ mark.on { background-size: 100% 100%; }
   <div class="sec-inner">
     <p class="label" id="dates-label">On any date</p>
     <div class="tm-top">
-      <h2>The map as it stood on any date.</h2>
-      <p>Drag the date. Each link appears on the day the document behind it became public, and goes on the day it ended.</p>
+      <h2>The whole economy, as it stood on any date.</h2>
+      <p>Press play, or drag the date. Click a company to see what was known about it that day and the document behind each link.</p>
     </div>
-    <div class="card tm" id="tm">
-      <div class="card-head"><span><b>OSTV</b>Ostrava Industrial and the companies around it</span><span>Illustrative</span></div>
-      <svg id="tm-svg" viewBox="0 0 1000 470" role="img" aria-label="Illustrative: a company, its customers, suppliers, holder and deal target, with links that appear and end as the date moves from 2022 to 2024."></svg>
-      <p class="tm-say" id="tm-say" aria-live="polite"><span id="tm-fact"></span><span class="src" id="tm-src"></span></p>
-      <div class="tm-bar">
-        <button type="button" id="tm-play" aria-label="Play">Play</button>
-        <div class="tm-track">
-          <input type="range" id="tm-range" min="0" max="948" step="1" value="948" aria-label="Date">
-          <div class="tm-years" aria-hidden="true"><span>2022</span><span>2023</span><span>2024</span></div>
-        </div>
-        <span class="asof" id="tm-asof">As of 2024-08-06</span>
+  </div>
+  <div class="econ" id="econ">
+    <div class="econ-stage">
+      <canvas role="img" aria-label="Illustrative: several hundred invented companies grouped by sector. Links between them appear, change and end as the date moves from 2016 to 2026."></canvas>
+      <div class="econ-hud">
+        <div class="econ-date"><b id="econ-year">2024</b><span id="econ-day">Aug 6</span></div>
+        <div class="econ-count" id="econ-count"></div>
+      </div>
+      <span class="econ-tag">Illustrative</span>
+      <aside class="econ-panel" id="econ-panel" hidden>
+        <button type="button" id="econ-back">← Whole map</button>
+        <h3 id="econ-name"></h3>
+        <p class="meta"><span id="econ-meta"></span><span class="asof" id="econ-asof"></span></p>
+        <div id="econ-links" aria-live="polite"></div>
+      </aside>
+    </div>
+    <div class="econ-bar">
+      <button type="button" class="go" id="econ-play">Play</button>
+      <div class="econ-track">
+        <input type="range" id="econ-range" min="0" max="3987" step="1" value="3140" aria-label="Date">
+        <div class="econ-years" aria-hidden="true"><span>2016</span><span>2017</span><span>2018</span><span>2019</span><span>2020</span><span>2021</span><span>2022</span><span>2023</span><span>2024</span><span>2025</span><span>2026</span></div>
+      </div>
+      <div class="econ-feats">
+        <span>Light up a feature</span>
+        <button type="button" data-feat="sole" aria-pressed="false">Depends on one supplier</button>
+        <button type="button" data-feat="cust" aria-pressed="false">One customer over 10%</button>
+        <button type="button" data-feat="power" aria-pressed="false">Says power is a constraint</button>
       </div>
     </div>
   </div>
@@ -854,89 +880,6 @@ net sales in 2023 and 12% in 2022.</pre>
 
 })();
 </script>
-<script>
-// The map on any date: links appear when their document became public and go when they ended.
-(function () {
-  var svg = document.getElementById("tm-svg"); if (!svg) return;
-  var NS = "http://www.w3.org/2000/svg", DAY = 864e5, START = Date.UTC(2022, 0, 1);
-  function day(d) { return Math.round((Date.parse(d + "T00:00:00Z") - START) / DAY); }
-  var nodes = {
-    ostv: [500, 232, "Ostrava Industrial", true], halden: [790, 128, "Halden Energy"], brenner: [255, 150, "Brenner Castings"],
-    kestrel: [500, 52, "Kestrel Partners"], varga: [735, 372, "Varga Controls"], tessel: [245, 360, "Tessel Alloys"],
-    norvik: [500, 410, "Norvik Utilities"], pelham: [935, 250, "Pelham Flow"], meridian: [70, 150, "Meridian Fluid"]
-  };
-  // Each link: its two ends, the day it ended if it did, and what was known about it from each date.
-  var edges = [
-    { a: "brenner", b: "ostv", states: [["2022-02-24", "sole supplier", "Brenner Castings is Ostrava's only source of pump housings.", "10-K · Feb 24, 2022 · risk factors"]] },
-    { a: "ostv", b: "norvik", end: "2023-02-23", states: [["2022-02-24", "customer, 11%", "Norvik Utilities was 11% of Ostrava's revenue.", "10-K · Feb 24, 2022 · no longer named in the next 10-K"]] },
-    { a: "tessel", b: "ostv", end: "2023-09-12", states: [["2022-02-24", "supply agreement", "Tessel Alloys supplies Ostrava under a long-term agreement.", "10-K · Feb 24, 2022 · terminated by 8-K, Sep 12, 2023"]] },
-    { a: "pelham", b: "halden", states: [["2022-03-01", "customer, 17%", "Halden Energy is 17% of Pelham Flow's sales.", "10-K · Mar 1, 2022"]] },
-    { a: "brenner", b: "meridian", states: [["2022-11-03", "supplier", "Brenner Castings also supplies Meridian Fluid.", "10-Q · Nov 3, 2022"]] },
-    { a: "ostv", b: "halden", states: [["2023-02-23", "customer, 12%", "Halden Energy is 12% of Ostrava's revenue.", "10-K · Feb 23, 2023 · “one customer accounted for 12%”"], ["2024-02-22", "customer, 14%", "Halden Energy is 14% of Ostrava's revenue.", "10-K · Feb 22, 2024 · “one customer accounted for 14%”"]] },
-    { a: "varga", b: "halden", states: [["2023-03-10", "customer", "Varga Controls names Halden Energy as a major customer.", "10-K · Mar 10, 2023"]] },
-    { a: "kestrel", b: "meridian", states: [["2023-08-14", "holds 6.1%", "Kestrel Partners holds 6.1% of Meridian Fluid.", "SC 13G · Aug 14, 2023"]] },
-    { a: "kestrel", b: "ostv", states: [["2024-06-03", "holds 9.8%", "Kestrel Partners holds 9.8% of Ostrava.", "SC 13D · Jun 3, 2024"]] },
-    { a: "ostv", b: "varga", states: [["2024-07-15", "acquiring, $410M", "Ostrava is acquiring Varga Controls for $410M in cash, pending.", "8-K · Jul 15, 2024 · merger agreement"]] }
-  ];
-  function el(name, attrs, parent) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; }
-  var gEdges = el("g", {}, svg), gNodes = el("g", {}, svg), held = null;
-  edges.forEach(function (e) {
-    var a = nodes[e.a], b = nodes[e.b], at = { x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
-    e.g = el("g", { "class": "edge off", tabindex: "0" }, gEdges);
-    at["class"] = "show"; el("line", at, e.g); at["class"] = "hit"; el("line", at, e.g);
-    e.label = el("text", { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + 4 }, e.g);
-    e.states.forEach(function (st) { st[0] = day(st[0]); });
-    e.from = e.states[0][0]; e.to = e.end ? day(e.end) : Infinity;
-    ["mouseenter", "focus"].forEach(function (ev) { e.g.addEventListener(ev, function () { held = e; draw(); }); });
-    ["mouseleave", "blur"].forEach(function (ev) { e.g.addEventListener(ev, function () { held = null; draw(); }); });
-  });
-  Object.keys(nodes).forEach(function (k) {
-    var n = nodes[k], g = el("g", { "class": "node off" + (n[3] ? " main" : "") }, gNodes);
-    el("circle", { cx: n[0], cy: n[1], r: n[3] ? 11 : 7 }, g);
-    el("text", { x: n[0], y: n[1] + (n[3] ? 34 : 28) }, g).textContent = n[2];
-    n.g = g;
-  });
-  var range = document.getElementById("tm-range"), asof = document.getElementById("tm-asof"), fact = document.getElementById("tm-fact"), src = document.getElementById("tm-src"), play = document.getElementById("tm-play");
-  function state(e, t) { var st = null; e.states.forEach(function (x) { if (x[0] <= t) st = x; }); return st; }
-  function draw() {
-    var t = +range.value, live = {}, latest = null;
-    live.ostv = true;
-    edges.forEach(function (e) {
-      var on = e.from <= t && t < e.to, st = on && state(e, t);
-      e.g.classList.toggle("off", !on);
-      if (!on) return;
-      live[e.a] = live[e.b] = true;
-      e.label.textContent = st[1];
-      e.g.classList.toggle("new", t - st[0] < 60);
-      e.g.classList.toggle("on", held === e);
-      if (!latest || st[0] > latest[0]) latest = st;
-    });
-    Object.keys(nodes).forEach(function (k) { nodes[k].g.classList.toggle("off", !live[k]); });
-    var show = held && held.from <= t && t < held.to ? state(held, t) : latest;
-    fact.textContent = show ? show[2] : "Nothing is on the map yet."; src.textContent = show ? show[3] : "";
-    asof.textContent = "As of " + new Date(START + t * DAY).toISOString().slice(0, 10);
-  }
-  var timer = null, MAX = +range.max;
-  function stop() { if (timer) cancelAnimationFrame(timer); timer = null; play.textContent = "Play"; play.setAttribute("aria-label", "Play"); }
-  function start() {
-    if (+range.value >= MAX) range.value = 0;
-    var from = +range.value, t0 = null; play.textContent = "Pause"; play.setAttribute("aria-label", "Pause");
-    (function step(now) {
-      if (t0 === null) t0 = now;
-      var v = Math.min(MAX, from + (now - t0) / 16000 * MAX); range.value = v; draw();
-      if (v >= MAX) { stop(); return; }
-      timer = requestAnimationFrame(step);
-    })(performance.now());
-  }
-  play.addEventListener("click", function () { if (timer) stop(); else start(); });
-  range.addEventListener("input", function () { stop(); draw(); });
-  draw();
-  // It plays once, the first time it is scrolled into view.
-  if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    var seen = new IntersectionObserver(function (entries) { if (entries[0].isIntersecting) { seen.disconnect(); range.value = 0; start(); } }, { threshold: 0.6 });
-    seen.observe(svg);
-  }
-})();
-</script>
+<script src="map.js" defer></script>
 </body>
 </html>
