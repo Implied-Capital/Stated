@@ -257,7 +257,9 @@ def update(store, feature_id: str, *, author_id: str, instructions: str, type: s
     _check(current.key, instructions, type, units, min, max, categories, formula, author_id)
     with store._db:
         store._db.execute("BEGIN IMMEDIATE")
-        if read(store, current.id).values:
+        if read(store, current.id).values or store._db.execute(
+                """SELECT 1 FROM records WHERE kind = 'Variable' AND json_extract(attributes, '$.set') = ? LIMIT 1""",
+                (current.id,)).fetchone():
             raise ValueError(f"values name feature {current.id}, so its definition is fixed; define new "
                              "instructions with replaces naming it")
         store._db.execute(

@@ -41,6 +41,7 @@ class _Snapshot:
     contents: list  # id, text_utf8 (None when withheld), text_sha256, withheld, text_bytes.
     passages: list
     contexts: list
+    definitions: list
 
     def digest(self) -> str:
         digest = sha256()
@@ -49,7 +50,66 @@ class _Snapshot:
                 digest.update(json.dumps(list(row)[:9], ensure_ascii=False).encode("utf-8") + b"\n")
         for row in self.contents:  # Text is identified by its hash whether or not the file carries it.
             digest.update(json.dumps([row["id"], row["text_sha256"], bool(row["withheld"])]).encode("utf-8") + b"\n")
+        _hash_definitions(digest, self.definitions)
         return digest.hexdigest()
+
+
+_FEATURE_COLUMNS = """id, key, instructions, type, units, minimum, maximum, categories, formula,
+                      replaces, every, starts, author_id, written_at"""
+
+
+def _definitions(db: sqlite3.Connection, key: int) -> list:
+    """Only definitions named by this layer's values or members and their replacement ancestors.
+    Formula inputs are themselves values, not whichever instructions now hold their keys."""
+    references = db.execute(
+        """SELECT DISTINCT json_extract(attributes, '$.feature'), json_extract(attributes, '$.set')
+           FROM records WHERE layer_key = ? AND kind = 'Variable'""", (key,))
+    pending = {identity for row in references for identity in row if identity is not None}
+    if not pending:
+        return []
+    definitions = db.execute(f"SELECT {_FEATURE_COLUMNS} FROM features ORDER BY feature_key")
+    definitions.row_factory = sqlite3.Row
+    rows = {row["id"]: row for row in definitions}
+    needed = set()
+    while pending:
+        identity = pending.pop()
+        if identity not in rows:
+            raise ValueError(f"missing feature definition {identity}")
+        needed.add(identity)
+        previous = rows[identity]["replaces"]
+        if previous and previous not in needed:
+            pending.add(previous)
+    return [row for identity, row in rows.items() if identity in needed]
+
+
+def _hash_definitions(digest, definitions):
+    for row in sorted(definitions, key=lambda item: item["id"]):
+        digest.update(json.dumps(["feature", *row], ensure_ascii=False).encode("utf-8") + b"\n")
+
+
+def _install_definitions(db: sqlite3.Connection, definitions: list) -> None:
+    """Reuse identical definitions. Never replace a workspace's instructions or fork a key."""
+    from .features import EVERY, _check, _day
+
+    for row in definitions:
+        held = db.execute(f"SELECT {_FEATURE_COLUMNS} FROM features WHERE id = ?", (row["id"],)).fetchone()
+        if held is not None:
+            if tuple(held) != tuple(row):
+                raise ValueError(f"conflicting feature definition {row['id']}")
+            continue
+        current = db.execute(
+            """SELECT id FROM features f WHERE key = ?
+               AND NOT EXISTS (SELECT 1 FROM features n WHERE n.replaces = f.id)""", (row["key"],)).fetchall()
+        if [item[0] for item in current] != ([row["replaces"]] if row["replaces"] else []):
+            raise ValueError(f"conflicting feature key {row['key']!r}")
+        _check(row["key"], row["instructions"], row["type"], row["units"], row["minimum"], row["maximum"],
+               json.loads(row["categories"]) if row["categories"] is not None else None, row["formula"], row["author_id"])
+        if row["every"] is not None:
+            if row["every"] not in EVERY:
+                raise ValueError(f"invalid schedule for feature {row['id']}")
+            _day(row["starts"], "start")
+        db.execute(f"INSERT INTO features ({_FEATURE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                   tuple(row))
 
 
 def digest(db: sqlite3.Connection, key: int) -> str:
@@ -79,6 +139,7 @@ def digest(db: sqlite3.Connection, key: int) -> str:
                SELECT r.id, w.text_sha256, 1 FROM withheld_sources w JOIN records r ON r.record_key = w.source_key
                WHERE r.layer_key = ? ORDER BY 1""", (key, key)):
         found.update(json.dumps([row[0], row[1], bool(row[2])]).encode("utf-8") + b"\n")
+    _hash_definitions(found, _definitions(db, key))
     return found.hexdigest()
 
 
@@ -86,6 +147,7 @@ def _snapshot(db: sqlite3.Connection, key: int) -> _Snapshot:
     """Read one layer's rows in a consistent order, with Source text withheld where marked."""
     db.execute("BEGIN")
     try:
+        definitions = _definitions(db, key)
         records = db.execute(
             """SELECT id, kind, text, attributes, author_id, created_by, updated_at, as_of FROM records
                WHERE layer_key = ? ORDER BY record_key""", (key,)).fetchall()
@@ -115,7 +177,7 @@ def _snapshot(db: sqlite3.Connection, key: int) -> _Snapshot:
             if row["id"] not in withheld]
     finally:
         db.execute("COMMIT")
-    return _Snapshot(records, links, contents, passages, contexts)
+    return _Snapshot(records, links, contents, passages, contexts, definitions)
 
 
 def export_layer(store, path: str | Path, *, version: str) -> LayerExport:
@@ -139,6 +201,7 @@ def export_layer(store, path: str | Path, *, version: str) -> LayerExport:
     with RecordStore(path, layer=name) as out:
         with out._db:
             out._db.execute("BEGIN IMMEDIATE")
+            _install_definitions(out._db, snapshot.definitions)
             _write_rows(out._db, 1, snapshot)
             out._db.execute("UPDATE layers SET writable = 0, version = ?, content_sha256 = ?, exported_at = ?",
                             (version, content_sha256, datetime.now(UTC).isoformat()))
@@ -215,6 +278,7 @@ def attach_layer(store, path: str | Path) -> LayerAttachment:
         own = db.execute("SELECT layer_key, name FROM layers WHERE writable = 1").fetchone()
         if own is None or own["name"] == name:
             raise ValueError(f"a layer named {name!r} is this workspace's own layer")
+        _install_definitions(db, snapshot.definitions)
         existing = db.execute("SELECT layer_key FROM layers WHERE name = ?", (name,)).fetchone()
         if existing is None:
             key = db.execute("INSERT INTO layers (name, version, writable, keyword_index, catalog) VALUES (?, ?, 0, ?, ?)",
@@ -378,6 +442,7 @@ def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
                 raise ValueError(f"this workspace has no attached layer named {name!r} to bring forward")
             if layer["version"] != follows:
                 raise ValueError(f"{path} follows version {follows} of {name}, and this workspace holds {layer['version']}")
+            _install_definitions(db, _definitions(published, manifest["layer_key"]))
             key = layer["layer_key"]
             space, theirs = (c.execute("SELECT model, dimensions FROM vector_space").fetchone() for c in (db, published))
             if layer["catalog"]:

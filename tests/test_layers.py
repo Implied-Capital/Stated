@@ -1,4 +1,4 @@
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from hashlib import sha256
 from pathlib import Path
 import sqlite3
@@ -6,6 +6,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from stated import Layer, RecordStore
+from stated.features import derive
+from stated.layers import digest
 
 
 class LayerTests(unittest.TestCase):
@@ -182,6 +184,130 @@ class ExportTests(unittest.TestCase):
         self.db.create_link(self.finding.id, published.id, "corroborates", author_id="a")
         with self.assertRaisesRegex(ValueError, "1 links reach records in other layers"):
             self.db.export_layer(self.directory / "crossing.sqlite", version="2")
+
+
+class LayerFeatureTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(TemporaryDirectory()))
+        self.release = self.folder / "map.sqlite"
+        self.path = self.folder / "builder.sqlite"
+        self.publisher = self.enterContext(RecordStore(self.path, layer="map"))
+        self.reader = self.enterContext(RecordStore(self.folder / "reader.sqlite"))
+        self.subject = self.publisher.create("Entity", text="Company", author_id="setup").id
+        self.share = self.publisher.define_feature(author_id="r", key="share", type="number", min=0, max=1,
+                                                   instructions="Market share.", units="fraction")
+        self.publisher.schedule_feature("share", every="week", start="2024-04-01")
+        self.publisher.define_feature(author_id="r", key="private", type="boolean", instructions="Unpublished.")
+        with RecordStore(self.path, as_of="2024-04-01") as dated:
+            self.value = dated.contribute(author_id="agent", records=[{
+                "ref": "v", "kind": "Variable", "text": "Market share", "attributes": {
+                    "key": "share", "feature": self.share.id, "value": 0.4}}],
+                links=[{"from_id": "v", "to_id": self.subject, "relation": "about"}]).records["v"]
+
+    def test_published_value_keeps_the_definition_it_names(self):
+        self.publisher.export_layer(self.release, version="1")
+        with RecordStore(self.release, read_only=True) as sealed:
+            self.assertEqual(sealed.read(self.value.id).attributes["feature"], self.share.id)
+            self.assertEqual(sealed.read_feature(self.share.id), self.publisher.read_feature("share"))
+        self.reader.attach_layer(self.release)
+        self.assertEqual(self.reader.list_features(), (self.publisher.read_feature("share"),))
+        table = self.reader.feature_table(["share"], start="2024-04-01", end="2024-04-01")
+        self.assertEqual(table.rows[0][3], 0.4)
+        self.reader.attach_layer(self.release)
+        with self.assertRaisesRegex(ValueError, "fixed"):
+            self.reader.update_feature(self.share.id, author_id="editor", instructions="Other.", type="number")
+
+    def test_sets_and_formulas_match_in_full_and_change_files(self):
+        self.publisher.export_layer(self.release, version="1")
+        self.reader.attach_layer(self.release)
+        mix = self.publisher.define_feature(author_id="r", key="mix", type="number", min=0, max=1,
+                                            categories=["food", "other"], instructions="Shares of revenue.")
+        self.publisher.define_feature(author_id="r", key="percent", type="number", formula="share * 100",
+                                      instructions="Market share in percent.")
+        with RecordStore(self.path, as_of="2024-04-02") as dated:
+            dated.contribute(author_id="agent", records=[
+                {"ref": "line", "kind": "Variable", "text": "Food", "attributes": {
+                    "key": "mix:food", "set": mix.id, "kind": "mix", "member": "food", "value": 0.5}},
+                {"ref": "head", "kind": "Variable", "text": "Mix", "attributes": {
+                    "key": "mix", "feature": mix.id, "value": 0.5}}],
+                links=[{"from_id": ref, "to_id": self.subject, "relation": "about"} for ref in ("line", "head")])
+            derive(dated, self.subject, author_id="formula")
+        second = self.folder / "second.sqlite"
+        release = self.publisher.export_layer(second, version="2")
+        with closing(sqlite3.connect(second)) as published:
+            self.assertEqual(digest(published, 1), release.content_sha256)
+        self.reader.apply_layer_changes(second, follows="1")
+        with RecordStore(self.folder / "fresh.sqlite") as fresh:
+            fresh.attach_layer(second)
+            self.assertEqual(fresh.list_features(), self.reader.list_features())
+            for target in (self.reader, fresh):
+                self.assertEqual(target.read_feature("mix").categories, ("food", "other"))
+                self.assertEqual(target.relationships(self.subject)[0].value, 0.5)
+                self.assertEqual(target.read_feature("percent").formula, "share * 100")
+                self.assertEqual(target.feature_values("percent").values[0]["value"], 40)
+
+    def test_member_without_a_head_still_names_a_fixed_definition(self):
+        named = self.publisher.define_feature(author_id="r", key="buyers", type="count", instructions="Buyers.")
+        buyer = self.publisher.create("Entity", text="Buyer", author_id="setup").id
+        with RecordStore(self.path, as_of="2024-04-02") as dated:
+            dated.contribute(author_id="agent", records=[{
+                "ref": "member", "kind": "Variable", "text": "Buyer", "attributes": {
+                    "key": f"customer:{buyer}", "set": named.id, "kind": "customer", "value": None}}],
+                links=[{"from_id": "member", "to_id": self.subject, "relation": "about"},
+                       {"from_id": "member", "to_id": buyer, "relation": "with"}])
+        self.publisher.export_layer(self.release, version="1")
+        self.reader.attach_layer(self.release)
+        with self.assertRaisesRegex(ValueError, "fixed"):
+            self.reader.update_feature(named.id, author_id="r", instructions="Other.", type="count")
+
+    def test_replacements_include_predecessors_without_values_and_keep_personal_work(self):
+        self.publisher.export_layer(self.release, version="1")
+        self.reader.attach_layer(self.release)
+        mine = self.reader.define_feature(key="own", type="date", author_id="reader", instructions="Date.")
+        prior = self.publisher.define_feature(author_id="r", key="share", type="number",
+                                              instructions="Prior.", replaces=self.share.id)
+        current = self.publisher.define_feature(author_id="r", key="share", type="number",
+                                                instructions="Current.", replaces=prior.id)
+        with RecordStore(self.path, as_of="2024-04-02") as dated:
+            dated.contribute(author_id="agent", records=[{
+                "ref": "v", "kind": "Variable", "text": "Revised share", "attributes": {
+                    "key": "share", "feature": current.id, "value": 0.6}}],
+                links=[{"from_id": "v", "to_id": self.subject, "relation": "about"}])
+        second = self.folder / "second.sqlite"
+        self.publisher.export_layer(second, version="2")
+        self.reader.attach_layer(second)
+        self.assertEqual(self.reader.read_feature("share").id, current.id)
+        self.assertEqual(self.reader.read_feature(prior.id).replaces, self.share.id)
+        self.assertEqual(self.reader.read_feature("own"), mine)
+
+    def test_conflicting_keys_and_ids_abort_attachment(self):
+        self.publisher.export_layer(self.release, version="1")
+        local = self.reader.define_feature(key="share", type="number", instructions="Different.", author_id="reader")
+        with self.assertRaisesRegex(ValueError, "conflicting feature key"):
+            self.reader.attach_layer(self.release)
+        self.assertEqual(self.reader.list_features(), (local,))
+        self.reader._db.execute("UPDATE features SET id = ?", (self.share.id,))
+        with self.assertRaisesRegex(ValueError, "conflicting feature definition"):
+            self.reader.attach_layer(self.release)
+        self.assertEqual(len(self.reader.layers()), 1)
+        self.assertEqual(self.reader.list_records().records, ())
+
+    def test_corrupt_instructions_or_missing_definition_abort_full_and_change_files(self):
+        self.publisher.export_layer(self.release, version="1")
+        self.reader.attach_layer(self.release)
+        second = self.folder / "second.sqlite"
+        self.publisher.export_layer(second, version="2")
+        before = self.reader.layers()
+        for statement, message in (("UPDATE features SET instructions = 'Tampered'", "manifest hash"),
+                                   ("DELETE FROM features", "missing feature definition")):
+            with closing(sqlite3.connect(second)) as altered, altered:
+                altered.execute(statement)
+            with self.assertRaisesRegex(ValueError, message):
+                self.reader.attach_layer(second)
+            with self.assertRaisesRegex(ValueError, message):
+                self.reader.apply_layer_changes(second, follows="1")
+            self.assertEqual(self.reader.layers(), before)
+            self.assertEqual(self.reader.read_feature("share"), self.publisher.read_feature("share"))
 
 
 class AttachTests(unittest.TestCase):
