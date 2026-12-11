@@ -101,6 +101,8 @@ Records and links report their `layer`. Writes go to the workspace's own layer; 
 
 `export-layer` copies the workspace's own records, links, source text, passages and document context verbatim into a new Stated database whose single layer is sealed and carries the version label, a content hash and the export time, so every read command works on the published file. A Source whose attributes hold `"redistributable": false` is published without its text, passages or context; the file records its text hash instead. A layer whose links reach records in attached layers cannot be exported yet.
 
+Feature values and set members bring the definitions they name, including their schedules, formulas and the definitions they replace. Unrelated definitions and separate confirmation checks are not exported. Full files and change files include these definitions in the content hash. Attachment reuses an identical definition and refuses a conflicting ID or a second line of definitions for the same key without changing the workspace. Re-export older files that contain values but lack their definitions from the original workspace. Files with no feature values or members keep their existing hashes.
+
 Record searches return at most 10 hits by default. Connections cover both directions by default, return up to 100 links, and report `has_more`. `list` and `links` return up to 100 records or links with `has_more`; continue with `--after` and the last ID. These limits have a maximum of 1,000. The [research skill](../stated/skills/stated-research/SKILL.md) explains how to use these operations during an investigation.
 
 ## Serving a database
