@@ -90,6 +90,9 @@ class ServeTests(unittest.TestCase):
         status, found = self.get("/v1/search", q="about 25", filing=[self.letter], as_of="2024-07-01")
         self.assertEqual((status, found["stage_one"]), (200, "every passage"))
         self.assertEqual(found["passages"][0], {"source_id": self.letter, "start_byte": 0, "end_byte": 10, "text": "letter 25\n"})
+        self.assertEqual(list(found["sources"]), [self.letter])
+        self.assertEqual(found["sources"][self.letter], {"text": self.get(f"/v1/companies/{self.company}/filings")[1]["records"][0]["text"],
+                                                         "attributes": self.get(f"/v1/companies/{self.company}/filings")[1]["records"][0]["attributes"]})
         self.assertEqual(self.get("/v1/search", q="about 25", company=self.company, limit="5")[1]["stage_one"], "embedding")
         entries = [json.loads(line) for line in self.log.read_text().splitlines()]
         self.assertEqual([(e["query"], e["as_of"], e["company"], e["filings"], e["passages"]) for e in entries],

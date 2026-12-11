@@ -12,6 +12,8 @@ session makes of documents it did not write, for a research folder that does not
                                                   answers through its index (`stated index-vectors`);
                                                   with &between=N, also the passages lying between hits
                                                   fewer than N apart, which cutting excerpts needs
+                                                  the answer's `sources` gives each document found: its
+                                                  label and attributes, such as company, form and date
 
 Every call takes `as_of`, a date, and answers as a reader on that date would be answered: the store applies the
 cutoff, so a filing published later is not found, by any call. Nothing is written to the database. A search
@@ -96,11 +98,15 @@ class Library:
                 source_ids = db.source_ids_about(company) if company is not None else tuple(db.resolve_id(f) for f in filings)
             found, stage_one = candidates(db, query, source_ids=source_ids, embedder=self.embedder, limit=limit)
             intervening = () if between is None else db._rse_intervening_passages(found, between)
+            sources = {}
+            for source_id in dict.fromkeys(segment.source_id for segment in found):
+                record = db.read(source_id)
+                sources[source_id] = {"text": record.text, "attributes": record.attributes}
         self._record({"at": datetime.now(UTC).isoformat(timespec="seconds"), "as_of": as_of, "company": company,
                       "filings": list(filings), "query": query, "passages": len(found), "stage_one": stage_one})
         plain = lambda segments: [{"source_id": s.source_id, "start_byte": s.start_byte, "end_byte": s.end_byte,
                                    "text": s.text} for s in segments]
-        return {"stage_one": stage_one, "passages": plain(found), "intervening": plain(intervening)}
+        return {"stage_one": stage_one, "passages": plain(found), "intervening": plain(intervening), "sources": sources}
 
     def _record(self, entry: dict) -> None:
         if self.log is not None:
