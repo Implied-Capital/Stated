@@ -110,6 +110,13 @@ def prompt(definition, subject: str, day: str, document, passages) -> str:
             f"{body}\n\n### Answer\nJSON only, no other text:\n{shape}")
 
 
+def again(prompt: str, reply: str, error) -> str:
+    """The request to send after an answer that could not be written: the same one, with that answer and why."""
+    return (f"{prompt}\n\n### Your earlier answer\n{reply.strip()[:4000]}\n\nIt could not be written: {error}. "
+            "Answer again in the same shape. Copy each quote from the excerpt exactly, one unbroken passage with "
+            "nothing left out or put together, and give only values the value type allows.")
+
+
 def parse(definition, answer: str) -> dict:
     """The answer as {"members": {member: (value, quote)}} for a set or {"value", "quote"}; ValueError if it is
     not the shape asked for or a value does not fit the definition."""
@@ -128,8 +135,7 @@ def parse(definition, answer: str) -> dict:
         return {"value": value, "quote": quote if value is not None else None}
     out = {}
     for item in raw.get("members") if isinstance(raw.get("members"), list) else [None]:
-        if isinstance(item, dict) and item.get("member") in definition.categories and item.get("value") in (0, None) \
-                and not isinstance(item.get("value"), bool):
+        if isinstance(item, dict) and item.get("value") in (0, None) and not isinstance(item.get("value"), bool):
             continue  # Listed only to say it does not apply.
         if not isinstance(item, dict) or item.get("member") not in definition.categories \
                 or isinstance(item.get("value"), (list, bool)) or not item.get("value") \
