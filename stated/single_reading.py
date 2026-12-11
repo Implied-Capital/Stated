@@ -15,6 +15,7 @@ from .feature_runs import _is_set
 from .features import _latest, fits
 from .relationships import TOLERANCE, members
 
+ROUNDING = 0.02  # How far over the maximum a set's members may add up and still be taken as rounding.
 PASSAGES = 30  # Passages of up to 2,000 characters given to one reading.
 
 
@@ -157,6 +158,10 @@ def parse(definition, answer: str) -> dict:
     for name, (value, _) in out.items():
         if not fits(definition, value) and not _over(definition, value):
             raise ValueError(f"{name} adds up to {value}, which is not a value of {definition.key}")
+    total = sum(value for value, _ in out.values())
+    if definition.max is not None and definition.max + TOLERANCE < total <= definition.max + ROUNDING:
+        # A report's own rounded figures can add up to a little over the whole: each member is scaled back to it.
+        out = {name: (round(value * definition.max / total, 4), quote) for name, (value, quote) in out.items()}
     return {"members": out}
 
 

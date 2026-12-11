@@ -154,6 +154,15 @@ class SingleReadingTests(unittest.TestCase):
         self.assertTrue(result.done, result.detail)
         self.assertEqual(self.mix("2024-03-31"), ({"power generation": 0.6001, "retail electricity": 0.4}, [1]))
 
+    def test_members_a_little_over_the_whole_are_scaled_to_it_and_far_over_are_refused(self):
+        over = lambda a, b: Answers({"members": [
+            {"member": "power generation", "value": a, "quote": "power generation was 60% of revenue"},
+            {"member": "retail electricity", "value": b, "quote": "retail electricity was 40% of revenue"}]})
+        self.assertFalse(self.run_single(over(0.7, 0.4))[0].done)
+        (result,) = self.run_single(over(0.606, 0.404))
+        self.assertTrue(result.done, result.detail)
+        self.assertEqual(self.mix("2024-03-31"), ({"power generation": 0.6, "retail electricity": 0.4}, [1.0]))
+
     def test_a_subject_with_no_counted_document_yet_gets_an_unknown_value_without_a_request(self):
         with RecordStore(self.path) as db:
             other = db.create("Entity", text="Newco", author_id="setup").id
