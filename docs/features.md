@@ -137,6 +137,28 @@ JSON
 
 The [oil and gas example](examples/oil-and-gas/) goes through every step on real filings: 18 producers, three features, weekly from January 2025 to December 2026, on the hosted base layer.
 
+## Import a feature from a table
+
+Use an existing CSV Source from `ingest-table`, an unscheduled scalar feature from `define-feature` and the Entities whose values the table supplies. No agent or model is involved. For example, suppose a table released on February 2 has columns `issuer,month,amount,released,edition`. Define `sales` as a number in USD. For a row like `0000000001,2026-01,15,2026-02-01T10:00:00Z,1`, save this mapping as `sales.json`.
+
+```json
+{"author_id":"loader", "identity":{"cik":"issuer"}, "period":"month",
+ "value":"amount", "units":"USD", "published":"released", "revision":"edition",
+ "nulls":"unknown"}
+```
+
+```bash
+stated import-feature sales "$SOURCE_ID" --input sales.json --dry-run
+stated import-feature sales "$SOURCE_ID" --input sales.json
+stated --as-of 2026-02-02 values sales
+```
+
+The Python equivalent is `db.import_feature("sales", source_id, **mapping)`. Each identity field maps an Entity attribute (or `id`) to a column and must match exactly one visible Entity. Preserve leading zeros. Use the issuer for company facts. For a return use a separate security Entity per listing and a stable security ID. Resolve ticker changes and listing intervals before importing.
+
+The period is the observation label. The value becomes visible on the later of the table release and the optional row publication, in UTC. Give an ISO date or a timestamp with a time zone. A date alone cannot establish an intraday time. Use JSON numbers and booleans, exact category labels and ISO dates. Blank values fail unless `nulls` is `unknown`. Zero is a value.
+
+Import releases in order, one observation per subject per availability day. A March correction to January sales creates a March reading linked to January's earlier release. February still shows 15. The optional revision column names the edition in the locator. The daily panel shows the most recently released reading, even when it corrects an older period. Replaying the same Source adds nothing. A conflict or malformed row rejects the batch. A dry run tests the same writes and rolls them back. `values` includes the original row, byte offsets and value column, including through a formula's inputs.
+
 ## Read a published release
 
 The [published features](https://statedlabs.com/features/) are also available without an agent. To inspect one company's history, download its JSON and the three small files that describe the release:

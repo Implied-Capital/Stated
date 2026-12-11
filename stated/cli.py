@@ -239,6 +239,9 @@ def _parser():
             "writing it again.", "value_id", payload="author_id, optional expires (a date)")
     features = command("features", "list_features", "List the current feature definitions by key.")
     features.add_argument("--replaced", action="store_true", help="Include definitions that were replaced.")
+    imported = command("import-feature", "import_feature", "Load a typed feature from a dated table Source.",
+                       "feature", "source_id", payload="author_id, identity, period, value, units, published, revision, nulls")
+    imported.add_argument("--dry-run", action="store_true", help="Validate the entire import and roll it back.")
     release = command("import-release", "import_release", "Load a published feature folder over the installed base.", "directory")
     release.add_argument("--cik", help="Read one ten-digit CIK from companies/ instead of the whole Parquet file.")
     release.add_argument("--dry-run", action="store_true", help="Check identities and estimate text volume without reading filings or writing values.")
