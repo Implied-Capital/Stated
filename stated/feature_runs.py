@@ -253,17 +253,26 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
             if not passages:
                 raise ValueError(f"no passage of {document.id} could be read")
             prompt = single_reading.prompt(definition, subject, day, document, passages)
-            while True:
+            for second in (False, True):
+                while True:
+                    try:
+                        with tempfile.TemporaryDirectory() as folder:
+                            reply = harness.answer(prompt, cwd=folder, timeout=minutes * 60)
+                        break
+                    except UsageLimit as limit:
+                        _sleep(limit.resets_at - time.time() + 30 if limit.resets_at and limit.resets_at > time.time()
+                               else RETRY_MINUTES * 60)
                 try:
-                    with tempfile.TemporaryDirectory() as folder:
-                        reply = harness.answer(prompt, cwd=folder, timeout=minutes * 60)
+                    answer = single_reading.parse(definition, reply)
+                    with RecordStore(db_path, as_of=day) as db:
+                        notes.append(single_reading.write(db, definition, subject_id, document.id, passages, answer,
+                                                          author))
                     break
-                except UsageLimit as limit:
-                    _sleep(limit.resets_at - time.time() + 30 if limit.resets_at and limit.resets_at > time.time()
-                           else RETRY_MINUTES * 60)
-            answer = single_reading.parse(definition, reply)
-            with RecordStore(db_path, as_of=day) as db:
-                notes.append(single_reading.write(db, definition, subject_id, document.id, passages, answer, author))
+                except ValueError as error:
+                    if second:
+                        raise
+                    # An answer that cannot be written is sent back once, with the reason.
+                    prompt = single_reading.again(prompt, reply, error)
         except (HarnessError, ValueError, KeyError, RuntimeError, OSError) as error:
             notes.append(f"{definition.key}: nothing written: {error}")
     with RecordStore(db_path, as_of=day) as db:

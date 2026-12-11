@@ -22,7 +22,7 @@ class Answers:
 
     def answer(self, prompt, *, cwd, env=None, timeout=None):
         self.prompts.append(prompt)
-        reply = self.replies.pop(0)
+        reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]  # The last reply repeats.
         return reply if isinstance(reply, str) else json.dumps(reply)
 
 
@@ -83,6 +83,22 @@ class SingleReadingTests(unittest.TestCase):
         self.assertFalse(result.done)
         self.assertIn("nothing written", result.detail)
         self.assertEqual(self.mix("2024-03-31"), ({}, []))
+
+    def test_an_answer_that_cannot_be_written_is_sent_back_once_with_the_reason(self):
+        wrong = {"members": [{"member": "power generation", "value": 1.0, "quote": "power generation was all of its revenue"},
+                             {"member": "pipelines", "value": 0, "quote": ""}]}
+        right = {"members": [{"member": "power generation", "value": 0.6, "quote": "power generation was 60% of revenue"}]}
+        harness = Answers(wrong, right)
+        (result,) = self.run_single(harness)
+        self.assertTrue(result.done, result.detail)
+        self.assertEqual(self.mix("2024-03-31")[0], {"power generation": 0.6})
+        self.assertEqual(len(harness.prompts), 2)
+        self.assertTrue(harness.prompts[1].startswith(harness.prompts[0]))
+        self.assertIn("power generation was all of its revenue' is not in the excerpt", harness.prompts[1])
+        harness = Answers("I could not tell.")
+        self.document("10-K for fiscal 2024", REPORT.replace("60%", "55%"), "2025-02-20")
+        self.assertFalse(self.run_single(harness, end="2025-03-31")[-1].done)
+        self.assertEqual(len(harness.prompts), 2)
 
     def test_an_answer_off_the_list_or_not_json_writes_nothing(self):
         for reply in ("I could not tell.", {"members": [{"member": "nuclear", "value": 1.0, "quote": "power generation was 60% of revenue"}]}):
