@@ -273,7 +273,8 @@ def _session(db_path: Path, definitions, subject_id: str, subject: str, day: str
     documents = _new_documents(db_path, definitions, subject_id, day)
     subject = _named(db_path, subject_id, subject, day)
     prompt = _prompt(definitions, subject_id, subject, day, author, documents,
-                     _latest_values(db_path, definitions, subject_id, day))
+                     _latest_values(db_path, definitions, subject_id, day),
+                     _standing_members(db_path, definitions, subject_id, day))
     while True:
         try:
             with tempfile.TemporaryDirectory() as folder:
@@ -302,6 +303,37 @@ def _latest_values(db_path: Path, definitions, subject_id: str, day: str) -> lis
         return [_latest(db, definition.id, subject_id) for definition in definitions]
 
 
+def _is_set(definition) -> bool:
+    """Whether a definition's value is a set over a closed list: a number with categories (docs/map.md)."""
+    return definition.type == "number" and definition.categories is not None
+
+
+def _standing_members(db_path: Path, definitions, subject_id: str, day: str) -> dict:
+    """For each definition whose value is a set, its members standing about the subject as the date sees it."""
+    from .relationships import members
+    with RecordStore(db_path, as_of=day) as db:
+        return {d.id: members(db, d.id, subject_id) for d in definitions if _is_set(d)}
+
+
+def _set_block(definition, subject_id: str, standing: list) -> str:
+    """What a session needs to write a set: its list, the members standing, and the shape of a member."""
+    held = "\n".join(f"- {m['member']}: Variable {m['id']}, as of {m['as_of']}, value {json.dumps(m.get('value'))}"
+                     for m in standing) or "none"
+    member = {"ref": "m1", "kind": "Variable", "text": "WHAT THE SHARE RESTS ON",
+              "attributes": {"set": definition.id, "kind": definition.key, "key": f"{definition.key}:MEMBER",
+                             "member": "MEMBER", "value": "VALUE"} | ({"units": definition.units} if definition.units else {}),
+              "citations": [{"source_id": "SOURCE_ID", "quote": "THE PASSAGE, EXACTLY"}]}
+    return (f"{definition.key} is a set. Its value is the total its members cover together, and each member is one "
+            f"of: {', '.join(definition.categories)}.\nMembers standing about the subject:\n{held}\n"
+            "When the members change, write them in the same `contribute` call as the value, and the value as "
+            f"their sum. A member's record, linked `about` the subject:\n{json.dumps(member)}\n"
+            f"{json.dumps({'from_id': 'm1', 'to_id': subject_id, 'relation': 'about'})}\n"
+            "Write a member only where it is new or its value changed. One that stands is written again as a new "
+            "record linked `updates` its Variable above; one that has ended is such a record with `\"retired\": true` "
+            "and a null value. Leave the others as they are: they still stand and still count in the sum. A member "
+            "needs no Finding of its own, since it carries its citation.")
+
+
 def _value_type(definition) -> str:
     if definition.type == "category":
         return "category, one of " + ", ".join(definition.categories or ())
@@ -327,7 +359,8 @@ LISTED = ("Every document listed below is about the subject and was public by th
           "the one above, or because a date printed in it is later than the cutoff.")
 
 
-def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, documents: str, latest=None) -> str:
+def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, documents: str, latest=None,
+            standing=None) -> str:
     """Everything a session needs to start reading: each definition in full, its latest value about the subject
     in full or that there is none, the documents to read, and the calls that write or confirm a value, with this
     session's IDs filled in. A session that has to look any of this up spends a model call on each lookup."""
@@ -342,7 +375,9 @@ def _prompt(definitions, subject_id: str, subject: str, day: str, author: str, d
                     f"{json.dumps(value.attributes.get('value'))}, period "
                     f"{json.dumps(value.attributes.get('period'))}. Its text: {' '.join(value.text.split())}")
         blocks.append(f"### {definition.key}\nValue type: {_value_type(definition)}.\n{held}\n"
-                      f"Instructions:\n{definition.instructions.strip()}")
+                      f"Instructions:\n{definition.instructions.strip()}"
+                      + (f"\n{_set_block(definition, subject_id, (standing or {}).get(definition.id, []))}"
+                         if _is_set(definition) else ""))
         attributes = {"feature": definition.id, "key": definition.key, "value": "VALUE"} | (
             {"units": definition.units} if definition.units else {}) | {"period": "PERIOD"}
         variables.append(json.dumps({"ref": definition.key, "kind": "Variable", "text": "WHAT THE READING RESTS ON",

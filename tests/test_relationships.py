@@ -152,13 +152,13 @@ class SetTests(unittest.TestCase):
 
     def test_shares_over_a_closed_list_are_members_and_their_sum_is_the_feature_s_value(self):
         db = self.at("2023-03-01")
-        made = self.write(db, self.mix, "business_mix", 0.97, [("revenue_share", "power generation", 0.92),
-                                                                ("revenue_share", "retail electricity", 0.05)])
+        made = self.write(db, self.mix, "business_mix", 0.97, [("business_mix", "power generation", 0.92),
+                                                                ("business_mix", "retail electricity", 0.05)])
         self.assertEqual([(r.kind, r.other_id, r.value) for r in db.relationships(self.company)],
-                         [("revenue_share", None, 0.92), ("revenue_share", None, 0.05)])
+                         [("business_mix", None, 0.92), ("business_mix", None, 0.05)])
         self.assertEqual([v["value"] for v in db.feature_values("business_mix").values], [0.97])
         later = self.at("2024-03-01")  # The mix moved: the member that changed, then the head.
-        self.write(later, self.mix, "business_mix", 0.99, [("revenue_share", "power generation", 0.94, made["m0"].id)],
+        self.write(later, self.mix, "business_mix", 0.99, [("business_mix", "power generation", 0.94, made["m0"].id)],
                    updates=made["head"].id)
         table = later.member_table("business_mix")
         self.assertEqual(table.columns[:6], ("subject_id", "subject", "cik", "feature", "kind", "member"))
@@ -172,9 +172,9 @@ class SetTests(unittest.TestCase):
     def test_a_head_that_disagrees_with_its_members_is_refused(self):
         db = self.at("2023-03-01")
         with self.assertRaisesRegex(ValueError, "standing members sum to 0.97"):
-            self.write(db, self.mix, "business_mix", 0.5, [("revenue_share", "power generation", 0.92),
-                                                           ("revenue_share", "retail electricity", 0.05)])
-        made = self.write(db, self.mix, "business_mix", 0.92, [("revenue_share", "power generation", 0.92)])
+            self.write(db, self.mix, "business_mix", 0.5, [("business_mix", "power generation", 0.92),
+                                                           ("business_mix", "retail electricity", 0.05)])
+        made = self.write(db, self.mix, "business_mix", 0.92, [("business_mix", "power generation", 0.92)])
         later = self.at("2024-03-01")
         with self.assertRaisesRegex(ValueError, "standing members sum to 0.92"):
             later.patch(made["head"].id, author_id="agent", attributes={"value": 0.6})
@@ -187,9 +187,9 @@ class SetTests(unittest.TestCase):
 
     def test_a_member_is_on_the_list_and_of_the_definition_s_type(self):
         db = self.at("2023-03-01")
-        for members, message in (([("revenue_share", "shipping", 0.1)], "names one of its categories"),
-                                 ([("revenue_share", "other", 1.4)], "is not a value of a member"),
-                                 ([("revenue_share", "other", "most")], "is not a value of a member")):
+        for members, message in (([("business_mix", "shipping", 0.1)], "names one of its categories"),
+                                 ([("business_mix", "other", 1.4)], "is not a value of a member"),
+                                 ([("business_mix", "other", "most")], "is not a value of a member")):
             with self.subTest(members=members), self.assertRaisesRegex(ValueError, message):
                 self.write(db, self.mix, "business_mix", 0.1, members)
         with self.assertRaisesRegex(ValueError, "has no categories"):
@@ -209,13 +209,43 @@ class SetTests(unittest.TestCase):
         row = later.member_table("named_customers").rows[-1]
         self.assertEqual((row[6], row[7], row[9], row[12]), (self.buyer, "Borealis Motors", "2024-03-01", True))
 
+    def test_a_run_gives_a_session_the_members_standing_and_a_shape_the_store_accepts(self):
+        from stated import feature_runs
+        made = self.write(self.at("2023-03-01"), self.mix, "business_mix", 0.97,
+                          [("business_mix", "power generation", 0.92), ("business_mix", "retail electricity", 0.05)])
+        with RecordStore(self.path) as db:
+            definition = db.read_feature("business_mix")
+        day = "2024-03-01"
+        standing = feature_runs._standing_members(self.path, [definition], self.company, day)
+        self.assertEqual([m["member"] for m in standing[self.mix]], ["power generation", "retail electricity"])
+        prompt = feature_runs._prompt([definition], self.company, "Vistra Corp", day, "agent", "No new documents.",
+                                      feature_runs._latest_values(self.path, [definition], self.company, day), standing)
+        self.assertIn("each member is one of: power generation, retail electricity, other.", prompt)
+        self.assertIn(f"- retail electricity: Variable {made['m1'].id}, as of 2023-03-01, value 0.05", prompt)
+        shape = json.loads(next(line for line in prompt.splitlines() if line.startswith('{"ref": "m1"')))
+        shape["attributes"] |= {"key": "business_mix:retail electricity", "member": "retail electricity", "value": None,
+                                "retired": True}
+        del shape["citations"]  # The line retired: the company stopped reporting it.
+        later = self.at(day)
+        later.contribute(author_id="agent", records=[shape, {"ref": "head", "kind": "Variable", "text": "business_mix", "attributes": {
+            "key": "business_mix", "feature": self.mix, "value": 0.92}}], links=[
+            {"from_id": "m1", "to_id": self.company, "relation": "about"}, {"from_id": "m1", "to_id": made["m1"].id, "relation": "updates"},
+            {"from_id": "head", "to_id": self.company, "relation": "about"}, {"from_id": "head", "to_id": made["head"].id, "relation": "updates"}])
+        self.assertEqual([r.value for r in later.relationships(self.company)], [0.92])
+        plain = feature_runs._prompt([later.read_feature("named_customers")], self.company, "Vistra Corp", day, "agent", "None.")
+        self.assertNotIn("is a set", plain)
+
+    def test_a_member_on_a_closed_list_takes_its_feature_s_key_as_its_kind(self):
+        with self.assertRaisesRegex(ValueError, "has the kind 'business_mix', not 'revenue_share'"):
+            self.write(self.at("2023-03-01"), self.mix, "business_mix", 0.92, [("revenue_share", "power generation", 0.92)])
+
     def test_the_command_writes_the_members_as_a_file(self):
-        self.write(self.at("2023-03-01"), self.mix, "business_mix", 0.92, [("revenue_share", "power generation", 0.92)])
+        self.write(self.at("2023-03-01"), self.mix, "business_mix", 0.92, [("business_mix", "power generation", 0.92)])
         out, target = io.StringIO(), self.path.with_name("members.csv")
         with redirect_stdout(out):
             code = main(["--db", str(self.path), "members", "business_mix", "--out", str(target)])
         self.assertEqual((code, json.loads(out.getvalue())["rows"]), (0, 1))
-        self.assertEqual(target.read_text().splitlines()[1].split(",")[3:6], ["business_mix", "revenue_share", "power generation"])
+        self.assertEqual(target.read_text().splitlines()[1].split(",")[3:6], ["business_mix", "business_mix", "power generation"])
 
 
 if __name__ == "__main__":
