@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var PARTS = ["industry", "style", "mix", "deal", "unnamed"];
-  var LABEL = { industry: "Same industry", style: "Shared traits", mix: "Overlapping sales", deal: "Pending deal", unnamed: "Nothing names it" };
+  var LABEL = { industry: "Same industry", style: "Shared traits", mix: "Overlapping sales", deal: "Pending deal", unnamed: "Unexplained" };
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var pretty = function (s) { s = String(s).replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -205,10 +205,9 @@
     function render() {
       var m = S.map, C = S.index.companies, h;
       if (S.sel == null) {
-        h = "<h3>Links that nothing names</h3><p>A line joins two companies whose stocks the risk model expects to move together over the next 21 days, " +
-          "beyond what the market does to both. Returns give the link its size. Its color says what accounts for it.</p>" +
-          (m.unnamed.length ? "<p>These pairs are tied in the forecast as of " + day(m.date) + ", and no industry code, shared trait or overlap in what they sell accounts for most of it. Each is a question for the documents.</p>"
-            : "<p>As of " + day(m.date) + " the forecast has no strong link between companies in different sectors that is left without a name. Later dates do.</p>") +
+        h = "<h3>Unexplained links</h3><p>A line links two stocks the risk model expects to move together, apart from the market. Its color shows the reason.</p>" +
+          (m.unnamed.length ? "<p>These pairs are linked as of " + day(m.date) + ", with no shared industry, traits or sales to explain it.</p>"
+            : "<p>No strong unexplained links between sectors as of " + day(m.date) + ".</p>") +
           '<ul class="rm-rows">' + m.unnamed.slice(0, rows).map(function (l) {
             var a = m.nodes[l.i].c, b = m.nodes[l.j].c;
             return '<li><button type="button" class="rm-row pairs" data-a="' + a + '" data-b="' + b + '"><span class="rm-who"><b>' + esc(C[a][0]) + " · " + esc(C[b][0]) + "</b><span>" + esc(pretty(C[a][3])) + " and " + esc(C[b][3].replace(/_/g, " ")) + '</span></span><span class="rm-num">' + l.strength.toFixed(2) + "</span></button></li>";
@@ -222,13 +221,13 @@
       if (i == null) h += "<p>Not among the companies the model covered on " + day(m.date) + ".</p>";
       else {
         var n = m.nodes[i];
-        h += '<div class="rm-tiles"><div><b>' + Math.round(n.vol * 100) + "%</b>forecast volatility a year, as of " + day(m.date) + "</div>" +
-          "<div><b>" + Math.round(n.own * 100) + "%</b>of its risk is its own: no other stock's return explains it</div></div>" +
-          "<h4>Its strongest links</h4>" + key + '<ul class="rm-rows">' + m.adj[i].slice(0, rows).map(function (l) {
+        h += '<div class="rm-tiles"><div><b>' + Math.round(n.vol * 100) + "%</b>forecast annual volatility</div>" +
+          "<div><b>" + Math.round(n.own * 100) + "%</b>of its risk is specific to it</div></div>" +
+          "<h4>Strongest links</h4>" + key + '<ul class="rm-rows">' + m.adj[i].slice(0, rows).map(function (l) {
             var o = m.nodes[l.i === i ? l.j : l.i].c, open = S.pair && S.pair.b === o;
             return '<li><button type="button" class="rm-row" data-other="' + o + '" aria-expanded="' + !!open + '"><span class="rm-who"><b>' + esc(C[o][0]) + "</b>" + esc(C[o][1]) + "</span>" +
               '<span class="rm-num">' + l.strength.toFixed(2) + "</span>" + bar(l.parts) + "</button>" + (open ? '<div class="rm-ev">' + evidence(l) + "</div>" : "") + "</li>";
-          }).join("") + "</ul><p>A link is the forecast correlation of the two stocks with the market's move taken out of both. Choose one to see what each company sells, in its own words.</p>";
+          }).join("") + "</ul><p>Link strength is the forecast correlation of the two stocks, excluding the market. Click a link to see what each company sells.</p>";
       }
       panel.innerHTML = h;
       panel.querySelector(".rm-back").onclick = function () { select(null); };
@@ -247,16 +246,16 @@
     function evidence(l) {
       var p = S.pair, C = S.index.companies, m = S.map;
       if (!p.ready) return '<span class="rm-sub">Reading the reports…</span>';
-      if (p.failed) return '<span class="rm-sub">The reports could not be loaded. Try again.</span>';
+      if (p.failed) return '<span class="rm-sub">Could not load the reports. Try again.</span>';
       var names = function (r) { return r ? r[1].map(function (x) { return x[0]; }) : []; }, both = names(p.ra).filter(function (x) { return names(p.rb).indexOf(x) >= 0; });
       var side = function (c, r) {
         return "<div><b>" + esc(C[c][0]) + "</b> " + (r ? '<span class="rm-sub">annual report public ' + day(r[0]) + "</span>" + r[1].map(function (x) {
           return '<div class="rm-line' + (both.indexOf(x[0]) >= 0 ? " both" : "") + '"><b>' + x[1] + "%</b> " + esc(x[0]) + "</div>" + (x[2] ? "<blockquote>" + esc(x[2]) + "</blockquote>" : "");
-        }).join("") : '<div class="rm-sub">No annual report read for it by this date.</div>') + "</div>";
+        }).join("") : '<div class="rm-sub">No annual report by this date.</div>') + "</div>";
       };
       var deals = (m.deals || []).filter(function (d) { var x = m.nodes[d[0]].c, y = m.nodes[d[1]].c; return (x === S.sel && y === p.b) || (y === S.sel && x === p.b); });
       return deals.map(function (d) { return '<div class="rm-line both"><b>Pending deal</b> ' + esc(d[2]) + " to acquire " + esc(d[3]) + "</div><blockquote>" + esc(d[4]) + "</blockquote>"; }).join("") +
-        '<span class="rm-sub">' + (both.length ? "Both sell the lines marked in violet." : "The reports show no business line in common.") + '</span><div class="rm-cols">' + side(S.sel, p.ra) + side(p.b, p.rb) + "</div>";
+        '<span class="rm-sub">' + (both.length ? "Shared lines are in violet." : "No business lines in common.") + '</span><div class="rm-cols">' + side(S.sel, p.ra) + side(p.b, p.rb) + "</div>";
     }
 
     /* ---- the controls ---- */
