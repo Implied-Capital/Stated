@@ -107,6 +107,49 @@ class SingleReadingTests(unittest.TestCase):
         self.assertIn("confirmed", result.detail)
         self.assertEqual(self.mix("2026-03-31"), ({"power generation": 1.0}, [1.0, 1.0]))  # Nothing new was written.
 
+    def test_a_quote_is_found_in_the_excerpt_whatever_its_spacing_or_how_often_it_recurs(self):
+        text = ("Segment results.\n\n| Power generation |\u2003 60% |\n\nMore on segments.\n\n"
+                "| Power generation |\u2003 60% |\n\nRetail electricity was 40% of revenue.")
+        with RecordStore(self.path) as db:
+            db.define_feature(author_id="r", key="mix_two", type="number", min=0, max=1,
+                              categories=["power generation", "retail electricity"], instructions="Revenue by line.")
+            db.schedule_feature("mix_two", every="quarter", start="2025-03-31")
+        source = self.document("10-K for fiscal 2024", text, "2025-02-20")
+        (result,) = self.run_single(Answers({"members": [
+            {"member": "power generation", "value": 0.6, "quote": "| Power generation | 60% |"},  # Spacing differs.
+            {"member": "retail electricity", "value": 0.4, "quote": "Retail electricity was 40% of revenue."}]}),
+            features=("mix_two",), end="2025-03-31")
+        self.assertTrue(result.done, result.detail)
+        with RecordStore(self.path, as_of="2025-03-31", read_only=True) as db:
+            cited = {r.member: r.citations[0] for r in db.relationships(self.company)}
+        self.assertEqual((cited["power generation"]["quote"], cited["power generation"]["start_byte"]),
+                         ("| Power generation |\u2003 60% |", text.encode().index(b"| Power")))
+
+    def test_two_segments_under_one_member_add_and_a_sum_over_the_maximum_by_rounding_is_the_maximum(self):
+        (result,) = self.run_single(Answers({"members": [
+            {"member": "power generation", "value": 0.3001, "quote": "power generation was 60% of revenue"},
+            {"member": "power generation", "value": 0.3, "quote": "Revenue by business line"},
+            {"member": "retail electricity", "value": 0.4, "quote": "retail electricity was 40% of revenue"}]}))
+        self.assertTrue(result.done, result.detail)
+        self.assertEqual(self.mix("2024-03-31"), ({"power generation": 0.6001, "retail electricity": 0.4}, [1]))
+
+    def test_a_member_of_zero_writes_nothing(self):
+        (result,) = self.run_single(Answers({"members": [
+            {"member": "power generation", "value": 0.0, "quote": "power generation was 60% of revenue"}]}))
+        self.assertFalse(result.done)
+        self.assertEqual(self.mix("2024-03-31"), ({}, []))
+
+    def test_questions_choose_the_excerpt_and_belong_to_a_single_reading(self):
+        harness = Answers({"members": [
+            {"member": "power generation", "value": 0.6, "quote": "power generation was 60% of revenue"},
+            {"member": "retail electricity", "value": 0.4, "quote": "retail electricity was 40% of revenue"}]})
+        seen = []
+        run_features(self.path, ["business_mix"], [self.company], harness=harness, end="2024-03-31", reading="single",
+                     forms=("10-K",), questions=("Revenue by business line", "What the company sells"), on_result=seen.append)
+        self.assertTrue(seen[-1].done, seen[-1].detail)
+        with self.assertRaisesRegex(ValueError, "questions choose a single reading"):
+            run_features(self.path, ["business_mix"], [self.company], harness=harness, questions=("Revenue",))
+
     def test_a_plain_value_is_written_with_its_quote(self):
         (result,) = self.run_single(Answers({"value": 4870, "quote": "The company employed 4,870 people at year end."}),
                                     features=("employees",))
