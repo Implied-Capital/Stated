@@ -216,6 +216,12 @@ def make_server(db_path, *, harness=None, host="127.0.0.1", port=0) -> Threading
 DEFAULT_WORKSPACE = Path.home() / "Stated"
 
 
+def workspace_path(db_path: Path | None) -> Path:
+    if db_path is None:
+        db_path = Path("research.sqlite") if Path("research.sqlite").is_file() else DEFAULT_WORKSPACE / "research.sqlite"
+    return db_path.resolve()
+
+
 def _is_the_database(path: Path) -> bool:
     """Whether a published layer file is one made to be the research database itself: a layer of very many
     documents, which has no keyword index and is too large to copy into another database."""
@@ -232,9 +238,7 @@ def prepare_workspace(db_path: Path | None, *, base: Path | None = None, catalog
     attached. With neither and `catalog_from`, an address, a new database starts from the catalog listed there,
     whose documents a service holds. Returns the path and lines describing what happened."""
     notes = []
-    if db_path is None:
-        db_path = Path("research.sqlite") if Path("research.sqlite").is_file() else DEFAULT_WORKSPACE / "research.sqlite"
-    db_path = Path(db_path).resolve()
+    db_path = workspace_path(db_path)
     if base is not None and _is_the_database(base):
         if db_path.is_file():
             raise ValueError(f"{base} is made to be the research database itself, and {db_path} already exists. Moving "

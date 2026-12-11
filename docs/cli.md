@@ -1,6 +1,6 @@
 # Command-line interface
 
-Install from the checkout with `python -m pip install -e '.[cli]'`. This provides `stated` and its document-search tokenizer; `python -m stated` is equivalent. The [runtime requirements](../README.md#quickstart) apply to both. The base Python library and graph commands work without the optional tokenizer.
+Install from the checkout with `python -m pip install -e '.[cli]'`. This provides `stated` and its document-search tokenizer; `python -m stated` is equivalent. The [runtime requirements](../README.md#install) apply to both. The base Python library and graph commands work without the optional tokenizer.
 
 ```bash
 stated --db research.sqlite init
@@ -18,12 +18,19 @@ stated --db research.sqlite search "PowerFrame backlog" --kind Finding
 
 `search`, `list`, `sources`, `expand`, `connections` and `links` print previews unless given `--full`. A preview holds the record's `id`, `kind`, the first 200 characters of `text`, any of the attributes `basis`, `status`, `key`, `value` and `published`, and `citations` as a count when the record cites sources. Previews from `search`, `list` and `expand` end with the last editor's `author_id`, `created_by` when the creator differs, `updated_at`, `as_of` and `layer`. `connections` adds to each link an `other` preview of the record at its other end, and `links` adds `from` and `to` previews; `--full` returns links alone, with `connections` also listing the complete records. Use `get` for a complete record. Successful operations print one JSON object to stdout. Lists are under a named key: `records` from `search` and `list`, `links` from `connections` and `links`, `excerpts` from `search-documents`, `matches` from `locate` and `relations` from `relations`. `source-text` prints a JSON string, `chunk` a passage count, and missing context `null`. Operational failures emit `{"error": "..."}` to stderr with exit code 1; argument errors exit 2. Help is plain text. Document search uses the configured provider; other commands run locally.
 
+## Diagnostics
+
+Run `stated doctor` before first use, or `stated --db FILE doctor --json` for a specific installation and workspace. The default path matches `ui`: `STATED_DB`, then an existing `research.sqlite` here, otherwise `~/Stated/research.sqlite`. A new folder is fine. Doctor creates and removes a temporary file in the nearest existing directory to check writability. It does not initialize a folder, change graph contents, start an agent or make a network request.
+
+The default report is plain text. With `--json`, stdout always carries the report: `ok` and a list of `checks` with `name`, `status`, `detail` and `remedy`. A `blocked` check sets `ok` to false and exits 1. Otherwise the exit code is 0, including when an `optional` feature is unavailable. A configured service, provider key or agent executable does not prove connectivity, credentials or login. Doctor is not available to read-only sessions.
+
 ## Commands
 
 Run `stated COMMAND --help` for flags and the expected payload fields. Positional record and link IDs can be full IDs or unique prefixes of at least 8 characters; The same prefixes work for IDs inside JSON payloads, including link ends and citation `source_id`s, which are stored as full IDs. A missing ID reports `Not found: ID`, and an ambiguous prefix asks for more characters. JSON keys are the existing [Python API](python-api.md) argument names; unknown keys and keys that duplicate positional arguments are errors.
 
 | Command | Purpose |
 | --- | --- |
+| `doctor [--json]` | Check the local runtime, installed resources, workspace and optional capabilities offline. |
 | `init [--layer NAME] [--catalog]` | Create or open the database. With `--catalog`, a new database starts from the [base layer](base-layer.md)'s catalog, and its filings are read from the base layer's service. `--layer` names the workspace's own layer when creating it (default `workspace`) and is ignored for an existing database. Run on a published layer file, such as the [base layer](base-layer.md), it gives the file a layer for your work, so the file becomes a workspace built on the layer it holds. |
 | `layers` | List layers: the workspace's own writable layer first, then any attached read-only layers, each with its `version`, `content_sha256` and `exported_at` when published. `catalog` is true for a layer that names its documents without holding their text, which is read from a service. |
 | `export-layer PATH --version LABEL` | Publish the workspace's own layer as a new database file at PATH (never overwritten). |
