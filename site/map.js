@@ -17,7 +17,13 @@
     var nodes = data.companies.map(function (c) {
       var annual = days(c[7]), reports = annual.map(function (d) { return [d, true]; }).concat(days(c[8]).map(function (d) { return [d, false]; }));
       reports.sort(function (a, b) { return a[0] - b[0]; });
-      return { name: c[0], sic: c[1], s: c[2], x: c[3], y: c[4], spans: c[5], sizes: c[6], reports: reports, next: 0, flash: 0, big: false, rr: 0 };
+      return { name: c[0], sic: c[1], s: c[2], x: c[3], y: c[4], spans: c[5], sizes: c[6], reports: reports, next: 0, flash: 0, big: false, rr: 0, links: [] };
+    });
+    // A link is a customer or supplier a company's annual report names, known from the day the report was public.
+    var links = (data.links || []).map(function (l) {
+      var on = typeof l[1] === "number", link = { a: nodes[l[0]], b: on ? nodes[l[1]] : null, other: on ? nodes[l[1]].name : l[1], kind: l[2], value: l[3], from: l[4], form: l[5], quote: l[6], bend: ((l[0] * 7 + l[4]) % 9 - 4) / 22 };
+      link.a.links.push(link); if (link.b && link.b !== link.a) link.b.links.push(link);
+      return link;
     });
     var box = data.box, mid = { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, z: 1 };
 
@@ -43,7 +49,13 @@
       W = rect.width; H = rect.height; canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       scale = Math.min(W / (box[2] - box[0]), H / (box[3] - box[1]));
     }
-    function setFocus(n) { focus = n; panelW = n && W > 860 ? 350 : 0; goal = n ? { x: n.x, y: n.y, z: 3.4 } : mid; }
+    function setFocus(n) {
+      focus = n; panelW = n && W > 860 ? 350 : 0;
+      if (!n) { goal = mid; return; }
+      var x0 = n.x, x1 = n.x, y0 = n.y, y1 = n.y, any = false;
+      n.links.forEach(function (l) { if (!l.b || l.from > t) return; var m = l.a === n ? l.b : l.a; any = true; x0 = Math.min(x0, m.x); x1 = Math.max(x1, m.x); y0 = Math.min(y0, m.y); y1 = Math.max(y1, m.y); });
+      goal = any ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.max(1.25, Math.min(3.4, (W - panelW) * 0.7 / ((x1 - x0 + 50) * scale), H * 0.7 / ((y1 - y0 + 50) * scale))) } : { x: n.x, y: n.y, z: 3.4 };
+    }
 
     // ---------- Drawing ----------
     function text(str, x, y, font, color) {
@@ -52,7 +64,16 @@
     }
     function render(dt, before) {
       ctx.clearRect(0, 0, W, H);
-      var z = cam.z, count = 0, labels = [];
+      var z = cam.z, count = 0, labels = [], near = null;
+      if (focus) { near = new Set([focus]); focus.links.forEach(function (l) { if (l.b && l.from <= t) { near.add(l.a); near.add(l.b); } }); }
+      links.forEach(function (l) {
+        if (!l.b || l.from > t || !l.a.on || !l.b.on) return;
+        var mine = focus && (l.a === focus || l.b === focus), fresh = Math.max(0, 1 - (t - l.from) / 150);
+        var ax = sx(l.a.x), ay = sy(l.a.y), bx = sx(l.b.x), by = sy(l.b.y);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo((ax + bx) / 2 - (by - ay) * l.bend, (ay + by) / 2 + (bx - ax) * l.bend, bx, by);
+        ctx.lineWidth = (0.8 + 5 * (l.value || 0)) * (mine ? 1.5 : 1);
+        ctx.strokeStyle = "rgba(169,139,255," + (mine ? 0.95 : focus ? 0.08 : 0.3 + 0.5 * fresh) + ")"; ctx.stroke();
+      });
       nodes.forEach(function (n) {
         var s = span(n), gone = 0;
         // Reports that became public since the last frame flash; after a jump in date, only the past week's show.
@@ -69,13 +90,13 @@
         n.sx = x; n.sy = y; n.sr = r;
         if (playing) n.flash = Math.max(0, n.flash - dt * 4.5);
         if (x < -40 || x > W + 40 || y < -40 || y > H + 40) return;
-        var dim = focus && focus.s !== n.s;
+        var dim = near && !near.has(n);
         if (n.flash > 0.02 && s) { ctx.beginPath(); ctx.arc(x, y, r + (n.big ? 7 : 3.5) * (0.6 + 0.4 * z), 0, 6.2832); ctx.fillStyle = "rgba(169,139,255," + n.flash * (n.big ? 0.5 : 0.22) * (dim ? 0.3 : 1) + ")"; ctx.fill(); }
         if (born < 1) { ctx.beginPath(); ctx.arc(x, y, r + 16 * born, 0, 6.2832); ctx.strokeStyle = "rgba(255,255,255," + 0.8 * (1 - born) + ")"; ctx.lineWidth = 1; ctx.stroke(); }
         ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832);
         ctx.fillStyle = n === focus ? "#A98BFF" : !s ? "rgba(242,180,126," + (1 - gone / 40) + ")" : "hsla(" + HUES[n.s] + ",40%," + (74 + 14 * n.flash) + "%," + (dim ? 0.2 : 0.92) + ")"; ctx.fill();
         if (n === hover || n === focus) { ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 6.2832); ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1; ctx.stroke(); }
-        if (s && (n === hover || n === focus || r > 10.5)) labels.push([s[0], x, y + r + 13, n === hover || n === focus, dim]);
+        if (s && (n === hover || n === focus || r > 10.5 || (near && near.has(n)))) labels.push([s[0], x, y + r + 13, n === hover || n === focus, dim]);
       });
       seeked = false;
       var fade = Math.max(0, Math.min(1, 2.2 - z));
@@ -101,7 +122,15 @@
       $("econ-name").textContent = focus.name; $("econ-meta").textContent = near[0] + " · " + data.sectors[focus.s][0]; $("econ-asof").textContent = "As of " + date(t).toISOString().slice(0, 10);
       fact = row(list, "fact", ""); row(fact, "say", s ? (s[1] > 0 ? "In the index since " + month(s[1]) + "." : "In the index.") : t < near[1] ? "Not yet in the index. It joins in " + month(near[1]) + "." : "Left the index in " + month(near[2] - 1) + ".");
       if (focus.sic) row(fact, "src", "SEC industry: " + focus.sic);
-      var seen = focus.reports.filter(function (r) { return r[0] <= t; }).slice(-5).reverse();
+      var mine = focus.links.filter(function (l) { return l.from <= t; }).sort(function (a, b) { return (b.value || 0) - (a.value || 0) || (b.b ? 1 : 0) - (a.b ? 1 : 0); });
+      mine.slice(0, 7).forEach(function (l) {
+        var share = l.value ? ", " + +(l.value * 100).toFixed(1) + "% of " + (l.kind === "customer" ? "revenue" : "purchases") : "";
+        fact = row(list, "fact new", "");
+        row(fact, "say", l.a === focus ? l.other + " is a " + l.kind + share + "." : l.a.name + " names it as a " + l.kind + share + ".");
+        row(fact, "src", l.form + " · public " + fmt(l.from)); row(fact, "quote", "“" + (l.quote.length > 190 ? l.quote.slice(0, l.quote.lastIndexOf(" ", 190)) + " …" : l.quote) + "”");
+      });
+      if (mine.length > 7) row(list, "none", "and " + (mine.length - 7) + " more named customers and suppliers");
+      var seen = focus.reports.filter(function (r) { return r[0] <= t; }).slice(mine.length ? -2 : -5).reverse();
       seen.forEach(function (r, i) { fact = row(list, "fact" + (t - r[0] < 6 ? " new" : ""), ""); row(fact, "say", (r[1] ? "Annual report" : "Quarterly report") + (i ? "" : ", the latest")); row(fact, "src", (r[1] ? "10-K" : "10-Q") + " · public " + fmt(r[0])); });
       if (!seen.length) row(list, "none", "No report from it is public yet on this date.");
     }

@@ -2,9 +2,12 @@
 
 Every value is public record: index membership by month and the list of documents from the filings dataset
 (https://data.statedlabs.com), and each company's name, industry code and annual revenue from the SEC. Nothing
-is invented, and nothing here is read by a model. Run it from a filings-text checkout's environment:
+is invented. Run it from a filings-text checkout's environment:
 
     python map_data.py /path/to/filings-text/universe/russell1000.json /path/to/cache
+
+The links between companies are the one part a model read: map-links-read.json holds each customer and supplier
+a feature run found named in a company's annual report, with the passage that names it, and is joined in here.
 
 It needs pyarrow, and it asks the SEC for about 1,700 small files the first time; the cache folder keeps them.
 """
@@ -152,6 +155,7 @@ def main(universe, cache):
             "name": record.get("name") or latest["name"], "sic": record.get("sicDescription") or "", "sector": sector(record.get("sic")),
             "spans": spans, "sizes": sizes, "peak": max(known, default=4),
             "annual": [d for d, annual in filed if annual], "quarterly": [d for d, annual in filed if not annual],
+            "ciks": sorted(group["ciks"]),
         })
 
     # Each sector is a disc big enough for every company it ever held; discs are pushed apart until none overlap.
@@ -196,6 +200,13 @@ def main(universe, cache):
         "sectors": [[SECTORS[n], round(d[0]), round(d[1]), round(d[2])] for n, d in enumerate(discs)],
         "companies": [[c["name"], c["sic"], c["sector"], c["x"], c["y"], c["spans"], c["sizes"], gaps(c["annual"]), gaps(c["quarterly"])] for c in companies],
     }
+    # Links are what a feature run read from annual reports: a file of them, exported from a research folder, is
+    # joined to the companies by SEC number. A link whose other end is not on the map keeps that end's name.
+    links = Path(__file__).with_name("map-links-read.json")
+    if links.exists():
+        place = {cik: at for at, company in enumerate(companies) for cik in company["ciks"]}
+        out["links"] = [[place[l["subject_cik"]], place.get(l["other_cik"], l["other"]), l["kind"], l["value"], day(datetime.date.fromisoformat(l["filed"])),
+                         l["form"], l["quote"], l["url"]] for l in json.loads(links.read_text()) if l["subject_cik"] in place]
     target = Path(__file__).with_name("map-data.json")
     target.write_text(json.dumps(out, separators=(",", ":")))
     print(len(companies), "companies,", sum(len(c["annual"]) + len(c["quarterly"]) for c in companies), "reports,", target.stat().st_size, "bytes, through", through)
