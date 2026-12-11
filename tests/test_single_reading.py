@@ -133,6 +133,16 @@ class SingleReadingTests(unittest.TestCase):
         self.assertTrue(result.done, result.detail)
         self.assertEqual(self.mix("2024-03-31"), ({"power generation": 0.6001, "retail electricity": 0.4}, [1]))
 
+    def test_a_subject_with_no_counted_document_yet_gets_an_unknown_value_without_a_request(self):
+        with RecordStore(self.path) as db:
+            other = db.create("Entity", text="Newco", author_id="setup").id
+        harness, seen = Answers(), []
+        run_features(self.path, ["business_mix"], [other], harness=harness, end="2024-06-30", reading="single",
+                     forms=("10-K",), on_result=seen.append)
+        self.assertEqual(([r.done for r in seen], harness.prompts), ([True, True], []))
+        with RecordStore(self.path, as_of="2024-06-30", read_only=True) as db:
+            self.assertEqual([v["value"] for v in db.feature_values("business_mix").values], [None])
+
     def test_a_member_of_zero_writes_nothing(self):
         (result,) = self.run_single(Answers({"members": [
             {"member": "power generation", "value": 0.0, "quote": "power generation was 60% of revenue"}]}))

@@ -245,7 +245,10 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
             with RecordStore(db_path, as_of=day) as db:
                 document = single_reading.newest_document(db, subject_id, forms, items)
                 if document is None:
-                    raise ValueError("no document about the subject that this run counts is visible")
+                    # Nothing to read yet is a reading too: the value is unknown as of this date.
+                    notes.append(single_reading.write(db, definition, subject_id, None, (),
+                                                      single_reading.nothing(definition), author))
+                    continue
                 passages = single_reading.excerpt(db, document.id, questions or single_reading.question(definition))
             if not passages:
                 raise ValueError(f"no passage of {document.id} could be read")
