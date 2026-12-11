@@ -1,14 +1,19 @@
 from contextlib import redirect_stdout
 from datetime import date, datetime
+from hashlib import sha256
 import io
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from uuid import NAMESPACE_URL, uuid5
 
-from stated import RecordStore
+from stated import LayerWriter, RecordStore
 from stated.cli import main
+from stated.features import derive
+from stated.map_release import build
+from stated.pull import pull
 from stated.releases import read_release
 from stated.ui.server import App
 
@@ -125,6 +130,90 @@ class ReleaseTests(unittest.TestCase):
         fixture(self.folder, GROWTH, [row, row])
         with self.assertRaisesRegex(ValueError, "duplicated"):
             read_release(self.folder, cik=PG)
+
+
+class MapReleaseTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.dict("os.environ", {"STATED_SERVICE": "0", "STATED_FETCH": ""}))
+        self.base = self.folder / "base.sqlite"
+        self.catalog = self.folder / "catalog.sqlite"
+        self.output = self.folder / "candidate"
+        self.batches = []
+        writers = [LayerWriter(path, name="base", version="1", author_id="test", catalog=path == self.catalog)
+                   for path in (self.base, self.catalog)]
+        for feature, row in ((GROWTH, growth()), (MIX, mix())):
+            folder = self.folder / feature
+            folder.mkdir()
+            fixture(folder, feature, [row])
+            self.batches.append((folder, row["cik"]))
+            company = str(uuid5(NAMESPACE_URL, row["cik"]))
+            body = bytearray(b" " * max(item["end_byte"] for item in row["evidence"]))
+            for item in row["evidence"]:
+                body[item["start_byte"]:item["end_byte"]] = item["quote"].encode()
+            entry = row["evidence"][0]
+            for writer in writers:
+                writer.entity(company, feature, {"cik": row["cik"]})
+                writer.source(str(uuid5(NAMESPACE_URL, entry["source"])), "Report", body.decode(), about=[company],
+                              attributes={"cik": row["cik"], "url": entry["source"], "accession": entry["accession"],
+                                          "published": entry["accepted"], "form": entry["form"], "document": entry["document"]})
+        for writer in writers:
+            writer.seal()
+
+    def reader(self, name):
+        path = self.folder / name
+        path.write_bytes(self.catalog.read_bytes())
+        store = self.enterContext(RecordStore(path))
+        store.start_own_layer()
+        return store
+
+    def test_incremental_and_fresh_map_agree_over_a_catalog_and_keep_a_personal_formula(self):
+        manifest = build(self.base, self.output, self.batches)
+        self.assertIn(f"{GROWTH}:{PG} {MIX}:{DISNEY}", (self.output / "BUILD.md").read_text())
+        first, second = manifest["versions"]
+        self.assertEqual(second["follows"], first["version"])
+        self.assertEqual(second["coverage"]["members"], 3)
+        self.assertEqual(manifest["base"]["references"], 4)
+        self.assertEqual(first["records"] + second["records"], manifest["latest"]["records"])
+        for item in (first, second, manifest["latest"]):
+            body = (self.output / item["file"]).read_bytes()
+            self.assertEqual((len(body), sha256(body).hexdigest()), (item["bytes"], item["sha256"]))
+        reader = self.reader("reader.sqlite")
+        reader.attach_layer(self.output / first["file"])
+        reader.define_feature(author_id="user", key="percent", type="number", instructions="Growth in percent.",
+                              formula=GROWTH + " * 100")
+        with RecordStore(self.folder / "reader.sqlite", as_of=growth()["date"]) as dated:
+            derive(dated, str(uuid5(NAMESPACE_URL, PG)), author_id="user")
+        mine, = reader.feature_values("percent").values
+        self.assertEqual(mine["value"], 4)
+
+        def fetch(request, timeout):
+            return (self.output / request.selector.lstrip("/")).open("rb")
+
+        result = pull(reader, "https://local.test/", open_url=fetch)
+        self.assertEqual(result.version, second["version"])
+        self.assertEqual(result.applied[0].records["added"], second["records"])
+        self.assertEqual(pull(reader, "https://local.test/", open_url=fetch).applied, [])
+        self.assertEqual(reader.feature_values("percent").values, (mine,))
+        fresh = self.reader("fresh.sqlite")
+        fresh.attach_layer(self.output / manifest["latest"]["file"])
+        for feature in (GROWTH, MIX, GROWTH + "_basis"):
+            self.assertEqual(reader.read_feature(feature), fresh.read_feature(feature))
+            self.assertEqual(reader.feature_values(feature), fresh.feature_values(feature))
+
+    def test_failed_build_leaves_no_release_and_an_existing_release_is_preserved(self):
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            build(self.base, self.output, self.batches * 2)
+        self.assertFalse(self.output.exists())
+        with RecordStore(self.folder / "mine.sqlite", layer="map") as store:
+            store.attach_layer(self.base)
+            store.create("Entity", text="Personal", author_id="user")
+        with self.assertRaisesRegex(ValueError, "clean catalog"):
+            build(self.folder / "mine.sqlite", self.output, self.batches)
+        self.assertFalse(self.output.exists())
+        self.output.mkdir()
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            build(self.base, self.output, self.batches)
 
 
 class ImportReleaseTests(unittest.TestCase):
