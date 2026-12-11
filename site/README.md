@@ -13,3 +13,5 @@ The icons sit beside it. `favicon.svg` and `favicon.ico` (16, 32 and 48 px) use 
 `robots.txt` lets every crawler and agent read the whole site, and `sitemap.xml` names its three pages. The file is there so a fetcher that asks for it first gets a plain yes; without it the host answers that request with an error now and then, which a careful fetcher takes as a no.
 
 The companies, filings and values in the page's examples are illustrative.
+
+`search/index.html` is the Search page, at `/search/`: the open search API of the base layer's service. Its example is a real question asked of the service as of two dates, with one sentence from each passage shown; redo it from the service if the example is changed.
