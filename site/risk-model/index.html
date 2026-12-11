@@ -211,6 +211,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
 .steps { margin: 14px 0 0; padding-left: 1.3em; }
 .steps li { padding-left: 4px; }
 </style>
+<link rel="stylesheet" href="../risk-map.css">
 </head>
 <body>
 <header class="hero">
@@ -306,6 +307,12 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
   </article>
 </section>
 
+<section class="part" id="map" style="max-width: 1400px">
+  <p class="label">The forecast as a map</p>
+  <p class="statement">Each company sits near the ones its stock is forecast to move with. A line's color says what accounts for the tie. <span class="quiet">Where nothing does, the documents have something left to explain.</span></p>
+  <div class="rm" data-src="../risk-map/" data-rows="14" style="margin-top: clamp(32px, 4vw, 48px)"></div>
+</section>
+
 <section class="part" id="every">
   <p class="label">Good to know</p>
 
@@ -361,5 +368,6 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
 function unfold() { var el = location.hash && document.getElementById(location.hash.slice(1)); if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView(); } }
 addEventListener("hashchange", unfold); unfold();
 </script>
+<script src="../risk-map.js" defer></script>
 </body>
 </html>
