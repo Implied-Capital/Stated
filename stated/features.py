@@ -122,6 +122,7 @@ class FeatureSeries:
     subject: str
     points: tuple[SeriesPoint, ...]  # Every value about the subject in date order, later versions of a date last.
     checks: tuple[str, ...]  # The dates a check found the latest value still held.
+    members: tuple = ()  # When the value is a set's head: the relationships standing about the subject under it.
 
 
 @dataclass(frozen=True)
@@ -695,7 +696,10 @@ def series(store, feature: str, subject_id: str) -> FeatureSeries:
            JOIN links a ON a.from_key = v.record_key WHERE json_extract(v.attributes, '$.feature') = ?
            AND a.relation = 'about' AND a.to_key = ? AND (? IS NULL OR c.as_of <= ?) ORDER BY c.as_of""",
         (definition.id, store._record_key(subject.id), store.as_of, store.as_of)))
-    return FeatureSeries(definition, subject.id, subject.text, points, checks)
+    from .relationships import standing
+    members = tuple(r for r in standing(store, subject.id, limit=10000)
+                    if r.set == definition.id and r.subject_id == subject.id)
+    return FeatureSeries(definition, subject.id, subject.text, points, checks, members)
 
 
 def _values(store, feature_id: str):
