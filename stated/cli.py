@@ -209,7 +209,7 @@ def _parser():
                           help="author_id for the values written (default: derive-features).")
     table = command("feature-table", "feature_table",
                     "Write the daily feature table as CSV: one row per subject and date, each feature's latest value "
-                    "dated by then, the date it was dated and the latest date it was read.")
+                    "dated by then, when it changed, when it was checked and when its evidence became available (UTC).")
     table.add_argument("--feature", dest="features", action="append", metavar="KEY",
                        help="A feature by key or definition ID; repeatable (default: every current definition).")
     table.add_argument("--subject", dest="subject_ids", action="append", metavar="ENTITY_ID")

@@ -624,7 +624,7 @@ class RecordStore:
     def feature_table(self, features: Iterable[str] | None = None, subject_ids: Iterable[str] | None = None, *,
                       start: str, end: str | None = None, every: str = "day") -> "FeatureTable":
         """One row per subject and date, every day or weekday from `start` to `end`: each feature's latest
-        value dated by then, the date it was dated (when it last changed) and the latest date it was read."""
+        value dated by then, its change and check dates and the UTC availability of its evidence, if known."""
         from .features import table
         return table(self, features, subject_ids, start=start, end=end, every=every)
 

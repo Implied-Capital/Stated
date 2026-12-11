@@ -125,8 +125,11 @@ def run_turn(store: ThreadStore, turn_id: int, *, db_path: str | Path, harness) 
     db_path = Path(db_path).resolve()
     with store._db() as db:
         turn = db.execute("SELECT * FROM turns WHERE id = ?", (turn_id,)).fetchone()
-        earlier = db.execute("SELECT question, answer FROM turns WHERE thread_id = ? AND id < ? AND status = 'done' "
-                             "ORDER BY id", (turn["thread_id"], turn_id)).fetchall()
+        # An answer can reveal later events even when none of its citations survive the new cutoff.
+        # IS matches two unrestricted turns (NULL) as well as two copies of the same date.
+        earlier = db.execute("SELECT question, answer FROM turns WHERE thread_id = ? AND id < ? "
+                             "AND status = 'done' AND as_of IS ? ORDER BY id",
+                             (turn["thread_id"], turn_id, turn["as_of"])).fetchall()
     env = {key: value for key, value in os.environ.items() if key != "STATED_AS_OF"} | {
         "STATED_DB": str(db_path), "STATED_READ_ONLY": "1", "STATED_FETCH": "0",
         "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}"}

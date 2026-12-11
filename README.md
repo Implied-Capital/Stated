@@ -64,7 +64,7 @@ The [CLI guide](docs/cli.md#serving-a-database) lists the service's requests, an
 
 ## Ask a question
 
-The app's Ask view takes a question, an optional date and how long to spend: one minute or five. One session of your agent answers it from the graph and its documents. The session only reads: it writes nothing to the graph and does not use the web, and with a date it sees what could be seen on that date. Its answer is a short document whose every source is a record or a document's own words, checked before it is shown, and each source opens to what it rests on. Questions and answers are kept in a file of the app's own beside the database, never in the graph. A session uses your agent's own login, so it counts against your plan there.
+The app's Ask view takes a question, an optional date and how long to spend: one minute or five. One session of your agent answers it from the graph and its documents. The session only reads: it writes nothing to the graph and does not use the web, and with a date it sees what could be seen on that date. Its answer is a short document whose every source is a record or a document's own words, checked before it is shown, and each source opens to what it rests on. Follow-ups use only earlier questions and answers with the same cutoff. Questions without a cutoff share context only with other unrestricted questions in the thread. Questions and answers are kept in a file of the app's own beside the database, never in the graph. A session uses your agent's own login, so it counts against your plan there.
 
 ## Build features
 
@@ -89,7 +89,7 @@ stated feature-table --from 2021-01-04 --feature uninsured_share --out features.
 - **Schedule** when a value is due for each subject: every day, weekday, week, month or quarter.
 - **Run** the due dates. For each subject, in date order, a fresh session of your own Claude Code or Codex opens at that date's cutoff with the web off. Stated shows it only the sources published by then, and it writes the value linked to the evidence it rests on, or confirms the last one still holds. A value with no new document about the subject since it was last read is confirmed without a session, so runs follow the flow of documents rather than the calendar. Subjects run in parallel, and a stopped run picks up where it left off when you run it again. Codex's sandbox can still read files on disk, so keep later documents out of its reach.
 - **Derive** features that are formulas over other features; Stated computes them, never an agent.
-- **Export** the daily table: one row per subject and day, each feature's value, the date it last changed and the date it was last checked.
+- **Export** the daily table: one row per subject and day, each feature's value, the date it last changed, the date it was last checked and the UTC time its latest supporting evidence became available (`KEY_available`, blank when unknown).
 
 Values come from three kinds of feature: **agentic**, read by an agent at the cutoff; **imported**, taken by code from a dated table of structured data such as XBRL financials; and **derived**, computed by formula. A fundamental model is built from them, with agentic and imported inputs and derived outputs. The [feature guide](docs/features.md#kinds-of-features) covers each, and what is built so far.
 

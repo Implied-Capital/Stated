@@ -8,6 +8,7 @@ import unittest
 
 from stated import RecordStore
 from stated.cli import main
+from stated.features import derive
 
 
 class FeatureTableTests(unittest.TestCase):
@@ -68,15 +69,15 @@ class FeatureTableTests(unittest.TestCase):
         self.value("2023-01-06", self.share, 0.6)
         with RecordStore(self.path) as db:
             table = db.feature_table(start="2023-01-02", end="2023-01-09", every="weekday")
-            self.assertEqual(table.columns, ("subject_id", "subject", "date", "cut", "cut_as_of", "cut_checked",
-                                             "share", "share_as_of", "share_checked"))
+            self.assertEqual(table.columns, ("subject_id", "subject", "date", "cut", "cut_as_of", "cut_checked", "cut_available",
+                                             "share", "share_as_of", "share_checked", "share_available"))
             self.assertEqual([row[2:] for row in table.rows], [
-                ("2023-01-02", None, None, None, None, None, None),
-                ("2023-01-03", None, None, None, 0.4, "2023-01-03", "2023-01-03"),
-                ("2023-01-04", None, None, None, 0.4, "2023-01-03", "2023-01-03"),
-                ("2023-01-05", True, "2023-01-05", "2023-01-05", 0.4, "2023-01-03", "2023-01-05"),
-                ("2023-01-06", True, "2023-01-05", "2023-01-05", 0.6, "2023-01-06", "2023-01-06"),
-                ("2023-01-09", True, "2023-01-05", "2023-01-05", 0.6, "2023-01-06", "2023-01-06")])
+                ("2023-01-02", None, None, None, None, None, None, None, None),
+                ("2023-01-03", None, None, None, None, 0.4, "2023-01-03", "2023-01-03", None),
+                ("2023-01-04", None, None, None, None, 0.4, "2023-01-03", "2023-01-03", None),
+                ("2023-01-05", True, "2023-01-05", "2023-01-05", None, 0.4, "2023-01-03", "2023-01-05", None),
+                ("2023-01-06", True, "2023-01-05", "2023-01-05", None, 0.6, "2023-01-06", "2023-01-06", None),
+                ("2023-01-09", True, "2023-01-05", "2023-01-05", None, 0.6, "2023-01-06", "2023-01-06", None)])
             self.assertEqual(len(db.feature_table(["share"], [self.bank], start="2023-01-01", end="2023-01-09").rows), 9)
             self.assertEqual([(r.date, r.values) for r in db.state_rows(start="2023-01-01", end="2023-01-09")],
                              [("2023-01-03", {"share": 0.4}), ("2023-01-05", {"share": 0.4, "cut": True}),
@@ -87,9 +88,53 @@ class FeatureTableTests(unittest.TestCase):
                     db.feature_table(**{"start": "2023-01-02", **options})
         with RecordStore(self.path, as_of="2023-01-05") as then:
             self.assertEqual(then.feature_table(["share"], start="2023-01-05").rows[0][3:],
-                             (0.4, "2023-01-03", "2023-01-05"))
+                             (0.4, "2023-01-03", "2023-01-05", None))
             with self.assertRaisesRegex(ValueError, "after the cutoff"):
                 then.feature_table(start="2023-01-05", end="2023-01-06")
+
+    def test_availability_follows_evidence_and_survives_a_confirmation(self):
+        with RecordStore(self.path) as db:
+            release, filing = [db.ingest_source(description="Results", document_text=f"{stamp} Four percent.", author_id="setup",
+                                                attributes={"published": stamp}).id for stamp in
+                               ("2026-10-22T11:02:49Z", "2026-10-22T16:10:33-04:00")]
+            db.define_feature(author_id="r", key="percent", type="number", instructions="Share in percent.",
+                              formula="share * 100")
+        with RecordStore(self.path, as_of="2026-10-22") as db:
+            records = db.contribute(author_id="agent", records=[
+                {"ref": "fact", "kind": "Finding", "text": "Four percent.",
+                 "citations": [{"source_id": filing, "quote": "Four percent."}]},
+                {"ref": "v", "kind": "Variable", "text": "Share", "attributes": {
+                    "key": "share", "feature": self.share.id, "value": 0.04},
+                 "citations": [{"source_id": release, "quote": "Four percent."}]}],
+                links=[{"from_id": "v", "to_id": self.bank, "relation": "about"},
+                       {"from_id": "v", "to_id": "fact", "relation": "depends_on"}]).records
+            derive(db, self.bank, author_id="formula")
+        with RecordStore(self.path, as_of="2026-10-23") as db:
+            db.confirm_value(records["v"].id, author_id="agent")
+        self.value("2026-10-24", self.share, 0.03)
+        with RecordStore(self.path, as_of="2026-10-23", read_only=True) as db:
+            table = db.feature_table(["share", "percent"], start="2026-10-21")
+            rows = [dict(zip(table.columns, row)) for row in table.rows]
+            for row in rows[1:]:
+                self.assertEqual(row["share_available"], "2026-10-22T20:10:33Z")
+                self.assertEqual(row["percent_available"], row["share_available"])
+            self.assertEqual(rows[-1]["share_as_of"], "2026-10-22")
+            self.assertEqual(rows[-1]["share_checked"], "2026-10-23")
+        with RecordStore(self.path) as db:
+            self.assertIsNone(db.feature_table(["share"], start="2026-10-24", end="2026-10-24").rows[0][-1])
+
+    def test_a_release_without_a_precise_time_leaves_availability_unknown(self):
+        for stamp in ("2023-01-02", "2023-01-02T10:00:00", "2023-01-02Tbad"):
+            with self.subTest(stamp=stamp), RecordStore(self.path, as_of="2023-01-03") as db:
+                subject = db.create("Entity", text="Company", author_id="setup")
+                releases = [db.ingest_source(description="Filing", document_text="Sales", allow_duplicate=True, author_id="setup",
+                                             attributes={"published": time}).id
+                            for time in ("2023-01-02T09:00:00Z", stamp)]
+                db.contribute(author_id="agent", records=[{"ref": "v", "kind": "Variable", "text": "Share",
+                    "attributes": {"key": "share", "feature": self.share.id, "value": 0.4},
+                    "citations": [{"source_id": s, "quote": "Sales"} for s in releases]}],
+                    links=[{"from_id": "v", "to_id": subject.id, "relation": "about"}])
+                self.assertIsNone(db.feature_table(["share"], [subject.id], start="2023-01-03").rows[0][-1])
 
     def test_coverage_subjects_and_series_read_each_value_with_when_it_was_dated_and_read(self):
         with RecordStore(self.path) as db:
@@ -136,7 +181,13 @@ class FeatureTableTests(unittest.TestCase):
             self.assertEqual(len(db.feature_subjects(self.share.id).subjects), 2)
 
     def test_cli_writes_the_table_as_csv(self):
-        self.value("2023-01-03", self.cut, False)
+        with RecordStore(self.path, as_of="2023-01-03") as db:
+            source = db.ingest_source(description="Page", document_text="No cut.", author_id="setup",
+                attributes={"published": "2023-01-02T09:00:00Z", "retrieved_at": "2023-01-03T10:30:00Z"})
+            db.contribute(author_id="agent", records=[{"ref": "v", "kind": "Variable", "text": "No cut.",
+                "attributes": {"key": "cut", "feature": self.cut.id, "value": False},
+                "citations": [{"source_id": source.id, "quote": "No cut."}]}],
+                links=[{"from_id": "v", "to_id": self.bank, "relation": "about"}])
         out = self.path.with_name("table.csv")
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
@@ -145,9 +196,9 @@ class FeatureTableTests(unittest.TestCase):
         self.assertEqual(json.loads(printed.getvalue())["rows"], 2)
         with open(out, newline="", encoding="utf-8") as file:
             rows = list(csv.reader(file))
-        self.assertEqual(rows, [["subject_id", "subject", "date", "cut", "cut_as_of", "cut_checked"],
-                                [self.bank, "Bank", "2023-01-02", "", "", ""],
-                                [self.bank, "Bank", "2023-01-03", "false", "2023-01-03", "2023-01-03"]])
+        self.assertEqual(rows, [["subject_id", "subject", "date", "cut", "cut_as_of", "cut_checked", "cut_available"],
+                                [self.bank, "Bank", "2023-01-02", "", "", "", ""],
+                                [self.bank, "Bank", "2023-01-03", "false", "2023-01-03", "2023-01-03", "2023-01-03T10:30:00Z"]])
 
 
 if __name__ == "__main__":
