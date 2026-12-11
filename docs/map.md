@@ -1,10 +1,24 @@
 # The map: relationships and features whose value is a set
 
-**This is a design. Nothing on this page is built.** It says how the map will be stored and written, so that the code for it can be reviewed against one page. The [feature guide](features.md) describes what exists.
+**This is a design, built in part.** It says how the map is stored and written, so that the code for it can be reviewed against one page. Built so far: a relationship with a record at its other end, its checks, and `stated relationships`. Not built: sets, a member on a closed list, `stated members`, the map layer and the single reading. The [feature guide](features.md) describes the rest of what exists.
 
 The map is what feature runs write and the other parts read: companies, what they sell and who they deal with, each relationship dated and tied to the passage it rests on. Two things are missing for it today. A link between two records holds a relation and an explanation, with no quantity, no end and no citation. And a feature writes one value for a subject and a date, where a company's business mix or its named customers are many values with one date.
 
 Both are settled here without changing the database format, which the published base layer is pinned to.
+
+A relationship is written like any Variable, in one `stated contribute` at a cutoff:
+
+```json
+{"author_id": "agent",
+ "records": [{"ref": "r", "kind": "Variable", "text": "Borealis Motors is named as a customer, at 31% of revenue.",
+   "attributes": {"set": "DEFINITION_ID", "kind": "customer", "key": "customer:BUYER_ID",
+                  "value": 0.31, "units": "share of revenue"},
+   "citations": [{"source_id": "SOURCE_ID", "quote": "Borealis Motors accounted for 31% of net sales"}]}],
+ "links": [{"from_id": "r", "to_id": "SUBJECT_ID", "relation": "about"},
+           {"from_id": "r", "to_id": "BUYER_ID", "relation": "with"}]}
+```
+
+A later `stated patch` of its `value` writes a new version, and a patch with `"retired": true` ends it.
 
 ## A relationship is a Variable
 

@@ -114,6 +114,10 @@ def _parser():
                       help="Maximum links followed from any one record.")
     walk.add_argument("--full", action="store_true", help="Return complete records instead of previews.")
     command("relations", "relation_usage", "Count links by relation and the record kinds they connect.")
+    held = command("relationships", "relationships", "List the relationships standing for an Entity as of the "
+                   "cutoff: those it is the subject of and those linked `with` it.", "entity_id")
+    held.add_argument("--kind", help="Only relationships of this kind, such as customer.")
+    held.add_argument("--limit", type=int, default=200)
     check = command("check-model", "check_model",
                     "Evaluate each formula from stored values and compare: a Model's outputs, an Entity's features, "
                     "or one feature Variable against what it depends on.", "model_id")
@@ -443,13 +447,13 @@ def _compact(db, method, result, options):
 # Every result is a JSON object; collections sit under a named key so parsers can rely on one shape.
 # The store methods a read-only session may call: each reads the graph or its documents and writes nothing.
 READS = frozenset({"layers", "read", "read_link", "search_records", "search_documents", "list_records", "list_links",
-                   "connections", "sources_about", "expand", "relation_usage", "cited_by", "read_source_text",
+                   "connections", "sources_about", "expand", "relation_usage", "relationships", "cited_by", "read_source_text",
                    "locate_source_text", "read_document_context", "check_model", "state_rows", "read_feature",
                    "list_features", "feature_values", "pending_work", "check_answer"})
 
 LIST_KEYS = {"search_records": "records", "search_documents": "excerpts", "locate_source_text": "matches",
              "state_rows": "rows", "list_features": "features",
-             "relation_usage": "relations", "layers": "layers"}
+             "relation_usage": "relations", "relationships": "relationships", "layers": "layers"}
 
 
 def _shape(method, result):
