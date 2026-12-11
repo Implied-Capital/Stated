@@ -45,7 +45,7 @@ for skill in ("answer", "feature-design", "model", "research", "state"):
     assert (SKILLS / f"stated-{skill}" / "SKILL.md").read_text(encoding="utf-8").strip(), skill
 PY
 
-uv pip install "${wheel[0]}[cli,index,evaluation]"
+uv pip install "${wheel[0]}[cli,index,evaluation,published]"
 uv pip check
-python -I -c 'import faiss, numpy, pypdf, scipy, tiktoken'
+python -I -c 'import faiss, numpy, pypdf, pyarrow.parquet, scipy, tiktoken'
 python -m unittest discover -s tests -v
