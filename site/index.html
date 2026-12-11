@@ -15,8 +15,8 @@
 html, body { margin: 0; }
 [hidden] { display: none !important; }
 /* Layout: quiet and premium. An inset, rounded hero panel whose "photograph" is a slow wall of disclosure text,
-   phrases lighting up as they are read; a floating glass nav; then one dark, pinned story in which a feature is answered for
-   one company on one date and the camera pulls back to the whole dataset.
+   phrases lighting up as they are read; a floating glass nav; then the map, and one panel
+   with a tab for each part.
    One sans at regular weight carries everything; mono only for values. Colour is nearly absent. */
 :root {
   --bg: #FFFFFF;
@@ -155,17 +155,6 @@ h1 {
 .btn-glass:hover { background: var(--btn2-hover); }
 .btn svg { width: 18px; height: 18px; fill: currentColor; }
 
-/* ---------- The dark panel the story sits in ---------- */
-.on-dark {
-  --bg: #0D1016; --fg: #F2F3F5; --muted: #A0A6B0; --faint: #6F7682; --rule: #232835;
-  --hl-strong: rgba(160, 130, 255, 0.38); --accent: #A98BFF;
-  --up-bg: rgba(160, 130, 255, 0.2); --up-ink: #D0C0FF; --down-bg: rgba(240, 150, 70, 0.18); --down-ink: #F4BB87;
-  --flat-bg: rgba(255, 255, 255, 0.07); --flat-ink: #BFC3CA;
-  color-scheme: dark; background: var(--bg); color: var(--fg);
-}
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .on-dark { --bg: #151924; } }
-:root[data-theme="dark"] .on-dark { --bg: #151924; }
-
 /* ---------- Closing panel and footer ---------- */
 .closing { height: auto; min-height: 480px; }
 .closing .hero-copy { padding: 88px 20px; }
@@ -189,12 +178,9 @@ mark {
 }
 mark.on { background-size: 100% 100%; }
 
-/* ---------- Thesis statements ---------- */
-.thesis { padding: clamp(72px, 9vw, 136px) clamp(4px, 3vw, 40px); border-top: 1px solid var(--rule); }
-.thesis-inner { max-width: 1160px; margin: 0 auto; }
-.thesis .label { text-align: left; margin-bottom: clamp(20px, 2.4vw, 28px); }
+/* ---------- The opening statement of the map section ---------- */
 .statement {
-  margin: 0; max-width: 23em;
+  margin: 0; max-width: 24em;
   font-size: clamp(1.75rem, 3.3vw, 3rem); font-weight: 400; line-height: 1.24; letter-spacing: -0.028em;
   text-wrap: pretty;
 }
@@ -207,9 +193,9 @@ mark.on { background-size: 100% 100%; }
 .sec .label { text-align: left; margin-bottom: clamp(20px, 2.4vw, 28px); }
 .sec h2 { margin: 0; font-size: clamp(2.2rem, 4.4vw, 3.75rem); font-weight: 400; line-height: 1.04; letter-spacing: -0.04em; text-wrap: balance; }
 .duo { display: grid; gap: 40px 72px; align-items: center; }
-@media (min-width: 960px) { .duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); } .duo.flip > .sec-copy { order: 2; } }
+@media (min-width: 960px) { .duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); } }
+.map-duo { margin-top: clamp(48px, 6vw, 80px); }
 .sec-copy { display: grid; gap: 18px; }
-.sec-copy h2 { margin-bottom: 10px; }
 .sec-copy p { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; max-width: 31rem; }
 .sec-copy b { color: var(--fg); font-weight: 500; }
 
@@ -230,14 +216,36 @@ mark.on { background-size: 100% 100%; }
 .mix i { display: block; height: 6px; border-radius: 3px; background: var(--hl-strong); width: calc(var(--w) * 100%); }
 .mix span:nth-child(3n) { font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
 
-.parts { list-style: none; margin: clamp(40px, 5vw, 64px) 0 0; padding: 0; border-top: 1px solid var(--rule); }
-.parts a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 32px; align-items: baseline; padding: 22px 0; border-bottom: 1px solid var(--rule); text-decoration: none; }
-@media (min-width: 760px) { .parts a { grid-template-columns: 13rem minmax(0, 1fr) auto; } }
-.parts .n { font-size: clamp(1.3rem, 1.9vw, 1.6rem); letter-spacing: -0.025em; }
-.parts .d { color: var(--muted); font-size: 1.0625rem; line-height: 1.5; max-width: 40rem; }
-.parts .go { font: 12.5px var(--mono); color: var(--faint); transition: color 160ms ease, transform 160ms ease; }
-.parts a:hover .go { color: var(--accent); transform: translateX(3px); }
-@media (max-width: 759px) { .parts .d { grid-column: 1 / -1; grid-row: 2; } }
+.tabs { display: flex; gap: 4px 36px; overflow-x: auto; margin-top: clamp(36px, 4.5vw, 56px); border-bottom: 1px solid var(--rule); }
+.tabs button { appearance: none; border: 0; background: none; cursor: pointer; padding: 0 0 16px; margin-bottom: -1px; border-bottom: 1px solid transparent; white-space: nowrap; font: 400 clamp(1.15rem, 1.6vw, 1.4rem) var(--sans); letter-spacing: -0.02em; color: var(--faint); transition: color 200ms ease, border-color 200ms ease; }
+.tabs button:hover { color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--fg); }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.panels { display: grid; margin-top: clamp(36px, 4.5vw, 56px); }
+.panel { grid-area: 1 / 1; visibility: hidden; opacity: 0; transform: translateY(8px); transition: opacity 300ms ease, transform 400ms cubic-bezier(.2,.7,.2,1), visibility 0s 300ms; }
+.panel.on { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+.panel h3 { margin: 0 0 6px; font-size: clamp(1.75rem, 2.8vw, 2.5rem); font-weight: 400; line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance; }
+.more { justify-self: start; margin-top: 6px; text-decoration: none; font-weight: 500; border-bottom: 1px solid var(--rule); padding-bottom: 2px; transition: border-color 160ms ease; }
+.more:hover { border-bottom-color: var(--fg); }
+@media (max-width: 959px) { .panel { display: none; } .panel.on { display: grid; } }
+
+.doc { margin: 0; padding: 18px 20px 20px; overflow-x: auto; font: 12.5px/1.6 var(--mono); color: var(--muted); }
+.doc b { font-weight: 500; color: var(--fg); }
+.hits { list-style: none; margin: 0; padding: 4px 20px; }
+.hits li { padding: 14px 0; border-bottom: 1px solid var(--win-rule); }
+.hits li:last-child { border-bottom: 0; }
+.hits .src { font: 11.5px var(--mono); color: var(--faint); }
+.hits .src b { font-weight: 500; color: var(--fg); }
+.hits p { margin: 6px 0 0; font-size: 0.9375rem; line-height: 1.5; }
+.hits mark { padding-block: 0; }
+.tbl { overflow-x: auto; }
+.tbl table { width: 100%; border-collapse: collapse; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
+.tbl th, .tbl td { padding: 11px 14px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--win-rule); }
+.tbl th:first-child, .tbl td:first-child { padding-left: 20px; }
+.tbl th { font-weight: 500; color: var(--muted); }
+.tbl .n { text-align: right; }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl tr.me td { background: var(--hl); }
 
 .early { display: block; width: 100%; height: auto; }
 .early text { font: 11.5px var(--mono); fill: var(--faint); }
@@ -265,108 +273,6 @@ mark.on { background-size: 100% 100%; }
 .split .n { text-align: right; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
 .split .why { grid-column: 2 / -1; font: 11.5px var(--mono); color: var(--faint); }
 .split li.none .k { color: var(--accent); }
-
-/* ---------- The story: one feature answered for one company on one date, then the camera pulls back to the whole dataset ---------- */
-.story { position: relative; height: 760vh; margin-top: 12px; border-radius: 24px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
-.story-pin {
-  position: sticky; top: 0; height: 100vh; height: 100svh; box-sizing: border-box;
-  padding: clamp(20px, 4vh, 40px) clamp(16px, 3vw, 48px);
-  display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: clamp(32px, 4vw, 64px);
-}
-.story-copy { align-self: center; display: grid; gap: 40px; }
-.story-copy .label { margin: 0; text-align: left; }
-.beats { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; border-left: 1px solid var(--rule); }
-.beats button { appearance: none; border: 0; background: none; cursor: pointer; text-align: left; padding: 6px 0 6px 16px; margin-left: -1px; border-left: 1px solid transparent; font: 400 0.875rem var(--sans); color: var(--faint); transition: color 300ms ease, border-color 300ms ease; }
-.beats button:hover { color: var(--muted); }
-.beats button[aria-current="step"] { color: var(--fg); border-left-color: var(--fg); }
-.beats button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.copies { display: grid; }
-.copy { grid-area: 1 / 1; display: grid; gap: 16px; align-content: start; opacity: 0; transform: translateY(12px); transition: opacity 450ms ease, transform 600ms cubic-bezier(.2,.7,.2,1); }
-.copy.on { opacity: 1; transform: none; }
-.copy h2 { margin: 0; font-size: clamp(1.75rem, 2.6vw, 2.5rem); font-weight: 400; line-height: 1.1; letter-spacing: -0.035em; text-wrap: balance; }
-.copy p { margin: 0; color: var(--muted); font-size: 1rem; line-height: 1.6; text-wrap: pretty; }
-.copy p b { color: var(--fg); font-weight: 500; }
-
-.view { position: relative; min-width: 0; min-height: 0; }
-#scene { position: absolute; top: 30px; bottom: 30px; left: 0; width: 100%; height: calc(100% - 60px); display: block; }
-.hud { position: absolute; inset: 0; pointer-events: none; font: 12px var(--mono); color: var(--faint); transition: opacity 300ms ease; }
-.hud span { position: absolute; max-width: 48%; }
-.hud b { font-weight: 500; color: var(--fg); font-variant-numeric: tabular-nums; }
-#hud-tl { left: 0; top: 0; }
-#hud-tr { right: 0; top: 0; text-align: right; }
-#hud-bl { left: 0; bottom: 0; }
-#hud-br { right: 0; bottom: 0; text-align: right; }
-
-.brief { position: absolute; left: 50%; top: 50%; width: min(600px, 100%); box-sizing: border-box; padding: 28px 32px; border-radius: 18px; background: rgba(255, 255, 255, 0.03); box-shadow: inset 0 0 0 1px var(--rule); transform: translate(-50%, -50%); }
-.brief-k { display: flex; justify-content: space-between; gap: 12px; font: 12px var(--mono); color: var(--faint); }
-.brief-text { margin: 16px 0 24px; min-height: 5.6em; font-size: clamp(1.2rem, 1.9vw, 1.6rem); line-height: 1.4; letter-spacing: -0.02em; text-wrap: pretty; }
-.caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; background: var(--accent); animation: caret 1s steps(1) infinite; }
-@keyframes caret { 50% { opacity: 0; } }
-.brief-meta { display: grid; grid-template-columns: auto 1fr; gap: 8px 24px; margin: 0; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 0.9375rem; }
-.brief-meta dt { font: 12px/1.8 var(--mono); color: var(--faint); }
-.brief-meta dd { margin: 0; }
-
-.ledger { position: absolute; left: 50%; top: 50%; width: min(720px, 100%); box-sizing: border-box; padding: 20px 24px 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.03); box-shadow: inset 0 0 0 1px var(--rule); transform: translate(-50%, -50%); overflow: hidden; visibility: hidden; }
-.lg-head, .lg-foot { display: flex; justify-content: space-between; gap: 12px; font: 12px var(--mono); color: var(--faint); }
-.lg-head { padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
-.lg-foot { padding-top: 14px; border-top: 1px solid var(--rule); }
-.lg-foot b { color: var(--fg); font-weight: 500; font-variant-numeric: tabular-nums; }
-.lg-rows { list-style: none; margin: 0; padding: 0; }
-.lg-row { box-sizing: border-box; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; padding: 11px 8px; margin: 0 -8px; border-bottom: 1px solid var(--rule); border-radius: 8px; transition: background-color 400ms ease; }
-.lg-row:last-child { border-bottom: 0; }
-.lg-row.hot { background: rgba(169, 139, 255, 0.08); }
-.lg-claim { grid-column: 1; margin: 0; font-size: 0.9375rem; line-height: 1.4; color: var(--muted); transition: color 400ms ease; }
-.lg-row.hot .lg-claim { color: var(--fg); }
-.lg-status { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-width: 9.5em; padding: 4px 10px; border-radius: 999px; box-sizing: border-box; text-align: center; font: 500 11.5px var(--mono); }
-.lg-status:empty { visibility: hidden; }
-.lg-status.ok { background: var(--up-bg); color: var(--up-ink); }
-.lg-status.no { background: var(--down-bg); color: var(--down-ink); }
-.lg-status.none { background: var(--flat-bg); color: var(--flat-ink); }
-.lg-tags { grid-column: 1; display: flex; align-items: center; gap: 6px; height: 18px; margin-top: 5px; overflow: hidden; white-space: nowrap; font: 11px var(--mono); color: var(--faint); }
-.lg-tag { display: none; align-items: center; gap: 7px; min-width: 0; }
-.lg-tag::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.lg-tag.no::before { background: var(--down-ink); }
-.lg-tag.on { display: inline-flex; }
-.lg-tag span { display: none; overflow: hidden; text-overflow: ellipsis; }
-.lg-tag.newest span { display: inline; animation: tag-in 450ms ease; }
-@keyframes tag-in { from { opacity: 0; transform: translateX(-4px); } }
-.lg-tint { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-.lg-lines { position: absolute; inset: 8%; display: grid; grid-template-rows: repeat(8, 1fr); align-items: center; opacity: 0; pointer-events: none; }
-.lg-lines i { display: block; height: 36%; background: rgba(255, 255, 255, 0.55); }
-.answer { position: absolute; left: 0; top: 0; padding: 0 0.25em; border-radius: 6px; line-height: 1.2; font: 500 40px/1.2 var(--mono); letter-spacing: -0.02em; color: var(--fg); white-space: nowrap; pointer-events: none; visibility: hidden; }
-
-.ft { position: absolute; left: 50%; top: 50%; width: min(680px, 100%); transform: translate(-50%, -50%); }
-.ft-head { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 12px; font: 12px var(--mono); color: var(--faint); }
-.ft-head b { color: var(--fg); font-weight: 500; }
-.ft-scroll { overflow-x: auto; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--rule); background: var(--bg); }
-.ft table { width: 100%; border-collapse: collapse; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
-.ft th, .ft td { padding: 10px 14px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--rule); }
-.ft th { font-weight: 500; color: var(--muted); }
-.ft .n { text-align: right; }
-.ft tbody tr:last-child td { border-bottom: 0; }
-.ft tr.more td { color: var(--faint); padding-block: 4px; }
-.ft tr.me td { background: rgba(169, 139, 255, 0.16); color: var(--fg); }
-
-@media (max-width: 999px) {
-  .story { height: 680vh; border-radius: 18px; }
-  .story-pin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 16px; padding: 20px 16px; }
-  .story-copy { align-self: start; gap: 0; }
-  .beats, .story-copy .label { display: none; }
-  .copy { gap: 8px; }
-  .copy h2 { font-size: 1.375rem; }
-  .copy p { font-size: 0.8125rem; line-height: 1.45; }
-  .hud { font-size: 10.5px; }
-  .brief { padding: 20px; }
-  .brief-text { font-size: 1.0625rem; }
-  .ledger { padding: 14px 14px 12px; }
-  .lg-head, .lg-foot { font-size: 10.5px; }
-  .lg-row { padding: 8px 6px; margin: 0 -6px; column-gap: 10px; }
-  .lg-claim { grid-column: 1 / -1; font-size: 0.75rem; line-height: 1.35; }
-  .lg-tags { grid-row: 2; height: 16px; margin-top: 4px; font-size: 10px; }
-  .lg-status { grid-column: 2; grid-row: 2; align-self: end; min-width: 0; padding: 2px 7px; font-size: 10px; }
-  .ft table { font-size: 11px; }
-  .ft th, .ft td { padding: 8px 10px; }
-}
 
 /* ---------- Backtests, on their own below the story ---------- */
 .scale { padding: clamp(72px, 9vw, 136px) clamp(4px, 3vw, 40px) clamp(56px, 7vw, 96px); border-top: 1px solid var(--rule); }
@@ -426,9 +332,7 @@ mark.on { background-size: 100% 100%; }
   .btn { padding: 16px 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  mark, .btn, .copy, .pit-doc, .pit-val, .lg-row, .lg-claim { transition: none; }
-  .lg-tag.newest span { animation: none; }
-  .caret { animation: none; }
+  mark, .btn, .pit-doc, .pit-val, .panel, .tabs button { transition: none; }
 }
 </style>
 </head>
@@ -465,23 +369,17 @@ mark.on { background-size: 100% 100%; }
 </header>
 
 
-<section class="thesis" aria-labelledby="locked">
-  <div class="thesis-inner">
-    <p class="label" id="locked">Locked in text</p>
-    <p class="statement">Systematic investing runs on numbers. But most of what is known about a company never becomes one: <mark>who it sells to</mark>, <mark>what it depends on</mark>, <mark>what it just changed</mark>. <span class="quiet">Sentiment scores and keyword counts capture how that language sounds, not what it says.</span> Until now, turning it into data took an analyst, reading one company at a time.</p>
-  </div>
-</section>
-
 <section class="sec" id="map" aria-labelledby="map-label">
-  <div class="sec-inner duo">
-    <div class="sec-copy">
-      <p class="label" id="map-label">The map</p>
-      <h2>Every company, as it stood on any date.</h2>
-      <p><b>What exists in the economy and how it is connected.</b> Companies, what they sell, who buys from them and who supplies them, who owns them, the deals they have pending and the dates on their calendar.</p>
-      <p><b>Every fact is dated and cited.</b> It carries the day it became public, the day it ended, and the sentence it rests on. Ask for the map as of any date and you get only what was known by then.</p>
-      <p><b>Agents write it as documents come out.</b> Each fact is recorded from what was public that day, so nothing on the map knows what happened next.</p>
-    </div>
-    <div class="card" role="img" aria-label="Illustrative: one company's record on the map as of 2024-08-06, with its sales mix, a named customer, a sole supplier, a holder, a pending acquisition and its next results date, each with the filing it comes from">
+  <div class="sec-inner">
+    <p class="label" id="map-label">The map</p>
+    <p class="statement">Systematic investing runs on numbers. But most of what is known about a company never becomes one: <mark>who it sells to</mark>, <mark>what it depends on</mark>, <mark>what it just changed</mark>. <span class="quiet">Sentiment scores and keyword counts capture how that language sounds, not what it says.</span> The map records what it says: every company, as it stood on any date.</p>
+    <div class="duo map-duo">
+      <div class="sec-copy">
+        <p><b>What exists in the economy and how it is connected.</b> Companies, what they sell, who buys from them and who supplies them, who owns them, the deals they have pending and the dates on their calendar.</p>
+        <p><b>Every fact is dated and cited.</b> It carries the day it became public, the day it ended, and the sentence it rests on. Ask for the map as of any date and you get only what was known by then.</p>
+        <p><b>Agents write it as documents come out.</b> Each fact is recorded from what was public that day, so nothing on the map knows what happened next.</p>
+      </div>
+      <div class="card" role="img" aria-label="Illustrative: one company's record on the map as of 2024-08-06, with its sales mix, a named customer, a sole supplier, a holder, a pending acquisition and its next results date, each with the filing it comes from">
       <div class="card-head"><span><b>OSTV</b>Ostrava Industrial</span><span class="asof">As of 2024-08-06</span></div>
       <ul class="rec">
         <li><span class="k">Sells</span>
@@ -494,91 +392,86 @@ mark.on { background-size: 100% 100%; }
         <li><span class="k">Next</span><span class="v">Q3 results on Nov 5</span><span class="src">Press release · Aug 6, 2024</span></li>
       </ul>
     </div>
+    </div>
   </div>
 </section>
 
 <section class="sec" id="parts" aria-labelledby="parts-label">
   <div class="sec-inner">
-    <p class="label" id="parts-label">Six parts</p>
+    <p class="label" id="parts-label">The parts</p>
     <h2>Take the whole map, or just the part you need.</h2>
-    <ul class="parts">
-      <li><a href="data/"><span class="n">Data</span><span class="d">Documents as clean text, each stamped with the minute it became public.</span><span class="go">Datasets →</span></a></li>
-      <li><a href="https://github.com/Implied-Capital/Stated#search"><span class="n">Search</span><span class="d">The passages that answer a question, in one company's documents or across all of them, as of any date.</span><span class="go">Open API →</span></a></li>
-      <li><a href="https://github.com/Implied-Capital/Stated#ask-a-question"><span class="n">Ask</span><span class="d">A question answered from the map and its documents as of any date, with every citation checked.</span><span class="go">In the app →</span></a></li>
-      <li><a href="features/"><span class="n">Features</span><span class="d">A typed value for every company and every date, with the sentences behind it. Use ours, or define your own.</span><span class="go">Features →</span></a></li>
-      <li><a href="#factors"><span class="n">Factors</span><span class="d">A feature measured across your universe and tested against returns, including the factors that are only now forming.</span><span class="go">Below ↓</span></a></li>
-      <li><a href="#risk"><span class="n">Risk model</span><span class="d">A covariance forecast every evening, and an account of what moved every stock.</span><span class="go">Below ↓</span></a></li>
-    </ul>
-  </div>
-</section>
-
-<section class="story on-dark" id="how" aria-label="How it works">
-  <div class="story-pin">
-    <div class="story-copy">
-      <p class="label">Features</p>
-      <ol class="beats" aria-label="Steps">
-        <li><button type="button">The question</button></li>
-        <li><button type="button">The work</button></li>
-        <li><button type="button">The dataset</button></li>
-      </ol>
-      <div class="copies">
-        <div class="copy">
-          <h2>If you can write it down, you can measure it.</h2>
-          <p>Write a feature the way you'd brief an analyst.</p>
-        </div>
-        <div class="copy">
-          <h2>LLMs can finally read like analysts.</h2>
-          <p>Agents read whatever it takes, from one earnings call to every filing, transcript, article and report the question touches.</p>
-        </div>
-        <div class="copy">
-          <h2>Across every company, every day.</h2>
-          <p>Define what you want measured, and Stated measures it across your entire universe, turning the written record into data your models can use.</p>
-        </div>
-      </div>
+    <div class="tabs" role="tablist" aria-labelledby="parts-label">
+      <button type="button" role="tab" id="tab-data" aria-controls="panel-data" aria-selected="true">Data</button>
+      <button type="button" role="tab" id="tab-search" aria-controls="panel-search" aria-selected="false" tabindex="-1">Search</button>
+      <button type="button" role="tab" id="tab-features" aria-controls="panel-features" aria-selected="false" tabindex="-1">Features</button>
+      <button type="button" role="tab" id="tab-factors" aria-controls="panel-factors" aria-selected="false" tabindex="-1">Factors</button>
+      <button type="button" role="tab" id="tab-risk" aria-controls="panel-risk" aria-selected="false" tabindex="-1">Risk model</button>
     </div>
+    <div class="panels">
+      <div class="panel duo on" role="tabpanel" id="panel-data" aria-labelledby="tab-data">
+        <div class="sec-copy">
+          <h3>Clean source text, ready for an LLM to read.</h3>
+          <p>The documents that move markets, converted to Markdown with their tables intact. Each one is stamped with the minute it became public, so a reader at any date sees only what was out by then.</p>
+          <a class="more" href="data/">See the datasets →</a>
+        </div>
+        <div class="card" role="img" aria-label="Illustrative: the start of an annual report as Markdown, with the time it was accepted and a segment table">
+          <div class="card-head"><span><b>OSTV</b>10-K · accepted 2024-02-22 16:31 ET</span><span>Markdown</span></div>
+<pre class="doc"><b>## Note 14. Segment information</b>
 
-    <div class="view" id="view">
-      <canvas id="scene" role="img" aria-label="Illustrative: one feature answered for one company on one date, as a ledger of the claims found in its earnings call checked against what others said by that date; then the same value shown as one cell among millions, companies by trading days"></canvas>
-      <div class="hud" id="hud" aria-hidden="true"><span id="hud-tl"></span><span id="hud-tr"></span><span id="hud-bl"></span><span id="hud-br"></span></div>
-      <div class="brief" id="brief">
-        <div class="brief-k"><span>New feature</span><span>demand_corroborated</span></div>
-        <p class="brief-text"><span id="brief-text"></span><span class="caret" aria-hidden="true"></span></p>
-        <dl class="brief-meta">
-          <dt>Value</dt><dd>Share, 0 to 1</dd>
-          <dt>Runs on</dt><dd>Every company, every trading day</dd>
-        </dl>
+Net sales by reportable segment, in millions:
+
+| Segment          |    2023 |    2022 |
+|------------------|---------|---------|
+| Industrial pumps | 1,339.8 | 1,212.4 |
+| Flow controls    |   716.1 |   688.0 |
+| Field services   |   254.1 |   231.9 |
+| <b>Total</b>            | <b>2,310.0</b> | <b>2,132.3</b> |
+
+One customer accounted for 14% of consolidated
+net sales in 2023 and 12% in 2022.</pre>
+        </div>
       </div>
-      <div class="ledger" id="ledger" aria-label="Illustrative: eight demand claims from Ostrava's Q2 call, each checked against what its customers, suppliers and distributors said and the trade press reported by 2024-08-06">
-        <div class="lg-head"><span>Demand claims · Q2 earnings call</span><span>Status</span></div>
-        <ol class="lg-rows"></ol>
-        <div class="lg-foot"><span><b id="lg-read">0</b> <span id="lg-read-k">documents read</span></span><span><b id="lg-ok">0</b> of <span id="lg-n">0</span> corroborated</span></div>
-        <div class="lg-tint" id="lg-tint"></div>
-        <div class="lg-lines" id="lg-lines" aria-hidden="true"></div>
+      <div class="panel duo" role="tabpanel" id="panel-search" aria-labelledby="tab-search">
+        <div class="sec-copy">
+          <h3>The passages that answer a question, as of any date.</h3>
+          <p>Ask in plain words, inside one company's documents or across all of them. You get the exact passages, each with its place in its document, and nothing published after your date.</p>
+          <a class="more" href="https://github.com/Implied-Capital/Stated#search">Try the open API →</a>
+        </div>
+        <div class="card" role="img" aria-label="Illustrative: a search for customers above ten percent of revenue as of 2024-08-06, returning three passages from three companies' filings">
+          <div class="card-head"><span>customers above ten percent of revenue</span><span class="asof">As of 2024-08-06</span></div>
+          <ol class="hits">
+            <li><span class="src"><b>OSTV</b> · 10-K · Feb 22, 2024</span><p><mark class="on">One customer accounted for 14%</mark> of consolidated net sales in 2023 and 12% in 2022.</p></li>
+            <li><span class="src"><b>PLHM</b> · 10-K · Mar 1, 2024</span><p>Sales to our two largest distributors <mark class="on">represented 23% and 11%</mark> of net sales.</p></li>
+            <li><span class="src"><b>MRDF</b> · 10-Q · May 9, 2024</span><p><mark class="on">No single customer exceeded 10%</mark> of revenue in the period.</p></li>
+          </ol>
+        </div>
       </div>
-      <div class="answer" id="answer">0.38</div>
-      <div class="ft" id="ft" aria-label="The feature table: one row per company per day">
-        <div class="ft-head"><span><b>feature_table.csv</b></span><span id="ft-n"></span></div>
-        <div class="ft-scroll">
-          <table>
+      <div class="panel duo" role="tabpanel" id="panel-features" aria-labelledby="tab-features">
+        <div class="sec-copy">
+          <h3>If you can write it down, you can measure it.</h3>
+          <p>Write a feature the way you'd brief an analyst, and agents measure it for every company on every date, with the sentences behind each value. Or start with the ones we maintain.</p>
+          <a class="more" href="features/">See the features →</a>
+        </div>
+        <div class="card" role="img" aria-label="Illustrative: a feature table with one row per company per day and a column for each feature">
+          <div class="card-head"><span><b>feature_table.csv</b></span><span>One row per company per day</span></div>
+          <div class="tbl"><table>
             <thead><tr><th>date</th><th>subject</th><th class="n">demand_corroborated</th><th class="n">debt_due_2y</th><th>kpi_dropped</th></tr></thead>
-            <tbody></tbody>
-          </table>
+            <tbody>
+              <tr><td>2024-08-05</td><td>OSTV</td><td class="n">0.62</td><td class="n">$2.31B</td><td>false</td></tr>
+              <tr><td>2024-08-06</td><td>MRDF</td><td class="n">0.71</td><td class="n">$0.84B</td><td>false</td></tr>
+              <tr class="me"><td>2024-08-06</td><td>OSTV</td><td class="n">0.38</td><td class="n">$2.31B</td><td>true</td></tr>
+              <tr><td>2024-08-06</td><td>PLHM</td><td class="n">0.55</td><td class="n">$1.06B</td><td>false</td></tr>
+              <tr><td>2024-08-07</td><td>OSTV</td><td class="n">0.38</td><td class="n">$2.31B</td><td>true</td></tr>
+            </tbody>
+          </table></div>
         </div>
       </div>
-    </div>
-  </div>
-</section>
-
-<section class="sec" id="factors" aria-labelledby="factors-label">
-  <div class="sec-inner duo">
-    <div class="sec-copy">
-      <p class="label" id="factors-label">Factors</p>
-      <h2>Name a factor before returns can.</h2>
-      <p><b>New themes are written down before they are traded.</b> Companies start describing a constraint, a customer or a dependence long before their stocks have moved together for long enough to measure. A description that more companies fit each quarter is a factor in the making.</p>
-      <p><b>Any feature becomes a factor.</b> Stated measures it across your universe, then computes its return each day, the variance it explains beyond the model you already run, and how much it overlaps with factors you already have.</p>
-      <p><b>Every report carries its controls.</b> Values shuffled within sector, a second reading with company names removed, and a fit on half the names tested on the other half. Everything tried stays on a register, pass or fail.</p>
-    </div>
-    <div class="card" role="img" aria-label="Illustrative: the share of companies whose filings describe a constraint rises from early 2023, while shared movement in their returns becomes measurable only in late 2024, seven quarters later">
+      <div class="panel duo" role="tabpanel" id="panel-factors" aria-labelledby="tab-factors">
+        <div class="sec-copy">
+          <h3>Name a factor before returns can.</h3>
+          <p>New themes are written down before they are traded, so a description that more companies fit each quarter is a factor in the making. Stated measures any feature across your universe and reports its return, the variance it explains beyond your own model, and the controls it passed.</p>
+        </div>
+        <div class="card" role="img" aria-label="Illustrative: the share of companies whose filings describe a constraint rises from early 2023, while shared movement in their returns becomes measurable only in late 2024, seven quarters later">
       <div class="card-head"><span><b>grid_power_constrained</b>boolean · defined 2023-01-09</span><span>Illustrative</span></div>
       <svg class="early" viewBox="0 0 560 250" aria-hidden="true">
         <rect class="span" x="150" y="28" width="250" height="176"/>
@@ -599,19 +492,13 @@ mark.on { background-size: 100% 100%; }
         <div><dt>Controls</dt><dd>3 of 3 pass</dd></div>
       </dl>
     </div>
-  </div>
-</section>
-
-<section class="sec" id="risk" aria-labelledby="risk-label">
-  <div class="sec-inner duo flip">
-    <div class="sec-copy">
-      <p class="label" id="risk-label">Risk model</p>
-      <h2>A risk model that can say why.</h2>
-      <p><b>Language says which companies are alike. Returns say how much it matters.</b> A statistical model has to guess who moves together from a year of noisy returns. The map already knows what each company sells, who it depends on, which deal is pending and when it reports.</p>
-      <p><b>A forecast every evening.</b> The covariance of every stock in your universe for the next day and the next month, fixed before those returns exist and scored against them afterward.</p>
-      <p><b>Every move accounted for.</b> Each stock's return each day is split into the market, its industry, its styles, its peers, its own news and the part that has no name yet. That last part is the list of what to read next.</p>
-    </div>
-    <div class="card" role="img" aria-label="Illustrative: one stock's return on one day, minus 4.2 percent, split into market, industry, style, peers, own and unnamed pieces that add up to the return">
+      </div>
+      <div class="panel duo" role="tabpanel" id="panel-risk" aria-labelledby="tab-risk">
+        <div class="sec-copy">
+          <h3>A risk model that can say why.</h3>
+          <p>Language says which companies are alike, and returns say how much it matters. Every evening Stated forecasts the covariance of your universe, and every stock's move is split into the market, its industry, its styles, its peers, its own news and the part with no name yet.</p>
+        </div>
+        <div class="card" role="img" aria-label="Illustrative: one stock's return on one day, minus 4.2 percent, split into market, industry, style, peers, own and unnamed pieces that add up to the return">
       <div class="card-head"><span><b>OSTV</b>2024-08-06 · return −4.2%</span><span>Illustrative</span></div>
       <ul class="split">
         <li><span class="k">Market</span><span class="bar"><i style="--w:.3"></i></span><span class="n">−0.6</span></li>
@@ -622,6 +509,8 @@ mark.on { background-size: 100% 100%; }
         <li class="none"><span class="k">Unnamed</span><span class="bar"><i style="--w:.1"></i></span><span class="n">−0.2</span><span class="why">Shared movement nothing on the map explains yet</span></li>
       </ul>
       <div class="card-foot">Six pieces, each with the variance forecast the evening before. They add up to the return.</div>
+    </div>
+      </div>
     </div>
   </div>
 </section>
@@ -825,332 +714,25 @@ mark.on { background-size: 100% 100%; }
     document.querySelectorAll(".statement").forEach(function (el) { tio.observe(el); });
   }
 
-  /* ---------- The story: one feature answered for one company on one date, then the whole dataset.
-     Scroll position alone sets every frame, so it plays the same forwards and backwards. ---------- */
-  (function story() {
-    var sec = document.getElementById("how"), view = document.getElementById("view"), cv = document.getElementById("scene"), ctx = cv.getContext("2d");
-    var brief = document.getElementById("brief"), briefText = document.getElementById("brief-text"), ft = document.getElementById("ft"), hudEl = document.getElementById("hud");
-    var hud = {};
-    ["tl", "tr", "bl", "br"].forEach(function (k) { hud[k] = { el: document.getElementById("hud-" + k), html: "" }; });
-    var copies = [].slice.call(sec.querySelectorAll(".copy")), steps = [].slice.call(sec.querySelectorAll(".beats button"));
-    var BRIEF = "For each claim management made about demand this quarter, check what the company's customers, suppliers and distributors said, and what the trade press reported. Report the share confirmed by at least two of them.";
-    var BEATS = [0, 0.15, 0.57], JUMP = [0.08, 0.35, 0.78];   // where each beat starts, and where its step button lands
-    var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
-    function seg(p, a, b) { return clamp((p - a) / (b - a)); }
-    function lerp(a, b, t) { return a + (b - a) * t; }
-    function ease(t) { return t * t * (3 - 2 * t); }
-    function rng(seed) {   // small seeded generator, so the illustration is the same on every load
-      return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-    }
-    function fmt(n) { return Math.round(n).toLocaleString("en-US"); }
-    function setHud(k, html) { if (hud[k].html !== html) { hud[k].html = html; hud[k].el.innerHTML = html; } }
-
-    /* The reading: eight demand claims from the Q2 call, checked against what customers, suppliers, distributors and the trade press said.
-       Sources arrive in the order they are read, so rows resolve out of order; every one was public by 2024-08-06. */
-    var CLAIMS = [
-      "Demand from our largest customer remained strong through the quarter.",
-      "Bookings for automotive power devices grew sequentially.",
-      "Industrial customers have finished working down inventory.",
-      "We see early signs of recovery in consumer demand.",
-      "Data center orders are booked through the first half of 2025.",
-      "Our share at the three largest handset makers is stable.",
-      "Lead times on legacy nodes are extending again.",
-      "Channel partners are reordering at normal rates."
-    ];
-    var EVIDENCE = [   // [claim, when it is read (share of the reading), source, confirms]
-      [4, 0.08, "Customer · Northgate Systems · Q2 call · Jul 23", true],
-      [0, 0.17, "Customer · Kestrel Motors · Q2 call · Jul 24", true],
-      [3, 0.27, "Trade press · Fab Insider · Jul 25", true],
-      [1, 0.38, "Customer · Brightway Auto · Q2 call · Jul 30", true],
-      [2, 0.48, "Distributor · Corrin Electronics · Q2 call · Jul 31", false],
-      [1, 0.58, "Supplier · Halden Substrates · Q2 call · Aug 1", true],
-      [0, 0.67, "Distributor · Arlen Supply · 10-Q · Aug 2", true],
-      [6, 0.74, "Trade press · EE Supply Weekly · Aug 3", true],
-      [4, 0.86, "Supplier · Vantor Packaging · 10-Q · Aug 5", true]
-    ];
-    var READ = 2418;
-    var ledger = document.getElementById("ledger"), answer = document.getElementById("answer"), lgRead = document.getElementById("lg-read"), lgReadK = document.getElementById("lg-read-k"), lgOk = document.getElementById("lg-ok"), lgN = document.getElementById("lg-n");
-    var lgBody = ledger.querySelector(".lg-rows"), lgText = [].slice.call(ledger.querySelectorAll(".lg-head, .lg-rows, .lg-foot"));
-    var lgLines = document.getElementById("lg-lines"), lgTint = document.getElementById("lg-tint");
-    var rows = CLAIMS.map(function (text) {
-      var li = document.createElement("li"), q = document.createElement("p"), st = document.createElement("span"), tags = document.createElement("div"), bar = document.createElement("i");
-      li.className = "lg-row"; q.className = "lg-claim"; st.className = "lg-status"; tags.className = "lg-tags";
-      q.textContent = "“" + text + "”";
-      li.appendChild(q); li.appendChild(st); li.appendChild(tags); lgBody.appendChild(li);
-      var w = Math.max(0.3, Math.min(0.95, 0.4 + 0.55 * (text.length - 45) / 30));   // in the cell, a line per claim, as long as its quote
-      bar.style.width = (w * 100) + "%"; lgLines.appendChild(bar);
-      return { li: li, st: st, tags: tags, w: w, state: "" };
-    });
-    EVIDENCE.forEach(function (ev) {
-      var t = document.createElement("span"), s = document.createElement("span");
-      t.className = "lg-tag " + (ev[3] ? "ok" : "no"); s.textContent = ev[2] + " · " + (ev[3] ? "confirms" : "contradicts");
-      t.appendChild(s); rows[ev[0]].tags.appendChild(t); ev.push(t);
-    });
-
-    /* The dataset: 1,500 companies by every weekday from 2015 to 2024, one value per cell */
-    var DAY = 864e5, COLS = 0, ROWS = 1500, R0W = 640, dates = [];
-    for (var t = Date.UTC(2015, 0, 1); t <= Date.UTC(2024, 11, 31); t += DAY) { var wd = new Date(t).getUTCDay(); if (wd > 0 && wd < 6) dates.push(t); }
-    COLS = dates.length;
-    var C0 = dates.indexOf(Date.UTC(2024, 7, 6)), Q0 = Math.round(0.38 * 254), vals = null, gridImg = null;
-    var LO = [26, 31, 44], HI = [140, 112, 228], PAL = [];
-    for (var q = 0; q < 255; q++) { var f = q / 254; PAL.push("rgb(" + Math.round(lerp(LO[0], HI[0], f)) + "," + Math.round(lerp(LO[1], HI[1], f)) + "," + Math.round(lerp(LO[2], HI[2], f)) + ")"); }
-    var Q0RGB = PAL[Q0].slice(4, -1);
-    function buildGrid() {   // each company's value holds between readings and moves when new documents arrive
-      var G = rng(5);
-      vals = new Uint8Array(COLS * ROWS);
-      for (var r = 0; r < ROWS; r++) {
-        var near = Math.abs(r - R0W) <= 3, start = near || G() < 0.72 ? 0 : Math.floor(G() * COLS * 0.9), mean = 0.15 + 0.6 * G(), v = mean, next = start + Math.floor(G() * 63), o = r * COLS;
-        for (var c = 0; c < COLS; c++) {
-          if (c < start) { vals[o + c] = 255; continue; }
-          if (c >= next) { v = Math.min(0.98, Math.max(0.02, v + (mean - v) * 0.3 + (G() + G() + G() - 1.5) * 0.2)); next = c + (G() < 0.15 ? 5 + Math.floor(G() * 40) : 55 + Math.floor(G() * 16)); }
-          vals[o + c] = Math.round(v * 254);
-        }
-      }
-      var o0 = R0W * COLS, old = vals[o0 + C0], end = C0, s;   // OSTV: a new reading on the day of its 10-Q
-      while (end < COLS && vals[o0 + end] === old) end++;
-      for (s = C0; s < end; s++) vals[o0 + s] = Q0;
-      var prev = vals[o0 + C0 - 1];
-      if (Math.abs(prev - Q0) < 30) for (s = C0 - 1; s >= 0 && vals[o0 + s] === prev; s--) vals[o0 + s] = 168;
-      gridImg = document.createElement("canvas"); gridImg.width = COLS; gridImg.height = ROWS;
-      var g = gridImg.getContext("2d"), im = g.createImageData(COLS, ROWS), px = im.data;
-      for (var i = 0; i < vals.length; i++) {
-        var qq = vals[i]; if (qq === 255) continue;
-        var ff = qq / 254, k4 = i * 4;
-        px[k4] = lerp(LO[0], HI[0], ff); px[k4 + 1] = lerp(LO[1], HI[1], ff); px[k4 + 2] = lerp(LO[2], HI[2], ff); px[k4 + 3] = 255;
-      }
-      g.putImageData(im, 0, 0);
-      buildTable();
-    }
-    function ledgerTex(widths, alpha) {   // a cell seen up close: a ledger like this one, a line per claim
-      var c = document.createElement("canvas"), N = 256, inset = N * 0.08, rowH = N * 0.84 / widths.length, h = rowH * 0.36, p;
-      c.width = c.height = N; p = c.getContext("2d"); p.fillStyle = "rgba(255, 255, 255, " + alpha + ")";
-      widths.forEach(function (w, i) { p.fillRect(inset, inset + (i + 0.5) * rowH - h / 2, N * 0.84 * w, h); });
-      return c;
-    }
-    var P0 = ledgerTex(rows.map(function (r) { return r.w; }), 0.55);
-    var PILES = [0, 1, 2, 3, 4, 5].map(function (j) {   // other companies: ledgers of other lengths
-      var x = rng(20 + j), n = 5 + Math.floor(x() * 7), ws = [];
-      for (var i = 0; i < n; i++) ws.push(0.3 + 0.65 * x());
-      return ledgerTex(ws, 0.3);
-    });
-    var NAMES = { "-3": "HLCN", "-2": "MRDF", "-1": "PLHM", "0": "OSTV", "1": "ALDR", "2": "BRKW", "3": "CRVN" };
-    function ticker(r) {
-      var n = NAMES[r - R0W]; if (n) return n;
-      var x = rng(r * 7919 + 13), s = "", len = x() < 0.7 ? 4 : 3;
-      for (var i = 0; i < len; i++) s += String.fromCharCode(65 + Math.floor(x() * 26));
-      return s;
-    }
-    function dateLabel(c, step) {
-      var d = new Date(dates[c]), m = MONTHS[d.getUTCMonth()];
-      return step < 21 ? m + " " + d.getUTCDate() : step < 261 ? m + " " + d.getUTCFullYear() : String(d.getUTCFullYear());
-    }
-    function buildTable() {   // the export: one row per company per day
-      var body = ft.querySelector("tbody"), subj = [[R0W - 2, "MRDF", "$0.84B"], [R0W, "OSTV", "$2.31B"], [R0W - 1, "PLHM", "$1.06B"]];
-      function row(cells, cls) { var tr = document.createElement("tr"); if (cls) tr.className = cls; cells.forEach(function (v, i) { var td = document.createElement("td"); td.textContent = v; if (i === 2 || i === 3) td.className = "n"; tr.appendChild(td); }); body.appendChild(tr); }
-      row(["…", "", "", "", ""], "more");
-      [C0 - 1, C0, C0 + 1].forEach(function (c) {
-        subj.forEach(function (s) {
-          var q = vals[s[0] * COLS + c];
-          row([new Date(dates[c]).toISOString().slice(0, 10), s[1], q === 255 ? "" : (q / 254).toFixed(2), s[2], "false"], s[0] === R0W && c === C0 ? "me" : "");
-        });
+  /* The parts: one panel, a tab for each part; arrow keys move between tabs */
+  (function parts() {
+    var tabs = [].slice.call(document.querySelectorAll('.tabs [role="tab"]'));
+    function pick(t, focus) {
+      tabs.forEach(function (x) {
+        var on = x === t;
+        x.setAttribute("aria-selected", on ? "true" : "false"); x.tabIndex = on ? 0 : -1;
+        document.getElementById(x.getAttribute("aria-controls")).classList.toggle("on", on);
       });
-      row(["…", "", "", "", ""], "more");
-      document.getElementById("ft-n").textContent = fmt(COLS * ROWS) + " rows";
+      if (focus) t.focus();
     }
-
-    var W = 0, H = 0, dpr = 1, S0 = 160, LBL = 30, VW = 0, VH = 0, LW = 0, LH = 0;
-    function size() {
-      dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; VW = view.clientWidth; VH = view.clientHeight;
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      S0 = Math.round(Math.min(W, H) * 0.24); LBL = Math.min(30, Math.round(S0 * 0.22));   // the cell, and its value label, as the zoom starts
-      rows.forEach(function (row) { row.li.style.display = ""; row.li.style.maxHeight = "none"; });   // measured whole; each frame then shows the rows found so far
-      LW = ledger.offsetWidth; LH = ledger.offsetHeight;
-      rows.forEach(function (row) { row.h = row.li.offsetHeight; });
-    }
-    var C = {};
-    function tones() { var cs = getComputedStyle(sec); ["fg", "muted", "faint", "accent", "bg", "rule"].forEach(function (k) { C[k] = cs.getPropertyValue("--" + k).trim(); }); C.down = cs.getPropertyValue("--down-ink").trim(); }
-    function mono(px, weight) { return (weight || 400) + " " + px + "px \"Geist Mono\", ui-monospace, monospace"; }
-
-    /* Beat 2 and the start of 3: the agent reads the call and finds the claims one at a time, then checks each against what
-       customers, suppliers and distributors said; the ledger settles on its answer, then narrows into one cell */
-    function drawLedger(p, t4) {
-      var show = seg(p, 0.14, 0.18), t2 = seg(p, 0.15, 0.54), ta = seg(t4, 0, 0.25), e = ease(ta);
-      var r = seg(t2, 0.38, 0.9), settle = seg(t2, 0.92, 1), found = 0;
-      ledger.style.visibility = show > 0 && ta < 1 ? "visible" : "hidden";
-      answer.style.visibility = settle > 0 && ta < 1 ? "visible" : "hidden";
-      if (!show || ta >= 1) return;
-      ledger.style.opacity = show;
-      var conf = [], no = [], newest = [], hot = -1, ok = 0;
-      rows.forEach(function (row, i) {
-        var at = 0.04 + i * 0.035, g = seg(t2, at, at + 0.03);
-        conf.push(0); no.push(false);
-        if (g > 0) { found++; if (r === 0 && t2 - at < 0.05) hot = i; }
-        row.li.style.display = g > 0 ? "" : "none"; row.li.style.maxHeight = (ease(g) * row.h) + "px"; row.li.style.opacity = ease(g);
-      });
-      EVIDENCE.forEach(function (ev) {
-        var on = r >= ev[1];
-        ev[4].classList.toggle("on", on);
-        if (!on) return;
-        if (ev[3]) conf[ev[0]]++; else no[ev[0]] = true;
-        newest[ev[0]] = ev[4];
-        if (r - ev[1] < 0.07 && r < 1) hot = ev[0];
-      });
-      rows.forEach(function (row, i) {
-        var state = no[i] ? "no" : conf[i] >= 2 ? "ok" : settle > 0 ? "none" : "";
-        if (state === "ok") ok++;
-        if (state !== row.state) { row.state = state; row.st.className = "lg-status " + state; row.st.textContent = { ok: "Corroborated", no: "Contradicted", none: "Unverified" }[state] || ""; }
-        row.li.classList.toggle("hot", i === hot);
-        [].forEach.call(row.tags.children, function (t) { t.classList.toggle("newest", t === newest[i]); });
-      });
-      var n = found ? Math.max(1, Math.round(r * READ)) : 0;   // the call itself, then everything else
-      lgRead.textContent = fmt(n); lgReadK.textContent = n === 1 ? "document read" : "documents read";
-      lgOk.textContent = ok; lgN.textContent = found;
-
-      // Into the cell: the window narrows to a square at the centre and its rows become lines
-      var b = Math.min(1, (VH - 80) / (LH + 60), VW / LW), lift = lerp(-28, 0, e), grow = (ledger.offsetHeight - LH) * b / 2;   // the top edge stays put while rows are added
-      ledger.style.transform = "translate(-50%, -50%) translateY(" + (lift + grow) + "px) scale(" + lerp(b, S0 / LW, e) + ", " + lerp(b, S0 / LH, e) + ")";
-      lgText.forEach(function (el) { el.style.opacity = 1 - seg(ta, 0, 0.45); });
-      lgLines.style.opacity = seg(ta, 0.25, 0.7);
-      lgTint.style.opacity = seg(ta, 0.3, 0.9);
-
-      // The answer: right-aligned under the window, then at the centre of its cell
-      var x0 = VW / 2 + LW * b / 2, y0 = VH / 2 - 28 + LH * b / 2 + 12;
-      answer.style.opacity = settle;
-      answer.style.left = lerp(x0, VW / 2, e) + "px"; answer.style.top = lerp(y0, VH / 2, e) + "px";
-      answer.style.fontSize = lerp(40, LBL, e) + "px";
-      answer.style.backgroundColor = "rgba(" + Q0RGB + ", " + seg(ta, 0.3, 0.9) + ")";   // in the cell, the value sits on a patch of the cell's colour
-      answer.style.transform = "translate(" + lerp(-100, -50, e) + "%, " + lerp(0, -50, e) + "%)";
-    }
-
-    /* Beats 4b and 5: the camera pulls back from the one cell to the whole table */
-    function drawGrid(t4, fade) {
-      if (!gridImg) buildGrid();
-      var aN = seg(t4, 0.22, 0.36) * fade, e = ease(seg(t4, 0.25, 1));
-      var Sfit = Math.min(W * 0.94 / COLS, H * 0.9 / ROWS), sz = Math.exp(lerp(Math.log(S0), Math.log(Sfit), e));
-      var w = ease(seg(e, 0.3, 1)), offX = (C0 + 0.5 - COLS / 2) * Sfit * w, offY = (R0W + 0.5 - ROWS / 2) * Sfit * w;   // our cell drifts to its true place in screen space
-      var left = C0 + 0.5 - (W / 2 + offX) / sz, top = R0W + 0.5 - (H / 2 + offY) / sz, gap = sz >= 16 ? 1 : 0;
-      var c0 = Math.max(0, Math.floor(left)), c1 = Math.min(COLS, Math.ceil(left + W / sz)), r0 = Math.max(0, Math.floor(top)), r1 = Math.min(ROWS, Math.ceil(top + H / sz));
-      ctx.save();
-      if (aN > 0) {
-        ctx.globalAlpha = aN;
-        if (sz >= 8) {
-          var pa = seg(sz, 16, 44);
-          for (var r = r0; r < r1; r++) for (var c = c0; c < c1; c++) {
-            var q = vals[r * COLS + c]; if (q === 255) continue;
-            ctx.fillStyle = PAL[q]; ctx.fillRect((c - left) * sz, (r - top) * sz, sz - gap, sz - gap);
-          }
-          if (pa > 0) {
-            ctx.globalAlpha = aN * pa;
-            for (r = r0; r < r1; r++) for (c = c0; c < c1; c++) {
-              if (vals[r * COLS + c] === 255) continue;
-              ctx.drawImage(PILES[(r * 31 + c * 17) % PILES.length], (c - left + 0.08) * sz, (r - top + 0.08) * sz, sz * 0.84, sz * 0.84);
-            }
-          }
-        } else {
-          ctx.imageSmoothingEnabled = sz < 1;
-          var sx0 = Math.max(0, left), sy0 = Math.max(0, top), sx1 = Math.min(COLS, left + W / sz), sy1 = Math.min(ROWS, top + H / sz);
-          ctx.drawImage(gridImg, sx0, sy0, sx1 - sx0, sy1 - sy0, (sx0 - left) * sz, (sy0 - top) * sz, (sx1 - sx0) * sz, (sy1 - sy0) * sz);
-        }
-      }
-      // Our cell, at full strength from the moment the documents settle into it
-      var X0 = (C0 - left) * sz, Y0 = (R0W - top) * sz;
-      if (t4 >= 0.25) {
-        ctx.globalAlpha = fade; ctx.fillStyle = PAL[Q0]; ctx.fillRect(X0, Y0, sz - gap, sz - gap);
-        var pa0 = seg(sz, 16, 44);
-        if (pa0 > 0) { ctx.globalAlpha = fade * pa0; ctx.drawImage(P0, X0 + sz * 0.08, Y0 + sz * 0.08, sz * 0.84, sz * 0.84); }
-        ctx.globalAlpha = fade; ctx.strokeStyle = C.accent; ctx.lineWidth = 1.5;
-        if (sz >= 4) ctx.strokeRect(X0 - 3, Y0 - 3, sz + 6 - gap, sz + 6 - gap);
-        else { ctx.beginPath(); ctx.arc(X0 + sz / 2, Y0 + sz / 2, 7, 0, 2 * Math.PI); ctx.stroke(); }
-        var va = seg(sz, 40, 90);
-        if (va > 0) {
-          var fs = LBL * sz / S0, tw = 0;
-          ctx.globalAlpha = fade * va; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = mono(Math.round(fs), 500); tw = ctx.measureText("0.38").width;
-          ctx.fillStyle = PAL[Q0]; ctx.fillRect(X0 + sz / 2 - tw / 2 - fs * 0.25, Y0 + sz / 2 - fs * 0.6, tw + fs * 0.5, fs * 1.2);
-          ctx.fillStyle = C.fg; ctx.fillText("0.38", X0 + sz / 2, Y0 + sz / 2);
-        }
-      }
-      // Companies down the left edge, dates across the top
-      var tl = aN * seg(sz, 11, 18);
-      ctx.textBaseline = "middle";
-      if (tl > 0) {
-        var g = ctx.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, C.bg); g.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.globalAlpha = tl; ctx.fillStyle = g; ctx.fillRect(0, 0, 64, H);
-        ctx.textAlign = "left"; ctx.font = mono(Math.round(Math.min(12, sz * 0.6)), 500);
-        for (r = r0; r < r1; r++) { ctx.fillStyle = r === R0W ? C.fg : C.faint; ctx.fillText(ticker(r), 6, (r + 0.5 - top) * sz); }
-      }
-      if (aN > 0) {
-        var STEPS = [1, 5, 21, 63, 261, 522], step = STEPS[STEPS.length - 1];
-        for (var s = 0; s < STEPS.length; s++) if (STEPS[s] * sz >= 76) { step = STEPS[s]; break; }
-        var ly = Math.max(12, -top * sz - 12);   // along the top edge, or just above the table once it all fits
-        var g2 = ctx.createLinearGradient(0, 0, 0, 30); g2.addColorStop(0, C.bg); g2.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.globalAlpha = aN; ctx.fillStyle = g2; ctx.fillRect(0, 0, W, 30);
-        ctx.fillStyle = C.faint; ctx.textAlign = step === 1 ? "center" : "left"; ctx.font = mono(11);
-        for (c = Math.ceil(c0 / step) * step; c < c1; c += step) ctx.fillText(dateLabel(c, step), (c - left + (step === 1 ? 0.5 : 0)) * sz + (step === 1 ? 0 : 3), ly);
-      }
-      ctx.restore();
-      var shown = Math.max(1, (Math.min(COLS, left + W / sz) - Math.max(0, left)) * (Math.min(ROWS, top + H / sz) - Math.max(0, top)));
-      return { e: e, values: sz > S0 * 0.6 ? 1 : Math.min(COLS * ROWS, shown) };
-    }
-
-    var cur = -1, raf = 0;
-    function render() {
-      raf = 0;
-      var span = sec.offsetHeight - window.innerHeight, p = clamp(-sec.getBoundingClientRect().top / span);
-      var beat = p < BEATS[1] ? 0 : p < BEATS[2] ? 1 : 2;
-      if (beat !== cur) {
-        cur = beat;
-        copies.forEach(function (c, i) { c.classList.toggle("on", i === beat); });
-        steps.forEach(function (s, i) { if (i === beat) s.setAttribute("aria-current", "step"); else s.removeAttribute("aria-current"); });
-      }
-
-      // Beat 1: the brief is written, then steps aside for the reading
-      var n = Math.round(seg(p, 0.01, 0.11) * BRIEF.length), out = seg(p, 0.12, 0.16);
-      if (briefText.textContent.length !== n) briefText.textContent = BRIEF.slice(0, n);
-      brief.style.opacity = 1 - out; brief.style.transform = "translate(-50%, -50%) translateY(" + (-40 * out) + "px) scale(" + (1 - 0.08 * out) + ")";
-      brief.style.visibility = out < 1 ? "visible" : "hidden";
-
-      ctx.clearRect(0, 0, W, H);
-      var t4 = seg(p, 0.57, 0.86), t5 = seg(p, 0.88, 0.98), fade = 1 - 0.85 * ease(seg(t5, 0, 0.5)), grid = null;
-      if (t4 >= 0.22) grid = drawGrid(t4, fade);
-      drawLedger(p, t4);
-
-      // Beat 5: the export
-      var fa = seg(t5, 0.15, 0.35);
-      ft.style.opacity = fa; ft.style.visibility = fa > 0 ? "visible" : "hidden";
-      [].forEach.call(ft.querySelectorAll("tbody tr"), function (tr, i) { var v = ease(seg(t5, 0.2 + i * 0.05, 0.4 + i * 0.05)); tr.style.opacity = v; tr.style.transform = v < 1 ? "translateY(" + (1 - v) * 10 + "px)" : ""; });
-
-      // The readout around the edges of the view
-      hudEl.style.opacity = seg(p, 0.13, 0.17) * (1 - seg(t5, 0.1, 0.3));
-      if (grid) {
-        setHud("tl", "<b>demand_corroborated</b>");
-        setHud("tr", grid.e < 0.5 ? "OSTV · 2024-08-06" : fmt(ROWS) + " companies · 2015–2024");
-        setHud("bl", "<b>" + fmt(grid.values) + "</b> " + (grid.values === 1 ? "value" : "values"));
-        setHud("br", "");
-      } else {
-        setHud("tl", W < 600 ? "<b>demand_corroborated</b>" : "<b>demand_corroborated</b> · OSTV");
-        setHud("tr", "as of 2024-08-06");
-        setHud("bl", "");
-        setHud("br", "");
-      }
-    }
-    function schedule() { if (!raf) raf = requestAnimationFrame(render); }
-    steps.forEach(function (s, i) {
-      s.addEventListener("click", function () {
-        var span = sec.offsetHeight - window.innerHeight;
-        window.scrollTo({ top: sec.offsetTop + span * JUMP[i], behavior: reduce ? "auto" : "smooth" });
+    tabs.forEach(function (t, k) {
+      t.addEventListener("click", function () { pick(t); });
+      t.addEventListener("keydown", function (e) {
+        var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (d) { e.preventDefault(); pick(tabs[(k + d + tabs.length) % tabs.length], true); }
       });
     });
-    lgTint.style.background = PAL[Q0];
-    tones(); size(); render();
-    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { size(); schedule(); });
-    window.addEventListener("scroll", schedule, { passive: true });
-    var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { size(); schedule(); }, 100); });
-    var mq = window.matchMedia("(prefers-color-scheme: dark)");
-    if (mq.addEventListener) mq.addEventListener("change", function () { tones(); schedule(); });
-    setTimeout(function () { if (!gridImg) buildGrid(); }, 1500);   // build the dataset off the critical path
   })();
-
 
   /* Backtests: the as-of date moves along the filings; a document comes into focus only once it is public */
   (function pointInTime() {
