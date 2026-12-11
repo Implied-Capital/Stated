@@ -302,6 +302,10 @@ def serve(db_path=None, *, harness_name="claude-code", port=8765, base=None, con
         print(f"Saved your contact in {db_path.with_name('contact.txt')}; it is sent only to SEC.gov")
     if written := install_skills(harness):
         print(f"Installed the {' and '.join(written)} skill(s) for {harness.name} in {harness.skills_directories()[0]}")
+    return run_app(db_path, harness=harness, port=port, open_browser=open_browser)
+
+
+def run_app(db_path: Path, *, harness=None, port=8765, open_browser=True) -> int:
     try:
         server = make_server(db_path, harness=harness, port=port)
     except OSError as error:

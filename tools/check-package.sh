@@ -11,6 +11,7 @@ cp -R tests "$work/"
 cd "$work"
 wheel=(dist/*.whl)
 
+started=$SECONDS
 uv pip install --no-deps "${wheel[0]}"
 uv pip check
 mkdir home
@@ -31,6 +32,21 @@ with closing(sqlite3.connect(":memory:")) as database:
 PY
 
 stated --help > /dev/null
+STATED_FETCH=0 STATED_SERVICE=0 stated demo --prepare-only --folder demo
+STATED_FETCH=0 STATED_SERVICE=0 python -I - <<'PY'
+from pathlib import Path
+from stated.ui.server import App
+
+path = Path("demo/skyworks.sqlite")
+app = App(path)
+company = "8eea5931-b8a1-5b0d-9709-8fa56333e45a"
+member, = app.feature_series("customer_concentration", company)["members"]
+assert member["other"] == "Apple Inc."
+assert "67%" in app.record(member["id"])["citations"][0]["quote"]
+print("Verified offline passage. Demo database bytes", path.stat().st_size)
+PY
+echo "Wheel install to first verified passage in $((SECONDS - started)) seconds"
+test "$((SECONDS - started))" -lt 300
 stated --db research.sqlite init
 python -I - <<'PY'
 from stated.harness import SKILLS

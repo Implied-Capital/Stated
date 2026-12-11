@@ -1,0 +1,102 @@
+{
+  "attribution": "Stated base layer, 2026.12.10 (https://statedlabs.com/data/, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/). Selected Markdown excerpts from Skyworks filings. Original links, byte ranges and document hashes below. The readings are a curated example.",
+  "subject": "0000004127",
+  "companies": {
+    "0000004127": [
+      "8eea5931-b8a1-5b0d-9709-8fa56333e45a",
+      "Skyworks Solutions, Inc."
+    ],
+    "0000320193": [
+      "31e7ee2a-dd38-5c85-9638-3004e5531bdd",
+      "Apple Inc."
+    ],
+    "0001604778": [
+      "bdb8c760-1c24-54cb-822b-42da7f9f3007",
+      "Qorvo, Inc."
+    ]
+  },
+  "documents": {
+    "terms": {
+      "accession": "0001104659-25-102806",
+      "published": "2025-10-28T11:04:13Z",
+      "form": "8-K",
+      "url": "https://www.sec.gov/Archives/edgar/data/4127/000110465925102806/tm2529220d2_8k.htm",
+      "original_id": "4175725b-fc05-5913-8987-11e70571ab07",
+      "original_sha256": "b4f0557313aec2eb4414b517beadd5d0e24279ae72d7e1362462167859d50e73",
+      "original_start_byte": 4004,
+      "original_end_byte": 4871,
+      "excerpt": "At the effective time of the First Merger (the “Effective Time”), each share of Common Stock, par value $0.0001 per share, of Qorvo (“Qorvo Common Stock”) outstanding immediately prior to the Effective Time (subject to certain exceptions, including shares of Qorvo Common Stock owned by stockholders of Qorvo who have not voted in favor of the adoption of the Merger Agreement and have properly exercised appraisal rights in accordance with Section 262 of the General Corporation Law of the State of Delaware (the “DGCL”)) will be converted into the right to receive (i) 0.960 (the “Exchange Ratio”) shares of Skyworks Common Stock, without interest, and (ii) $32.50 in cash, without interest (the “Per Share Cash Amount”), subject to applicable withholding taxes (the foregoing clauses (i) and (ii), collectively, the “Merger Consideration”)."
+    },
+    "annual": {
+      "accession": "0000004127-25-000085",
+      "published": "2025-11-07T21:08:12Z",
+      "form": "10-K",
+      "url": "https://www.sec.gov/Archives/edgar/data/4127/000000412725000085/swks-20251003.htm",
+      "original_id": "19eedf72-f524-5204-a396-a4b64becc785",
+      "original_sha256": "0cb09e451bbe7bd2840e09ce5510d545913d4cf49b4b557bbd8aaedef269fb29",
+      "original_start_byte": 292930,
+      "original_end_byte": 293280,
+      "excerpt": "During fiscal 2025, fiscal 2024, and fiscal 2023, Apple, through sales to multiple distributors, contract manufacturers, and direct sales for multiple applications including smartphones, tablets, desktop, and notebook computers, watches and other devices, in the aggregate accounted for 67%, 69%, and 66% of the Company’s net revenue, respectively."
+    },
+    "june": {
+      "accession": "0001104659-26-073096",
+      "published": "2026-06-12T01:45:30Z",
+      "form": "8-K",
+      "url": "https://www.sec.gov/Archives/edgar/data/4127/000110465926073096/tm2613769d1_8k.htm",
+      "original_id": "297ea932-7e4d-5f0a-8038-4f5ddfa57d74",
+      "original_sha256": "bbbb57e85d72aa712a4308eff2b0e6e2b9a1ee33474137cc0a8e0077f215470b",
+      "original_start_byte": 6525,
+      "original_end_byte": 6568,
+      "excerpt": "the proposed merger transactions with Qorvo"
+    }
+  },
+  "features": {
+    "proposed_acquisitions": "Count targets of proposed acquisitions in the selected disclosures. Record the consideration per target share and the last cited status.",
+    "customer_concentration": "Count customers in the annual concentration excerpt. Record each share of annual net revenue, including indirect sales."
+  },
+  "readings": [
+    {
+      "feature": "proposed_acquisitions",
+      "kind": "acquisition_target",
+      "other": "0001604778",
+      "evidence": [
+        "terms"
+      ],
+      "attributes": {
+        "status": "proposed",
+        "cash_usd_per_share": 32.5,
+        "shares_per_share": 0.96
+      },
+      "text": "Skyworks proposed $32.50 in cash and 0.960 Skyworks shares per eligible Qorvo share at closing, subject to exceptions and withholding."
+    },
+    {
+      "feature": "customer_concentration",
+      "kind": "customer",
+      "other": "0000320193",
+      "evidence": [
+        "annual"
+      ],
+      "attributes": {
+        "value": 0.67,
+        "units": "fraction of net revenue",
+        "period": "FY2025"
+      },
+      "text": "Apple accounted for 67% of FY2025 net revenue across direct sales, distributors and contract manufacturers."
+    },
+    {
+      "feature": "proposed_acquisitions",
+      "kind": "acquisition_target",
+      "other": "0001604778",
+      "evidence": [
+        "terms",
+        "june"
+      ],
+      "attributes": {
+        "status": "proposed",
+        "cash_usd_per_share": 32.5,
+        "shares_per_share": 0.96
+      },
+      "text": "The June filing still describes the Qorvo merger as proposed. The agreement specified $32.50 in cash and 0.960 Skyworks shares per eligible Qorvo share, subject to exceptions and withholding."
+    }
+  ]
+}

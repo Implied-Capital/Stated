@@ -54,6 +54,12 @@ def _parser():
     record = "text, author_id, optional attributes"
     doctor = command("doctor", "doctor", "Check this installation and the UI workspace without contacting any service.")
     doctor.add_argument("--json", action="store_true", help="Print the checks as one JSON object.")
+    demo = command("demo", "demo", "Open the bundled Skyworks example offline, without a harness.")
+    demo.add_argument("--folder", type=Path, default=Path.home() / "Stated-demo",
+                      help="Separate demo folder (default: ~/Stated-demo). Ignores STATED_DB.")
+    demo.add_argument("--prepare-only", action="store_true", help="Create the example and print its path without starting the app.")
+    demo.add_argument("--port", type=int, default=8765)
+    demo.add_argument("--no-open", dest="open_browser", action="store_false")
     init = command("init", None, "Create or open a research database. Run on a published layer file, it makes "
                    "that file a workspace built on the layer.")
     init.add_argument("--layer", default="workspace",
@@ -498,6 +504,21 @@ def main(argv=None):
         report = diagnose(Path(given) if given else None)
         print(json.dumps(report) if options["json"] else format_report(report))
         return 0 if report["ok"] else 1
+    if options["method"] == "demo":
+        from .demo import prepare
+        from .ui.server import run_app
+        try:
+            if as_of:
+                raise ValueError("prepare the example without a cutoff, then read it with --as-of")
+            path = prepare(options["folder"])
+            if options["prepare_only"]:
+                print(json.dumps({"database": str(path)}))
+                return 0
+            print("Open customer_concentration, Skyworks, then Apple under Members standing to see the filing excerpt.")
+            return run_app(path, port=options["port"], open_browser=options["open_browser"])
+        except (OSError, ValueError, sqlite3.Error) as error:
+            print(json.dumps({"error": str(error)}), file=sys.stderr)
+            return 1
     if options["method"] == "ui":
         from .ui.server import serve
         try:
