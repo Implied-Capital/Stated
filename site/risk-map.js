@@ -293,6 +293,15 @@
       var years = "", seen = {};
       index.dates.forEach(function (d, i) { var y = d.slice(0, 4); if (!seen[y] && (i === 0 || d.slice(5, 7) <= "03")) { seen[y] = 1; years += '<span style="left:' + (i / (n - 1) * 100).toFixed(2) + '%">' + y + "</span>"; } });
       $(".rm-years").innerHTML = years;
+      // Year labels that would run into the one before are left out; the last year is always kept.
+      var fit = function () {
+        var spans = $(".rm-years").children, end = -1e9, last = spans[spans.length - 1], lastLeft = last.getBoundingClientRect().left;
+        Array.prototype.forEach.call(spans, function (el) {
+          el.style.visibility = ""; var r = el.getBoundingClientRect();
+          if (r.left < end + 8 || (el !== last && r.right > lastLeft - 8)) el.style.visibility = "hidden"; else end = r.right;
+        });
+      };
+      fit(); window.addEventListener("resize", fit); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       window.addEventListener("resize", size);
       if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
       return show(n - 1, false).then(function () { size(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw); });
