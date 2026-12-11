@@ -195,10 +195,8 @@ mark.on { background-size: 100% 100%; }
 .duo { display: grid; gap: 40px 72px; align-items: center; }
 @media (min-width: 960px) { .duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); } }
 .map-duo { margin-top: clamp(48px, 6vw, 80px); }
-.points { display: grid; }
-.point { padding: 24px 0; border-top: 1px solid var(--rule); }
-.point:last-child { padding-bottom: 0; }
-.point h3 { margin: 0 0 8px; font-size: clamp(1.3rem, 1.8vw, 1.5rem); font-weight: 500; line-height: 1.2; letter-spacing: -0.025em; }
+.points { display: grid; gap: clamp(36px, 4vw, 52px); }
+.point h3 { margin: 0 0 12px; color: var(--accent); font-size: clamp(1.75rem, 2.7vw, 2.35rem); font-weight: 400; line-height: 1.1; letter-spacing: -0.035em; text-wrap: balance; }
 .point p { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; max-width: 31rem; }
 .sec-copy { display: grid; gap: 18px; }
 .sec-copy p { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; max-width: 31rem; }
