@@ -89,13 +89,22 @@ def locate(passages, quote: str) -> dict:
     raise ValueError(f"the quote {quote[:80]!r} is not in the excerpt")
 
 
-def prompt(definition, subject: str, day: str, document, passages) -> str:
+def prompt(definition, subject: str, day: str, document, passages, standing=None) -> str:
     from .feature_runs import _value_type
     if _is_set(definition):
         shape = ('{"members": [{"member": "<one of the list>", "value": 0.0, "quote": "<a passage copied from the '
                  'excerpt, word for word, under 200 characters>"}]}\nGive only the members that apply. Answer '
                  '{"members": []} if the excerpt does not let you tell.')
         listed = f"\nThe list a member is taken from: {', '.join(definition.categories)}."
+        if standing:
+            # The last reading's choice of member is kept unless the document shows a change, so one business
+            # is not put under one member this year and another the next.
+            listed += ("\nThe subject's members as they stand from the last reading, of an earlier document: "
+                       + ", ".join(f"{name} {value:g}" for name, value in standing.items())
+                       + ". Take every value from this excerpt, not from those. Where a business the excerpt "
+                       "describes is one a standing member already covers, keep it under that member; give it "
+                       "another only if the excerpt shows the business itself changed or the member plainly "
+                       "does not fit it.")
     else:
         shape = ('{"value": <a value of the type, or null>, "quote": "<a passage copied from the excerpt, word for '
                  'word, under 200 characters, that the value rests on; null with a null value>"}')
