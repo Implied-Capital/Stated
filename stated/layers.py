@@ -1,7 +1,7 @@
 """Publish a workspace's own layer as a database file, and attach published files to a workspace.
 
-A published file is an ordinary Stated database holding one sealed (read-only) layer, so every
-command that reads a workspace also reads a published layer. Its `layers` row is the manifest.
+A standalone file holds one sealed layer. A dependent file also holds a reference manifest
+for the records it needs from the installed base; it is meant for attachment only.
 """
 
 from dataclasses import dataclass, field
@@ -10,6 +10,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
+
+from .layer_references import REFERENCE_VERSION, hash_references, references, resolve, write_references
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,7 @@ class _Snapshot:
     passages: list
     contexts: list
     definitions: list
+    dependencies: list
 
     def digest(self) -> str:
         digest = sha256()
@@ -51,6 +54,7 @@ class _Snapshot:
         for row in self.contents:  # Text is identified by its hash whether or not the file carries it.
             digest.update(json.dumps([row["id"], row["text_sha256"], bool(row["withheld"])]).encode("utf-8") + b"\n")
         _hash_definitions(digest, self.definitions)
+        hash_references(digest, self.dependencies)
         return digest.hexdigest()
 
 
@@ -140,14 +144,16 @@ def digest(db: sqlite3.Connection, key: int) -> str:
                WHERE r.layer_key = ? ORDER BY 1""", (key, key)):
         found.update(json.dumps([row[0], row[1], bool(row[2])]).encode("utf-8") + b"\n")
     _hash_definitions(found, _definitions(db, key))
+    hash_references(found, references(db, key))
     return found.hexdigest()
 
 
-def _snapshot(db: sqlite3.Connection, key: int) -> _Snapshot:
+def _snapshot(db: sqlite3.Connection, key: int, *, exporting=False, base_layer=None) -> _Snapshot:
     """Read one layer's rows in a consistent order, with Source text withheld where marked."""
     db.execute("BEGIN")
     try:
         definitions = _definitions(db, key)
+        dependencies = references(db, key, exporting=exporting, base_layer=base_layer)
         records = db.execute(
             """SELECT id, kind, text, attributes, author_id, created_by, updated_at, as_of FROM records
                WHERE layer_key = ? ORDER BY record_key""", (key,)).fetchall()
@@ -177,10 +183,10 @@ def _snapshot(db: sqlite3.Connection, key: int) -> _Snapshot:
             if row["id"] not in withheld]
     finally:
         db.execute("COMMIT")
-    return _Snapshot(records, links, contents, passages, contexts, definitions)
+    return _Snapshot(records, links, contents, passages, contexts, definitions, dependencies)
 
 
-def export_layer(store, path: str | Path, *, version: str) -> LayerExport:
+def export_layer(store, path: str | Path, *, version: str, base_layer: str | None = None) -> LayerExport:
     from .store import RecordStore  # The published file is created through the ordinary store.
 
     if not isinstance(version, str) or not version.strip():
@@ -192,19 +198,17 @@ def export_layer(store, path: str | Path, *, version: str) -> LayerExport:
     if own is None:
         raise ValueError("this database has no writable layer to export")
     key, name = own["layer_key"], own["name"]
-    snapshot = _snapshot(store._db, key)
-    outside = sum(row["from_layer"] != key or row["to_layer"] != key for row in snapshot.links)
-    if outside:
-        raise ValueError(f"{outside} links reach records in other layers; "
-                         "exporting a layer that builds on attached layers is not supported yet")
+    snapshot = _snapshot(store._db, key, exporting=True, base_layer=base_layer)
     content_sha256 = snapshot.digest()
+    exported_at = datetime.now(UTC).isoformat()
     with RecordStore(path, layer=name) as out:
         with out._db:
             out._db.execute("BEGIN IMMEDIATE")
             _install_definitions(out._db, snapshot.definitions)
+            write_references(out._db, snapshot.dependencies, exported_at)
             _write_rows(out._db, 1, snapshot)
-            out._db.execute("UPDATE layers SET writable = 0, version = ?, content_sha256 = ?, exported_at = ?",
-                            (version, content_sha256, datetime.now(UTC).isoformat()))
+            out._db.execute("UPDATE layers SET writable = 0, version = ?, content_sha256 = ?, exported_at = ? WHERE layer_key = 1",
+                            (version, content_sha256, exported_at))
     withheld = sum(bool(row["withheld"]) for row in snapshot.contents)
     return LayerExport(str(path), name, version, len(snapshot.records), len(snapshot.links),
                        len(snapshot.contents) - withheld, withheld, content_sha256)
@@ -249,6 +253,9 @@ def _open_published(path: str | Path):
             raise ValueError(f"{path} does not use schema format {_SCHEMA_VERSION}")
         manifests = published.execute(
             "SELECT layer_key, name, version, writable, content_sha256, keyword_index, catalog FROM layers").fetchall()
+        if len(manifests) == 2:
+            manifests = [row for row in manifests if row["writable"] or row["content_sha256"] is not None
+                         or row["version"] != REFERENCE_VERSION]
         if len(manifests) != 1 or manifests[0]["writable"] or not manifests[0]["content_sha256"]:
             raise ValueError(f"{path} is not a published layer file: it must hold exactly one sealed layer")
     except BaseException:
@@ -278,8 +285,13 @@ def attach_layer(store, path: str | Path) -> LayerAttachment:
         own = db.execute("SELECT layer_key, name FROM layers WHERE writable = 1").fetchone()
         if own is None or own["name"] == name:
             raise ValueError(f"a layer named {name!r} is this workspace's own layer")
+        resolve(db, snapshot.dependencies)
         _install_definitions(db, snapshot.definitions)
-        existing = db.execute("SELECT layer_key FROM layers WHERE name = ?", (name,)).fetchone()
+        existing = db.execute("SELECT layer_key, version, content_sha256 FROM layers WHERE name = ?", (name,)).fetchone()
+        if existing and existing["version"] == version and existing["content_sha256"] == manifest["content_sha256"]:
+            return LayerAttachment(name, version, manifest["content_sha256"],
+                                   {"added": 0, "updated": 0, "removed": 0, "kept": 0},
+                                   {"added": 0, "updated": 0, "removed": 0})
         if existing is None:
             key = db.execute("INSERT INTO layers (name, version, writable, keyword_index, catalog) VALUES (?, ?, 0, ?, ?)",
                              (name, version, manifest["keyword_index"], manifest["catalog"])).lastrowid
@@ -429,6 +441,7 @@ def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
         raise ValueError("follows must be the version the change file was made to follow")
     published, manifest = _open_published(path)
     try:
+        published.execute("BEGIN")
         if digest(published, manifest["layer_key"]) != manifest["content_sha256"]:
             raise ValueError(f"{path} does not match its manifest hash; the file is altered or corrupt")
         name, version = manifest["name"], manifest["version"]
@@ -442,6 +455,7 @@ def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
                 raise ValueError(f"this workspace has no attached layer named {name!r} to bring forward")
             if layer["version"] != follows:
                 raise ValueError(f"{path} follows version {follows} of {name}, and this workspace holds {layer['version']}")
+            resolve(db, references(published, manifest["layer_key"]))
             _install_definitions(db, _definitions(published, manifest["layer_key"]))
             key = layer["layer_key"]
             space, theirs = (c.execute("SELECT model, dimensions FROM vector_space").fetchone() for c in (db, published))
@@ -454,8 +468,8 @@ def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
             db.execute("UPDATE layers SET writable = 0")  # The layer accepts writes only inside this transaction.
             db.execute("UPDATE layers SET writable = 1 WHERE layer_key = ?", (key,))
             try:
-                records, changed = _add_records(db, published, key, path, catalog=bool(layer["catalog"]))
-                links = _add_links(db, published, key)
+                records, changed = _add_records(db, published, key, path, manifest["layer_key"], catalog=bool(layer["catalog"]))
+                links = _add_links(db, published, key, manifest["layer_key"])
                 chained = sha256(f"{layer['content_sha256']}\n{manifest['content_sha256']}".encode()).hexdigest()
                 db.execute("UPDATE layers SET version = ?, content_sha256 = ?, exported_at = ? WHERE layer_key = ?",
                            (version, chained, datetime.now(UTC).isoformat(), key))
@@ -468,13 +482,14 @@ def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
     return LayerAttachment(name, version, chained, records, links, review)
 
 
-def _add_records(db: sqlite3.Connection, published: sqlite3.Connection, key: int, path, *,
+def _add_records(db: sqlite3.Connection, published: sqlite3.Connection, key: int, path, published_key, *,
                  catalog: bool = False) -> tuple[dict[str, int], list[str]]:
     """Add the change file's records the layer lacks, each Source with its text, and rewrite those that differ.
     Into a catalog, a Source goes with the hash and length of its text and nothing else of it."""
     added, changed, touched = 0, [], []
     for row in published.execute(
-            "SELECT record_key, id, kind, text, attributes, author_id, created_by, updated_at, as_of FROM records ORDER BY record_key"):
+            """SELECT record_key, id, kind, text, attributes, author_id, created_by, updated_at, as_of
+               FROM records WHERE layer_key = ? ORDER BY record_key""", (published_key,)):
         held = db.execute("SELECT record_key, layer_key, kind, text, attributes FROM records WHERE id = ?", (row["id"],)).fetchone()
         text = published.execute("SELECT text_utf8, text_sha256, length(text_utf8) AS text_bytes FROM source_content WHERE source_key = ?",
                                  (row["record_key"],)).fetchone()
@@ -522,19 +537,21 @@ def _add_records(db: sqlite3.Connection, published: sqlite3.Connection, key: int
     return {"added": added, "updated": len(changed), "removed": 0, "kept": 0}, changed
 
 
-def _add_links(db: sqlite3.Connection, published: sqlite3.Connection, key: int) -> dict[str, int]:
+def _add_links(db: sqlite3.Connection, published: sqlite3.Connection, key: int, published_key) -> dict[str, int]:
     added = updated = 0
     for row in published.execute(
             """SELECT l.id, f.id, t.id, l.relation, l.explanation, l.author_id, l.created_by, l.updated_at, l.as_of
                FROM links l JOIN records f ON f.record_key = l.from_key JOIN records t ON t.record_key = l.to_key
-               ORDER BY l.link_key"""):
+               WHERE l.layer_key = ? ORDER BY l.link_key""", (published_key,)):
         ends = [db.execute("SELECT record_key FROM records WHERE id = ?", (end,)).fetchone()[0] for end in row[1:3]]
-        held = db.execute("SELECT from_key, to_key, relation, explanation FROM links WHERE id = ?", (row[0],)).fetchone()
+        held = db.execute("SELECT from_key, to_key, relation, explanation, layer_key FROM links WHERE id = ?", (row[0],)).fetchone()
         if held is None:
             db.execute("""INSERT INTO links (id, from_key, to_key, relation, explanation, author_id, created_by,
                           updated_at, as_of, layer_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (row[0], *ends, *row[3:], key))
             added += 1
-        elif tuple(held) != (*ends, row[3], row[4]):
+        elif held["layer_key"] != key:
+            raise ValueError(f"link {row[0]} already exists in another layer of this workspace")
+        elif tuple(held)[:4] != (*ends, row[3], row[4]):
             db.execute("""UPDATE links SET from_key = ?, to_key = ?, relation = ?, explanation = ?, author_id = ?,
                           created_by = ?, updated_at = ?, as_of = ? WHERE id = ?""", (*ends, *row[3:], row[0]))
             updated += 1

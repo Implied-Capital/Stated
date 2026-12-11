@@ -33,7 +33,7 @@ Run `stated COMMAND --help` for flags and the expected payload fields. Positiona
 | `doctor [--json]` | Check the local runtime, installed resources, workspace and optional capabilities offline. |
 | `init [--layer NAME] [--catalog]` | Create or open the database. With `--catalog`, a new database starts from the [base layer](base-layer.md)'s catalog, and its filings are read from the base layer's service. `--layer` names the workspace's own layer when creating it (default `workspace`) and is ignored for an existing database. Run on a published layer file, such as the [base layer](base-layer.md), it gives the file a layer for your work, so the file becomes a workspace built on the layer it holds. |
 | `layers` | List layers: the workspace's own writable layer first, then any attached read-only layers, each with its `version`, `content_sha256` and `exported_at` when published. `catalog` is true for a layer that names its documents without holding their text, which is read from a service. |
-| `export-layer PATH --version LABEL` | Publish the workspace's own layer as a new database file at PATH (never overwritten). |
+| `export-layer PATH --version LABEL [--base-layer NAME]` | Publish the workspace's own layer as a new file at PATH (never overwritten). Declare the attached layer that owns any external companies and filings. |
 | `attach-layer PATH` | Attach a published layer file as a read-only layer, or bring an attached layer to the file's version. |
 | `pull [--from ADDRESS]` | Bring the base layer to its latest published version: download what has been added since the version held and add it. |
 | `serve [--host HOST] [--port PORT] [--log FILE]` | Answer reads of the database over HTTP until interrupted: companies, the filings about one, a filing's text and searches inside a company's documents, each at the cutoff the caller names. See [Serving a database](#serving-a-database). |
@@ -99,7 +99,16 @@ Records and links report their `layer`. Writes go to the workspace's own layer; 
 
 `pull` reads the list of versions at the base layer's address, then downloads each change file published since the version the workspace holds and adds it: the new documents with their passages and embeddings, and any new companies. It checks each download against the hash the list gives, removes nothing, and leaves your own layer as it is. It prints the version held before and after, and what each change file added; with nothing newer, it changes nothing. `--from ADDRESS` reads another publisher's list, for a layer of your own that you publish the same way. It is refused in a feature session, which reads only what the graph holds.
 
-`export-layer` copies the workspace's own records, links, source text, passages and document context verbatim into a new Stated database whose single layer is sealed and carries the version label, a content hash and the export time, so every read command works on the published file. A Source whose attributes hold `"redistributable": false` is published without its text, passages or context; the file records its text hash instead. A layer whose links reach records in attached layers cannot be exported yet.
+By default `export-layer` copies the workspace's own records, links, source text, passages and document context verbatim into a new Stated database whose single layer is sealed and carries the version label, a content hash and the export time, so every read command works on the published file. A Source whose attributes hold `"redistributable": false` is published without its text, passages or context; the file records its text hash instead.
+
+To publish a map, use a dedicated builder workspace whose own layer contains only the work to share. Use `layers` to find the attached base's name. References outside the builder's own layer are refused unless you declare that base:
+
+```bash
+stated --db builder.sqlite export-layer map.sqlite --version 1 --base-layer base
+stated --db research.sqlite attach-layer map.sqlite
+```
+
+This second command runs in the reader's workspace with the corresponding base already installed. A dependent file is for attachment only, not for opening with `ui --base` or `init`. The map carries its citations, including the quoted excerpts, but not the base documents. It can reference Entities and redistributable documents in one published base. A catalog or newer full base works if it matches the referenced identities and document hashes. Update the base first when a map change needs a new filing. A missing or mismatched dependency leaves the workspace unchanged.
 
 Feature values and set members bring the definitions they name, including their schedules, formulas and the definitions they replace. Unrelated definitions and separate confirmation checks are not exported. Full files and change files include these definitions in the content hash. Attachment reuses an identical definition and refuses a conflicting ID or a second line of definitions for the same key without changing the workspace. Re-export older files that contain values but lack their definitions from the original workspace. Files with no feature values or members keep their existing hashes.
 

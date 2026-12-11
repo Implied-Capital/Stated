@@ -331,6 +331,11 @@ class RecordStore:
         self._db.row_factory = sqlite3.Row
         try:
             version = self._schema_version()
+            if version:
+                from .layer_references import REFERENCE_VERSION
+                if self._db.execute("SELECT 1 FROM layers WHERE version = ? AND content_sha256 IS NULL AND NOT writable",
+                                    (REFERENCE_VERSION,)).fetchone():
+                    raise ValueError("This layer needs a base. Use attach-layer in a workspace with the base installed.")
             # What a cutoff sees is this code's rule, not the rule of the day a file was created: each view of
             # schema.sql is defined again for the connection, where it is found before the one the file stores.
             for statement in _schema_statements():
@@ -403,10 +408,10 @@ class RecordStore:
             self._db.execute("INSERT INTO layers (name, version, writable) VALUES (?, '', 1)", (name,))
         return True
 
-    def export_layer(self, path: str | Path, *, version: str) -> "LayerExport":
+    def export_layer(self, path: str | Path, *, version: str, base_layer: str | None = None) -> "LayerExport":
         """Write the workspace's own layer to a new database file as a sealed, published layer."""
         from .layers import export_layer
-        return export_layer(self, path, version=version)
+        return export_layer(self, path, version=version, base_layer=base_layer)
 
     def check_model(self, model_id: str, *, tolerance: float = 1e-4) -> "ModelCheck":
         """Check that each formula reproduces its stored value. The ID names a Model (checked over the latest

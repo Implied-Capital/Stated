@@ -5,7 +5,7 @@ import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 
-from stated import Layer, RecordStore
+from stated import Layer, LayerWriter, RecordStore
 from stated.features import derive
 from stated.layers import digest
 
@@ -308,6 +308,118 @@ class LayerFeatureTests(unittest.TestCase):
                 self.reader.apply_layer_changes(second, follows="1")
             self.assertEqual(self.reader.layers(), before)
             self.assertEqual(self.reader.read_feature("share"), self.publisher.read_feature("share"))
+
+
+class MapDependencyTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(TemporaryDirectory()))
+        self.base = self.folder / "base.sqlite"
+        self.release = self.folder / "map.sqlite"
+        self.subject = "778a8708-5c98-4e79-8066-d55a58576d0d"
+        self.filing = "f575da3b-7258-4705-943b-979c1a05725e"
+        self.documents(self.base)
+        self.publisher = self.enterContext(RecordStore(self.folder / "builder.sqlite", layer="map"))
+        self.publisher.attach_layer(self.base)
+        definition = self.publisher.define_feature(key="sales", type="number", instructions="Revenue.", author_id="r")
+        with RecordStore(self.folder / "builder.sqlite", as_of="2024-04-02") as dated:
+            self.value = dated.contribute(author_id="agent", records=[{
+                "ref": "sale", "kind": "Variable", "text": "Sales", "attributes": {
+                    "key": "sales", "feature": definition.id, "value": 50},
+                "citations": [{"source_id": self.filing, "quote": "$50"}]}],
+                links=[{"from_id": "sale", "to_id": self.subject, "relation": "about"}]).records["sale"]
+        self.reader = self.enterContext(RecordStore(self.folder / "reader.sqlite"))
+        self.reader.create("Entity", text="Personal", author_id="user")
+
+    def documents(self, path, *, catalog=False, cik="0000123456", document="report.htm", text="Revenue was $50."):
+        writer = LayerWriter(path, name="base", author_id="loader", catalog=catalog, version="2" if catalog else "1")
+        writer.entity(self.subject, "Company", {"cik": cik})
+        writer.source(self.filing, "Report", text, about=[self.subject], attributes={
+            "published": "2024-04-01T12:00:00Z", "document": document, "accession": "acme-001"})
+        writer.seal()
+
+    def test_map_links_and_citations_resolve_by_stable_id_over_a_different_base_key(self):
+        released = self.publisher.export_layer(self.release, version="1", base_layer="base")
+        self.assertEqual((released.records, released.sources), (1, 0))
+        with closing(sqlite3.connect(self.release)) as raw:
+            self.assertEqual(digest(raw, 1), released.content_sha256)
+            self.assertEqual(raw.execute("SELECT count(*) FROM source_content").fetchone()[0], 0)
+        self.assertNotIn(b"Revenue was $50.", self.release.read_bytes())
+        with self.assertRaisesRegex(ValueError, "attach-layer"):
+            RecordStore(self.release)
+        self.reader.attach_layer(self.base)
+        self.reader.attach_layer(self.release)
+        before = self.reader.layers()
+        self.assertEqual(self.reader.attach_layer(self.release).records["added"], 0)
+        self.assertEqual(self.reader.layers(), before)
+        self.assertEqual(len(self.reader.layers()), 3)
+        self.assertEqual(self.reader.read(self.value.id).layer, "map")
+        self.assertEqual(self.reader.read(self.subject).layer, "base")
+        self.assertEqual(self.reader.cited_by(self.filing).citations[0].record.id, self.value.id)
+        self.assertEqual(self.reader.feature_values("sales", entity_id=self.subject).values[0]["value"], 50)
+        citation = self.reader.read(self.value.id).attributes["citations"][0]
+        self.assertEqual(self.reader.read_source_text(self.filing, start_byte=citation["start_byte"],
+                                                     end_byte=citation["end_byte"]), "$50")
+
+    def test_requires_the_declared_base_and_refuses_a_missing_dependency_atomically(self):
+        with self.assertRaisesRegex(ValueError, "--base-layer"):
+            self.publisher.export_layer(self.release, version="1")
+        with self.assertRaisesRegex(ValueError, "missing reference"):
+            self.publisher.export_layer(self.release, version="1", base_layer="different")
+        self.publisher.export_layer(self.release, version="1", base_layer="base")
+        with self.assertRaisesRegex(ValueError, "missing reference"):
+            self.reader.attach_layer(self.release)
+        self.assertEqual(len(self.reader.layers()), 1)
+        self.assertEqual(self.reader.list_features(), ())
+
+    def test_wrong_issuer_document_or_text_for_the_same_id_is_not_the_base(self):
+        self.publisher.export_layer(self.release, version="1", base_layer="base")
+        for index, change in enumerate(({"cik": "0000000001"}, {"document": "other.htm"}, {"text": "Revenue was $60."})):
+            with self.subTest(change=change):
+                different = self.folder / f"base{index}.sqlite"
+                self.documents(different, catalog=True, **change)
+                with RecordStore(self.folder / f"reader{index}.sqlite") as reader:
+                    reader.attach_layer(different)
+                    with self.assertRaisesRegex(ValueError, "differs from the installed base"):
+                        reader.attach_layer(self.release)
+                    self.assertEqual(len(reader.layers()), 2)
+                    self.assertEqual(reader.list_features(), ())
+
+    def test_newer_catalog_supports_a_formula_and_dated_versions_without_text_downloads(self):
+        catalog = self.folder / "catalog.sqlite"
+        self.documents(catalog, catalog=True)
+        self.reader.attach_layer(catalog)
+        self.publisher.export_layer(self.release, version="1", base_layer="base")
+        self.reader.attach_layer(self.release)
+        self.publisher.define_feature(key="double", author_id="r", type="number", instructions="Twice.", formula="sales * 2")
+        with RecordStore(self.folder / "builder.sqlite", as_of="2024-04-03") as dated:
+            changed = dated.patch(self.value.id, author_id="agent", attributes={"value": 55})
+            derive(dated, self.subject, author_id="formula")
+        update = self.folder / "update.sqlite"
+        self.publisher.export_layer(update, version="2", base_layer="base")
+        self.reader.apply_layer_changes(update, follows="1")
+        self.assertEqual(self.reader.feature_values("double").values[0]["value"], 110)
+        self.assertIn(self.value.id, self.reader.connections(changed.id).records)
+        self.assertEqual(self.reader.cited_by(self.filing).citations[0].record.id, self.value.id)
+        with RecordStore(self.folder / "reader.sqlite", as_of="2024-04-02", read_only=True) as earlier:
+            self.assertEqual(earlier.feature_values("sales").values[0]["value"], 50)
+            self.assertEqual(len(earlier.feature_values("double").values), 0)
+
+    def test_damaged_reference_fails_both_paths_before_any_change(self):
+        self.reader.attach_layer(self.base)
+        self.publisher.export_layer(self.release, version="1", base_layer="base")
+        self.reader.attach_layer(self.release)
+        before = self.reader.layers()
+        update = self.folder / "update.sqlite"
+        self.publisher.export_layer(update, version="2", base_layer="base")
+        with closing(sqlite3.connect(update)) as raw, raw:
+            raw.execute("UPDATE layers SET writable = 1 WHERE name = 'base'")
+            raw.execute("UPDATE records SET attributes = '{}' WHERE id = ?", (self.filing,))
+            raw.execute("UPDATE layers SET writable = 0")
+        with self.assertRaisesRegex(ValueError, "manifest hash"):
+            self.reader.attach_layer(update)
+        with self.assertRaisesRegex(ValueError, "manifest hash"):
+            self.reader.apply_layer_changes(update, follows="1")
+        self.assertEqual(self.reader.layers(), before)
 
 
 class AttachTests(unittest.TestCase):
