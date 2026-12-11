@@ -500,8 +500,8 @@ def values(store, feature: str, *, entity_id: str | None = None, start: str | No
            end: str | None = None, limit: int = 1000, after: str | None = None) -> ValuePage:
     """Every value of one feature definition with the evidence it rests on, one row per value: the subject, the
     date it is as of, the value with its units and period, the text of the reading, the value it `updates`, and
-    under `evidence` each passage quoted by a Finding it `depends_on`, by a Finding that one depends on in
-    turn, or by the value itself, with the cited Source's attributes. Ordered by subject, then date. What a publisher needs to hand the feature on."""
+    under `evidence` each passage quoted by the value or any input Variable or Finding reached through
+    `depends_on`, with the cited Source's attributes. Ordered by subject, then date."""
     definition = read(store, feature)
     for name, value in (("start", start), ("end", end)):
         if value is not None:
@@ -533,11 +533,9 @@ def values(store, feature: str, *, entity_id: str | None = None, start: str | No
             f"""SELECT l.relation, t.id, t.kind, t.attributes FROM links l JOIN records t ON t.record_key = l.to_key
                 WHERE l.from_key = ? AND l.relation IN ('depends_on', 'updates') AND {store._seen('l', link=True)}
                 ORDER BY l.link_key""", (row["record_key"],)).fetchall()
-        # The Findings the value rests on, and those they rest on in turn: an inference cites nothing itself and
-        # depends on the disclosed Findings that do.
         cited, reached = [(row["id"], attributes)], {row["id"]}
         frontier = [(t["id"], json.loads(t["attributes"])) for t in linked
-                    if t["relation"] == "depends_on" and t["kind"] == "Finding"]
+                    if t["relation"] == "depends_on" and t["kind"] in ("Finding", "Variable")]
         while frontier:
             frontier = [(i, held) for i, held in dict(frontier).items() if i not in reached]
             cited += frontier
@@ -545,7 +543,7 @@ def values(store, feature: str, *, entity_id: str | None = None, start: str | No
             frontier = [(t["id"], json.loads(t["attributes"])) for i, _ in frontier for t in store._db.execute(
                 f"""SELECT t.id, t.attributes FROM links l JOIN records f ON f.record_key = l.from_key
                     JOIN records t ON t.record_key = l.to_key
-                    WHERE f.id = ? AND l.relation = 'depends_on' AND t.kind = 'Finding'
+                    WHERE f.id = ? AND l.relation = 'depends_on' AND t.kind IN ('Finding', 'Variable')
                       AND {store._seen('l', link=True)} ORDER BY l.link_key""", (i,))]
         evidence = []
         for record_id, held in cited:
@@ -553,6 +551,7 @@ def values(store, feature: str, *, entity_id: str | None = None, start: str | No
                 source = store._db.execute("SELECT attributes FROM records WHERE id = ? AND kind = 'Source'",
                                            (citation.get("source_id"),)).fetchone()
                 evidence.append({"record_id": record_id, "basis": held.get("basis"), **citation,
+                                 **({"imported": held["imported"]} if "imported" in held else {}),
                                  "source": json.loads(source[0]) if source else None})
         out.append({"id": row["id"], "feature": definition.id, "key": definition.key,
                     "entity_id": row["entity_id"], "entity": row["entity"], "date": row["as_of"],
@@ -620,6 +619,13 @@ def _available(store, value_key: int, day: str) -> str | None:
                 latest = instant
             continue
 
+        attributes = json.loads(record["attributes"])
+        if "imported" in attributes:
+            instant = _source_time({"published": attributes.get("available")})
+            if instant is None or instant.date().isoformat() > day:
+                return None
+            if latest is None or instant > latest:
+                latest = instant
         # Citations are indexed even when the document is held remotely. A supported_by link
         # may remain after citations are replaced, so prefer the current citations when present.
         inputs = [row[0] for row in store._db.execute(

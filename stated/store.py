@@ -1075,6 +1075,11 @@ class RecordStore:
             )
         return source
 
+    def import_feature(self, feature: str, source_id: str, **mapping) -> dict:
+        """Map the rows of an existing CSV Source to a typed feature at their release dates."""
+        from .table_features import import_feature
+        return import_feature(self, feature, source_id, **mapping)
+
     def ingest_table(self, *, description: str, table_text: str, author_id: str,
                      attributes: dict[str, object] | None = None, allow_duplicate: bool = False) -> Record:
         """Ingest a CSV table as a Source: one release of structured data, all of it public from the date in
