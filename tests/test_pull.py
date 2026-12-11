@@ -78,6 +78,30 @@ class PullTests(unittest.TestCase):
         with RecordStore(self.path) as db:
             return db.layers()[1].version, db.source_ids_about(ACME)
 
+    def test_pull_applies_map_changes_over_the_base_without_copying_it(self):
+        first, second = self.directory / "map1.sqlite", self.directory / "map2.sqlite"
+        with RecordStore(self.directory / "builder.sqlite", layer="map", as_of="2026-11-24") as builder:
+            builder.attach_layer(self.directory / "2026.11.24.sqlite")
+            builder.export_layer(first, version="1")
+            fact = builder.create("Finding", text="Annual report.", author_id="agent",
+                                  citations=[{"source_id": REPORT, "quote": "Acme Corp 10-K"}])
+            builder.export_layer(second, version="2", base_layer="base")
+        packed = gzip.compress(second.read_bytes())
+        (self.site / "map.gz").write_bytes(packed)
+        self.listing = {"layer": "map", "versions": [{"version": "1"}, {
+            "version": "2", "follows": "1", "sha256": sha256(packed).hexdigest(), "file": "map.gz"}]}
+        self.list()
+        with RecordStore(self.path) as db:
+            db.attach_layer(first)
+            mine = db.create("Entity", text="Personal", author_id="user")
+        code, result = self.pull()
+        self.assertEqual((code, result["version"], result["applied"][0]["records"]["added"]), (0, "2", 1))
+        self.assertEqual(self.pull()[1]["applied"], [])
+        with RecordStore(self.path) as db:
+            self.assertEqual(db.read(mine.id), mine)
+            self.assertEqual(db.read(REPORT).layer, "base")
+            self.assertEqual(db.cited_by(REPORT).citations[0].record.id, fact.id)
+
     def test_each_change_file_since_the_version_held_is_downloaded_and_applied_in_turn(self):
         code, result = self.pull()
         self.assertEqual((code, result["layer"], result["was"], result["version"]), (0, "base", "2026.11.24", "2026.11.26"))

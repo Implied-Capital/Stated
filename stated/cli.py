@@ -64,6 +64,7 @@ def _parser():
                      "Publish the workspace's own layer as a new database file that other workspaces can attach.",
                      "path")
     export.add_argument("--version", required=True, help="Version label recorded in the file, such as 2026.09.30.")
+    export.add_argument("--base-layer", help="Allow references to companies and documents in this attached layer.")
     command("attach-layer", "attach_layer",
             "Attach a published layer file read-only, or update an attached layer to the file's version.", "path")
     pull = command("pull", "pull_layer", "Bring the base layer to its latest published version: download what "

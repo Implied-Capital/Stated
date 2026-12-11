@@ -55,6 +55,39 @@ class LayerChangeTests(unittest.TestCase):
         self.document(change, LETTER, "Acme Corp 8-K filed 2026-11-25", "Acme and Bolt agreed to merge.", "2026-11-25T13:00:00Z", [ACME, BOLT])
         return change.seal()
 
+    def test_map_change_needs_the_new_base_party_and_resolves_members_in_both_directions(self):
+        first, second = self.directory / "map1.sqlite", self.directory / "map2.sqlite"
+        builder = self.directory / "builder.sqlite"
+        with RecordStore(builder, layer="map") as publisher:
+            publisher.attach_layer(self.first.path)
+            publisher.export_layer(first, version="1")
+            publisher.apply_layer_changes(self.day().path, follows="2026.11.24")
+            parties = publisher.define_feature(key="parties", type="count", instructions="Merger partners.", author_id="r")
+        with RecordStore(builder, as_of="2026-11-25") as dated:
+            dated.contribute(author_id="agent", records=[
+                {"ref": "partner", "kind": "Variable", "text": "Partner", "attributes": {
+                    "key": f"merger:{BOLT}", "set": parties.id, "kind": "merger", "value": None},
+                 "citations": [{"source_id": LETTER, "quote": "agreed to merge"}]},
+                {"ref": "count", "kind": "Variable", "text": "Count", "attributes": {
+                    "key": "parties", "feature": parties.id, "value": 1}}],
+                links=[{"from_id": ref, "to_id": ACME, "relation": "about"} for ref in ("partner", "count")] +
+                      [{"from_id": "partner", "to_id": BOLT, "relation": "with"}])
+            dated.export_layer(second, version="2", base_layer="base")
+        with RecordStore(self.path) as reader:
+            reader.attach_layer(first)
+            before = reader.layers()
+            with self.assertRaisesRegex(ValueError, "missing reference"):
+                reader.apply_layer_changes(second, follows="1")
+            self.assertEqual(reader.layers(), before)
+            self.assertEqual(reader.list_features(), ())
+            reader.apply_layer_changes(self.directory / "base-2.sqlite", follows="2026.11.24")
+            reader.apply_layer_changes(second, follows="1")
+            self.assertEqual(reader.relationships(ACME)[0].other_id, BOLT)
+            self.assertEqual(reader.relationships(BOLT)[0].subject, "Acme Corp")
+            self.assertEqual(reader.feature_values("parties").values[0]["value"], 1)
+        with RecordStore(self.path, as_of="2026-11-24") as prior:
+            self.assertEqual(prior.relationships(ACME), ())
+
     def test_a_change_file_adds_what_is_new_and_leaves_the_rest_as_it_was(self):
         with closing(sqlite3.connect(self.path)) as raw:
             before = raw.execute("SELECT * FROM records ORDER BY record_key").fetchall()
