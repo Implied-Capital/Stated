@@ -173,7 +173,11 @@ class TokenBudgetTests(unittest.TestCase):
             import tiktoken
         except ImportError:
             self.skipTest("Install the evaluation extra for a real BPE check")
-        encoding = tiktoken.get_encoding("cl100k_base")
+        ranks = {bytes([byte]): byte for byte in range(256)}
+        ranks[b"Re"] = 256
+        encoding = tiktoken.Encoding("fixture", pat_str=r"\S+|\s+", mergeable_ranks=ranks,
+                                     special_tokens={"<|endoftext|>": 257})
+        self.assertEqual(encoding.encode("Re"), [256])
         count = lambda text: len(encoding.encode(text, disallowed_special=()))
         text = "Revenue €10. 中文 <|endoftext|>"
         context = DocumentContext("s", "Results", "Annual filing", "agent", "", {})

@@ -164,6 +164,17 @@ Issues and pull requests are welcome. [AGENTS.md](AGENTS.md) sets out the conven
 python -m unittest discover -s tests -v
 ```
 
+Install `.[cli,index,evaluation]` to run the full suite without optional skips. To reproduce the pull-request checks on macOS or Linux, run these from the repository root with Git, Node.js and uv installed:
+
+```bash
+git diff --check origin/main...HEAD
+node --check stated/ui/static/app.js
+bash tools/check-package.sh 3.12
+bash tools/check-package.sh 3.15
+```
+
+The script uses a uv-managed Python, checks its linked SQLite and FTS5, builds the source distribution and wheel, and installs the wheel in a temporary environment outside the checkout. It opens both databases and checks the UI files and skills before installing extras and running the tests. The build needs access to Python and package downloads; the tests need no model keys, hosted base or research folder.
+
 ## License and foundations
 
 [MIT](LICENSE). The document-retrieval pipeline adapts ideas and code from [dsRAG](https://github.com/D-Star-AI/dsRAG), with storage ideas from [minDB](https://github.com/D-Star-AI/minDB); see [NOTICE](NOTICE).
