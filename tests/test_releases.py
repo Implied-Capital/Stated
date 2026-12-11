@@ -1,11 +1,16 @@
+from contextlib import redirect_stdout
 from datetime import date, datetime
+import io
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from stated import RecordStore
+from stated.cli import main
 from stated.releases import read_release
+from stated.ui.server import App
 
 
 GROWTH = "organic_revenue_growth"
@@ -120,3 +125,116 @@ class ReleaseTests(unittest.TestCase):
         fixture(self.folder, GROWTH, [row, row])
         with self.assertRaisesRegex(ValueError, "duplicated"):
             read_release(self.folder, cik=PG)
+
+
+class ImportReleaseTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(TemporaryDirectory()))
+        self.path = self.folder / "builder.sqlite"
+        self.db = self.enterContext(RecordStore(self.path, layer="map"))
+
+    def base(self, row, *, duplicates=False, text=None):
+        with RecordStore(self.folder / "source.sqlite", layer="base") as base:
+            self.company = base.create("Entity", text="Issuer", attributes={"cik": row["cik"]}, author_id="test").id
+            if duplicates:
+                base.create("Entity", text="Other", attributes={"cik": row["cik"]}, author_id="test")
+            entry = row["evidence"][0]
+            if text is None:
+                body = bytearray(b" " * max(item["end_byte"] for item in row["evidence"]))
+                for item in row["evidence"]:
+                    body[item["start_byte"]:item["end_byte"]] = item["quote"].encode()
+                text = body.decode()
+            self.source = base.ingest_source(description="Results", document_text=text, author_id="test",
+                attributes={"cik": row["cik"], "published": entry["accepted"], "accession": entry["accession"],
+                            "document": entry["document"], "form": entry["form"], "url": entry["source"]}).id
+            base.export_layer(self.folder / "base.sqlite", version="1")
+        self.db.attach_layer(self.folder / "base.sqlite")
+
+    def test_growth_cli_replay_and_inspection(self):
+        row = growth()
+        self.base(row)
+        fixture(self.folder, GROWTH, [row])
+        command = ["--db", str(self.path), "import-release", str(self.folder), "--cik", PG]
+        output = io.StringIO()
+        with redirect_stdout(output), patch("stated.store.RecordStore.read_source_text", side_effect=AssertionError):
+            self.assertEqual(main(command + ["--dry-run"]), 0)
+        self.assertEqual(json.loads(output.getvalue())["filings"], 1)
+        self.assertEqual(self.db.list_features(), ())
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(command), 0)
+        self.assertEqual(self.db.import_release(self.folder, cik=PG)["added"], 0)
+        self.assertIsNone(self.db.as_of)
+        self.assertEqual(self.db.read_feature(GROWTH).id, IDS[GROWTH])
+        self.assertEqual(self.db.feature_values(GROWTH + "_basis").values[0]["value"], "company_reported")
+        value, = self.db.feature_values(GROWTH).values
+        self.assertEqual((value["period"], value["value"], value["written"]), ("FY2027Q1", 0.04, row["written"]))
+        self.assertEqual(value["evidence"][0]["start_byte"], 59614)
+        self.assertEqual(App(self.path).record(value["id"])["citations"][0]["source"], self.source)
+        daily = self.db.feature_table([GROWTH], start="2026-10-21", end="2026-10-22")
+        self.assertIsNone(daily.rows[0][-1])
+        self.assertEqual(daily.rows[1][-1], "2026-10-22T20:10:33Z")
+        with RecordStore(self.path, as_of="2026-10-21", read_only=True) as earlier:
+            self.assertEqual(earlier.feature_values(GROWTH).values, ())
+            with self.assertRaisesRegex(ValueError, "without a cutoff"):
+                earlier.import_release(self.folder, cik=PG)
+        fixture(self.folder, GROWTH, [row | {"value": 0.09}])
+        with self.assertRaisesRegex(ValueError, "conflicting published value"):
+            self.db.import_release(self.folder, cik=PG)
+
+    def test_incompatible_existing_basis_rolls_back_the_whole_import(self):
+        row = growth()
+        self.base(row)
+        fixture(self.folder, GROWTH, [row])
+        personal = self.db.define_feature(author_id="reader", key=GROWTH + "_basis", type="count", instructions="Mine.")
+        with self.assertRaisesRegex(ValueError, "conflicting feature key"):
+            self.db.import_release(self.folder, cik=PG)
+        self.assertEqual(self.db.list_features(), (personal,))
+        self.assertEqual(self.db.list_records(kind="Variable").records, ())
+
+    def test_business_mix_retirement_and_return_across_an_unknown_reading(self):
+        row = mix()
+        self.base(row)
+        unknown = row | {"date": "2026-03-31", "value": None, "available": None, "members": [], "evidence": []}
+        returned = row | {"date": "2026-06-30", "members": [line | {"since": "2026-06-30"} for line in row["members"]]}
+        fixture(self.folder, MIX, [row, unknown, returned])
+        self.assertEqual(self.db.import_release(self.folder, cik=DISNEY)["added"], 12)
+        self.assertEqual(self.db.import_release(self.folder, cik=DISNEY)["unchanged"], 12)
+        with RecordStore(self.path, as_of="2025-12-31", read_only=True) as before:
+            self.assertEqual({line.member: line.value for line in before.relationships(self.company)},
+                             {line["member"]: line["value"] for line in row["members"]})
+        with RecordStore(self.path, as_of="2026-03-31", read_only=True) as gap:
+            self.assertEqual(gap.relationships(self.company), ())
+        self.assertEqual(len(self.db.relationships(self.company)), 3)
+        self.assertEqual(len(self.db.member_table(MIX).rows), 9)
+        self.assertEqual([value["value"] for value in self.db.feature_values(MIX).values], [1, None, 1])
+        self.db.export_layer(self.folder / "map.sqlite", version="1", base_layer="base")
+        with RecordStore(self.folder / "reader.sqlite") as reader:
+            reader.attach_layer(self.folder / "base.sqlite")
+            reader.attach_layer(self.folder / "map.sqlite")
+            self.assertEqual(reader.relationships(self.company), self.db.relationships(self.company))
+
+    def test_missing_filing_and_ambiguous_issuer_are_reported_together(self):
+        row = growth()
+        self.base(row, duplicates=True)
+        row["evidence"][0]["source"] += ".missing"
+        fixture(self.folder, GROWTH, [row])
+        with self.assertRaisesRegex(ValueError, "ambiguous Entity.*missing filing"):
+            self.db.import_release(self.folder, cik=PG)
+        self.assertEqual(self.db.list_features(), ())
+
+    def test_non_ascii_offsets_must_match_the_actual_document(self):
+        row = growth()
+        row["evidence"][0].update(quote="€", start_byte=3, end_byte=6)
+        self.base(row, text="€£X€")
+        fixture(self.folder, GROWTH, [row])
+        with self.assertRaisesRegex(ValueError, "quote mismatch"):
+            self.db.import_release(self.folder, cik=PG)
+        self.assertEqual(self.db.list_features(), ())
+        row["evidence"][0].update(start_byte=None, end_byte=None)
+        fixture(self.folder, GROWTH, [row])
+        with self.assertRaisesRegex(ValueError, "quote occurs"):
+            self.db.import_release(self.folder, cik=PG)
+        row["evidence"][0].update(start_byte=6, end_byte=9)
+        fixture(self.folder, GROWTH, [row])
+        self.db.import_release(self.folder, cik=PG)
+        self.assertEqual(self.db.feature_values(GROWTH).values[0]["evidence"][0]["start_byte"], 6)

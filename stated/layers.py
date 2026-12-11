@@ -95,10 +95,12 @@ def _install_definitions(db: sqlite3.Connection, definitions: list) -> None:
     """Reuse identical definitions. Never replace a workspace's instructions or fork a key."""
     from .features import EVERY, _check, _day
 
+    columns = [name.strip() for name in _FEATURE_COLUMNS.split(",")]
     for row in definitions:
+        values = tuple(row[name] for name in columns)
         held = db.execute(f"SELECT {_FEATURE_COLUMNS} FROM features WHERE id = ?", (row["id"],)).fetchone()
         if held is not None:
-            if tuple(held) != tuple(row):
+            if tuple(held) != values:
                 raise ValueError(f"conflicting feature definition {row['id']}")
             continue
         current = db.execute(
@@ -113,7 +115,7 @@ def _install_definitions(db: sqlite3.Connection, definitions: list) -> None:
                 raise ValueError(f"invalid schedule for feature {row['id']}")
             _day(row["starts"], "start")
         db.execute(f"INSERT INTO features ({_FEATURE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                   tuple(row))
+                   values)
 
 
 def digest(db: sqlite3.Connection, key: int) -> str:
