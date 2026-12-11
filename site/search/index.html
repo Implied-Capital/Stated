@@ -275,7 +275,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <div class="folded">
         <p>One request, with the question in <code>q</code> and the date in <code>as_of</code>. With no company named, it searches every document.</p>
 <pre class="wrap">curl "https://api.statedlabs.com/v1/search?q=data+center+customers+constrained+by+availability+of+power&amp;as_of=2016-12-31&amp;limit=5"</pre>
-        <p>The answer lists the passages, nearest first, and says once what each document is:</p>
+        <p>The answer lists the passages, nearest first, and describes each document once, under <code>sources</code>:</p>
 <pre>{
   "stage_one": "embedding",
   "passages": [
@@ -332,7 +332,7 @@ curl "https://api.statedlabs.com/v1/companies?q=apple"</pre>
     </details>
 
     <details id="returns">
-      <summary>What comes back, and what does not</summary>
+      <summary>How results are ranked</summary>
       <div class="folded">
         <p>The service returns the passages nearest the question by meaning, in that order. It does not score them against the question or cut them into excerpts, so the same paragraph can come back from several years of one company's reports, and a table can rank above the sentence you wanted.</p>
         <p>Stated's own search does that second step on your machine: <code>stated search-documents</code> takes these passages, scores each against the question with a model you choose, and returns excerpts. See <a href="https://github.com/Implied-Capital/Stated#search">Search in the guide</a>.</p>
