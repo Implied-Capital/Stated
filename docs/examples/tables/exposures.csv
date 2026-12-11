@@ -1,0 +1,4 @@
+security_id,date,size_z,available
+listing-A,2026-01-02,0.3,2026-01-02T20:55:00Z
+listing-B,2026-01-02,0.1,2026-01-02T20:55:00Z
+listing-C,2026-01-05,-0.5,2026-01-05T20:55:00Z

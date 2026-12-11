@@ -1,0 +1,4 @@
+issuer_id,security_id,start,end,available
+issuer-01,listing-A,2026-01-02,,2025-12-31T21:15:00Z
+issuer-01,listing-B,2026-01-02,2026-01-06,2025-12-31T21:15:00Z
+issuer-02,listing-C,2026-01-05,,2026-01-02T21:10:00Z

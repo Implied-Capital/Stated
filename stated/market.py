@@ -1,0 +1,113 @@
+"""Read dated issuer mappings and security returns on a supplied trading calendar."""
+
+from dataclasses import dataclass
+import math
+
+from .features import _day
+from .table_features import _availability, _rows, _stamp
+
+
+@dataclass(frozen=True)
+class Observation:
+    date: str
+    security_id: str
+    issuer_id: str
+    membership_row: int
+    membership_known: str
+    return_row: int | None
+    return_value: float | None
+    return_known: str | None
+
+
+def _table(store, source_id, required):
+    source = store.read(source_id)
+    if source.kind != "Source" or source.attributes.get("format") != "csv":
+        raise ValueError(f"{source_id} must be a table Source")
+    columns = source.attributes["columns"]
+    missing = sorted(set(required) - set(columns))
+    if missing:
+        raise ValueError(f"{source_id} is missing columns {missing}")
+    release = [_stamp(source.attributes["published"])]
+    if "retrieved_at" in source.attributes:
+        release.append(_stamp(source.attributes["retrieved_at"]))
+    for number, fields, start, end in _rows(store.read_source_text(source.id)):
+        row = dict(zip(columns, fields, strict=True))
+        try:
+            stamps = release + ([_stamp(row["available"])] if "available" in row else [])
+            day, instant = _availability(stamps)
+            if store.as_of and day > store.as_of:
+                continue
+            for key in ("security_id", "issuer_id"):
+                if key in row and (not row[key] or row[key] != row[key].strip()):
+                    raise ValueError(f"missing or untrimmed {key}")
+        except ValueError as error:
+            raise ValueError(f"{source_id} row {number}: {error}") from None
+        yield number, row, instant or day
+
+
+def _intervals(store, membership):
+    groups = {}
+    for number, row, known in _table(store, membership, ("issuer_id", "security_id", "start", "end", "available")):
+        start = _day(row["start"], f"membership row {number} start")
+        end = _day(row["end"], f"membership row {number} end") if row["end"] else None
+        if end and end <= start:
+            raise ValueError(f"membership row {number} must end after it starts")
+        groups.setdefault(row["security_id"], []).append((start, number, end, row["issuer_id"], known))
+    for security, intervals in groups.items():
+        intervals.sort()
+        for previous, current in zip(intervals, intervals[1:]):
+            if not previous[2] or previous[2] > current[0]:
+                raise ValueError(f"overlapping membership for {security} on rows {previous[1]} and {current[1]}")
+    return groups
+
+
+def observations(store, *, calendar, membership, returns, convention):
+    """One row per active security and session. Retain missing observations and both availability bounds."""
+    if not isinstance(convention, str) or not convention.strip():
+        raise ValueError("give a return convention")
+    days = set()
+    for number, row, known in _table(store, calendar, ("date",)):
+        day = _day(row["date"], f"calendar row {number}")
+        if store.as_of and day > store.as_of:
+            continue
+        if day in days:
+            raise ValueError(f"duplicate calendar date on row {number}")
+        if known[:10] > day:
+            raise ValueError(f"calendar row {number} was released after its session")
+        days.add(day)
+    groups = _intervals(store, membership)
+    readings = {}
+    for number, row, known in _table(store, returns, ("date", "security_id", "return", "convention", "available")):
+        day = _day(row["date"], f"returns row {number}")
+        if store.as_of and day > store.as_of:
+            continue
+        key = day, row["security_id"]
+        if day not in days:
+            raise ValueError(f"returns row {number} is outside the trading calendar")
+        if row["convention"] != convention:
+            raise ValueError(f"returns row {number} must use {convention!r}")
+        if key in readings:
+            raise ValueError(f"duplicate security and date on returns row {number}")
+        if known[:10] < day:
+            raise ValueError(f"returns row {number} predates its session")
+        value = None
+        if row["return"]:
+            try:
+                value = float(row["return"])
+                if not math.isfinite(value):
+                    raise ValueError
+            except ValueError:
+                raise ValueError(f"invalid return on row {number}") from None
+        readings[key] = (number, value, known)
+    sessions = sorted(days)
+    result = []
+    for security, intervals in groups.items():
+        for start, number, end, issuer, known in intervals:
+            for day in sessions:
+                if day >= start and day >= known[:10] and (not end or day < end):
+                    observation = readings.pop((day, security), (None, None, None))
+                    result.append(Observation(day, security, issuer, number, known, *observation))
+    if readings:
+        key = min(readings)
+        raise ValueError(f"returns row {readings[key][0]} has no known membership for {key}")
+    return sorted(result, key=lambda item: (item.date, item.security_id))

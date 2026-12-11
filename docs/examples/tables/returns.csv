@@ -1,0 +1,7 @@
+security_id,date,return,convention,available
+listing-A,2026-01-02,0.01,total_simple_usd,2026-01-02T21:05:00Z
+listing-B,2026-01-02,0,total_simple_usd,2026-01-02T21:05:00Z
+listing-A,2026-01-05,-0.02,total_simple_usd,2026-01-05T21:05:00Z
+listing-B,2026-01-05,,total_simple_usd,2026-01-05T21:05:00Z
+listing-C,2026-01-05,0.012,total_simple_usd,2026-01-05T21:05:00Z
+listing-A,2026-01-06,0.002,total_simple_usd,2026-01-06T21:05:00Z
