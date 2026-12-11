@@ -90,6 +90,8 @@ The walk reads one consistent snapshot. Unbounded recursion and path finding are
 
 `relation_usage()` returns a `RelationUsage` for each combination of relation, source record kind and target record kind among current links, with its link count, ordered by relation, then by count. Agents use it to reuse the relation names a workspace already has. The database does not restrict relation labels; the [research skill](../stated/skills/stated-research/SKILL.md#relations) defines the standard vocabulary.
 
+`relationships(entity_id, kind=None, limit=200)` returns the `Relationship`s standing for an Entity as of the cutoff, from both ends: those it is the subject of and those linked `with` it. A relationship is a Variable whose `set` attribute names a feature definition, with a `kind`, a `key` made of the kind and its other end, and a number or null as its `value`; the latest version of each key stands unless it is `retired`. The store refuses a second standing relationship of one key about a subject, and a `with` link from anything else. The [map design](map.md) gives the whole convention.
+
 ## List records
 
 ```python

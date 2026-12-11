@@ -669,6 +669,12 @@ class RecordStore:
         from .features import confirm
         return confirm(self, value_id, author_id=author_id, expires=expires)
 
+    def relationships(self, entity_id: str, *, kind: str | None = None, limit: int = 200) -> tuple["Relationship", ...]:
+        """The relationships standing for an Entity as of the cutoff, from both ends: those it is the subject
+        of and those linked `with` it. `kind` keeps one kind."""
+        from .relationships import standing
+        return standing(self, entity_id, kind=kind, limit=limit)
+
     def attach_layer(self, path: str | Path) -> "LayerAttachment":
         """Attach a published layer file read-only, or bring an attached layer to the file's version."""
         from .layers import attach_layer
@@ -1788,6 +1794,8 @@ class RecordStore:
     def _check_feature_value(self, kind: str, attributes: dict[str, object], current: Record | None = None) -> None:
         """A Variable naming a feature definition in `feature` holds a value of its type, and which definition
         it names is fixed."""
+        from .relationships import check as check_relationship
+        check_relationship(self, kind, attributes, current)
         named, before = attributes.get("feature"), None if current is None else current.attributes.get("feature")
         if before is not None and named != before:
             raise ValueError(f"{current.id} is a value of feature {before}, which stays fixed; "
@@ -1811,6 +1819,8 @@ class RecordStore:
         """One standing value of a feature definition about a subject as of a date: a second is refused unless
         it `updates` the first, as a derived value computed again does. A session that sends its write twice, or names the same
         value twice in one write, would otherwise leave two unrelated readings of one date."""
+        from .relationships import check_link
+        check_link(self, link)
         if link.relation != "about":
             return
         row = self._db.execute(
