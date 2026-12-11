@@ -81,6 +81,19 @@ class SingleReadingTests(unittest.TestCase):
         with RecordStore(self.path, as_of="2024-03-31", read_only=True) as db:
             self.assertTrue(all(r.citations for r in db.relationships(self.company)))
 
+    def test_the_head_uses_the_members_at_its_own_date_for_availability(self):
+        self.document("First mix", REPORT + " Updated.", "2024-03-01T11:00:00Z")
+        self.run_single(Answers({"members": [
+            {"member": "power generation", "value": 0.6, "quote": "power generation was 60% of revenue"}]}))
+        self.document("New mix", LATER, "2024-06-10T20:15:00Z")
+        self.run_single(Answers({"members": [
+            {"member": "power generation", "value": 1.0, "quote": "power generation was 100% of revenue"}]}),
+            end="2024-06-30")
+        with RecordStore(self.path) as db:
+            table = db.feature_table(["business_mix"], start="2024-03-31", end="2024-06-30")
+            self.assertEqual(table.rows[0][-1], "2024-03-01T11:00:00Z")
+            self.assertEqual(table.rows[-1][-1], "2024-06-10T20:15:00Z")
+
     def test_a_quote_that_is_not_in_the_document_writes_nothing(self):
         harness = Answers({"members": [
             {"member": "power generation", "value": 1.0, "quote": "power generation was all of its revenue"}]})

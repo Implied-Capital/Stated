@@ -28,7 +28,7 @@ The table has one row per company and weekday. Here are six of the companies on 
 
 An empty cell is a null, and every null has a recorded reason. Devon's guidance drift is null because its 2026 guidance has included Coterra since May 2026, and Devon has not said what Coterra adds to the year's production. Matador's bonus weight is null because its proxy statement says no specific weight is applied to any one goal of its cash incentive plan.
 
-Each feature also has two date columns. `_as_of` is the date the value was written for, and `_checked` is the latest date on which it was read again or confirmed. Here is Matador's guidance drift on the days around its third-quarter 2026 earnings release, which it filed on Tuesday, 2026-11-03:
+This archived export predates the `_available` timestamp that current exports include for each feature. Each feature here has two date columns. `_as_of` is the date the value was written for, and `_checked` is the latest date on which it was read again or confirmed. Here is Matador's guidance drift on the days around its third-quarter 2026 earnings release, which it filed on Tuesday, 2026-11-03:
 
 | date | production_guidance_drift | production_guidance_drift_as_of | production_guidance_drift_checked |
 | --- | --- | --- | --- |

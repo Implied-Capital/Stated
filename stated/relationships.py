@@ -121,20 +121,22 @@ def check_link(store, link) -> None:
 TOLERANCE = 0.005  # How far a head may be from the sum of its members: shares are stated to a decimal or two.
 
 
-def _members(store, definition_id: str, subject_key: int, ended: bool = False) -> list[dict]:
+def _members(store, definition_id: str, subject_key: int, ended: bool = False, *,
+             as_of: str | None = None) -> list[dict]:
     """The attributes of the relationships standing about a subject under one definition, as the store sees;
-    with `ended`, also the latest version of each that has been retired."""
+    with `ended`, also the latest version of each that has been retired. `as_of` can narrow the cutoff."""
     rows = store._db.execute(
         f"""WITH ranked AS (
                 SELECT v.attributes, v.id, v.as_of, row_number() OVER (PARTITION BY json_extract(v.attributes, '$.key')
                                                         ORDER BY v.as_of DESC, v.record_key DESC) AS recency
                 FROM links a JOIN records v ON v.record_key = a.from_key
                 WHERE a.to_key = ? AND a.relation = 'about' AND v.kind = 'Variable'
-                  AND json_extract(v.attributes, '$.set') = ? AND {store._seen('v')} AND {store._seen('a', link=True)})
+                  AND json_extract(v.attributes, '$.set') = ? AND {store._seen('v')} AND {store._seen('a', link=True)}
+                  AND (? IS NULL OR (v.as_of <= ? AND a.as_of <= ?)))
             SELECT attributes, id, as_of FROM ranked
             WHERE recency = 1 AND (? OR coalesce(json_extract(attributes, '$.retired'), 0) = 0)
             ORDER BY json_extract(attributes, '$.key')""",
-        (subject_key, definition_id, ended)).fetchall()
+        (subject_key, definition_id, as_of, as_of, as_of, ended)).fetchall()
     return [json.loads(row[0]) | {"id": row[1], "as_of": row[2]} for row in rows]
 
 

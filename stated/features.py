@@ -65,7 +65,7 @@ class PendingWork:
 
 @dataclass(frozen=True)
 class FeatureTable:
-    columns: tuple[str, ...]  # subject_id, subject, date, then KEY, KEY_as_of, KEY_checked for each feature.
+    columns: tuple[str, ...]  # subject_id, subject, date, then KEY, KEY_as_of, KEY_checked, KEY_available.
     rows: tuple[tuple, ...]
 
 
@@ -578,11 +578,72 @@ def selected(store, features) -> dict[str, FeatureDefinition]:
     return {d.id: d for d in chosen}
 
 
+def _source_time(attributes: dict) -> datetime | None:
+    """The public instant in UTC. A captured page cannot be used before it was retrieved."""
+    stamps = [attributes[k] for k in ("published", "retrieved_at") if k in attributes]
+    times = []
+    for stamp in stamps:
+        if not isinstance(stamp, str):
+            return None
+        try:
+            instant = datetime.fromisoformat(stamp)
+            if instant.tzinfo is None:  # Includes date-only releases. Never assume midnight.
+                return None
+            times.append(instant.astimezone(UTC))
+        except (ValueError, OverflowError):
+            return None
+    return max(times, default=None)
+
+
+def _available(store, value_key: int, day: str) -> str | None:
+    """Latest evidence time for this version. Follow its inputs, never the value it updates."""
+    from .relationships import _members
+
+    pending, visited, latest = [value_key], set(), None
+    while pending:
+        key = pending.pop()
+        if key in visited:
+            continue
+        visited.add(key)
+        record = store._db.execute(
+            """SELECT r.kind, r.attributes, r.as_of, f.id, f.type, f.categories
+               FROM records r LEFT JOIN features f ON f.id = json_extract(r.attributes, '$.feature')
+               WHERE r.record_key = ?""", (key,)).fetchone()
+        if record["kind"] == "Source":
+            instant = _source_time(json.loads(record["attributes"]))
+            if instant is None or instant.date().isoformat() > day:
+                return None
+            if latest is None or instant > latest:
+                latest = instant
+            continue
+
+        # Citations are indexed even when the document is held remotely. A supported_by link
+        # may remain after citations are replaced, so prefer the current citations when present.
+        inputs = [row[0] for row in store._db.execute(
+            """SELECT source_key FROM citations WHERE record_key = :key
+               UNION SELECT to_key FROM links WHERE from_key = :key AND as_of <= :day
+                 AND (relation = 'depends_on' OR (relation = 'supported_by' AND NOT EXISTS
+                      (SELECT 1 FROM citations WHERE record_key = :key)))""", {"key": key, "day": day})]
+        if record["type"] == "count" or (record["type"] == "number" and record["categories"]):
+            # A set's quotes live on its members. Use the set at the head's date, including
+            # when the head itself is an input to a later formula.
+            subject = store._db.execute(
+                "SELECT to_key FROM links WHERE from_key = ? AND relation = 'about' AND as_of <= ?",
+                (key, record["as_of"])).fetchone()
+            if subject:
+                inputs.extend(store._record_key(m["id"]) for m in
+                              _members(store, record["id"], subject[0], as_of=record["as_of"]))
+        if not inputs:
+            return None
+        pending.extend(inputs)
+    return latest.isoformat().replace("+00:00", "Z") if latest is not None else None
+
+
 def table(store, features, subject_ids, *, start: str, end: str | None, every: str) -> FeatureTable:
     """One row per subject and date, every day or weekday from `start` to `end` (default: the cutoff, or
     today). For each feature: the latest value dated on or before the date, `KEY_as_of`, the date that value
-    is dated (when the feature last changed), and `KEY_checked`, the latest date it was read, by a new value
-    or a check. A value dated a day rests on what was published by the end of that day. Subjects default to
+    is dated (when the feature last changed), `KEY_checked`, the latest date it was read, and `KEY_available`,
+    the latest UTC time of the evidence behind that version, when known. Subjects default to
     every Entity with a value of the features."""
     definitions = selected(store, features)
     if every not in ("day", "weekday"):
@@ -613,8 +674,8 @@ def table(store, features, subject_ids, *, start: str, end: str | None, every: s
     for subject_id, subject in subjects:
         series = []
         for definition in order:
-            values = [(row[0], json.loads(row[1]).get("value")) for row in store._db.execute(
-                f"""SELECT v.as_of, v.attributes FROM records v JOIN links a ON a.from_key = v.record_key
+            values = [(row[0], json.loads(row[1]).get("value"), row[2]) for row in store._db.execute(
+                f"""SELECT v.as_of, v.attributes, v.record_key FROM records v JOIN links a ON a.from_key = v.record_key
                     WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') = ? AND a.relation = 'about'
                       AND a.to_key = ? AND v.as_of <= ? AND {store._seen('v')} ORDER BY v.as_of, v.record_key""",
                 (definition.id, store._record_key(subject_id), end))]
@@ -624,17 +685,22 @@ def table(store, features, subject_ids, *, start: str, end: str | None, every: s
                    AND a.relation = 'about' AND a.to_key = ? AND c.as_of <= ?""",
                 (definition.id, store._record_key(subject_id), end))})
             series.append((values, checks))
+        # Resolve evidence once per version that appears in the requested window.
+        availability = {}
         for day in dates:
             row = [subject_id, subject, day]
             for values, checks in series:
                 known = [v for v in values if v[0] <= day]  # Later versions of a date follow earlier ones.
                 if not known:
-                    row += [None, None, None]
+                    row += [None, None, None, None]
                     continue
-                row += [known[-1][1], known[-1][0], max([known[-1][0]] + [c for c in checks if c <= day])]
+                changed, value, key = known[-1]
+                if key not in availability:
+                    availability[key] = _available(store, key, changed)
+                row += [value, changed, max([changed] + [c for c in checks if c <= day]), availability[key]]
             rows.append(tuple(row))
     columns = ("subject_id", "subject", "date") + tuple(
-        name for d in order for name in (d.key, f"{d.key}_as_of", f"{d.key}_checked"))
+        name for d in order for name in (d.key, f"{d.key}_as_of", f"{d.key}_checked", f"{d.key}_available"))
     return FeatureTable(columns, tuple(rows))
 
 

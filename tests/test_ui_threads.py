@@ -118,6 +118,22 @@ class ThreadTests(unittest.TestCase):
         self.assertNotIn("And the year before?", third)  # A question that got no answer is not context.
         self.assertTrue(third.endswith("Question: Who is the customer?"))
 
+    def test_follow_ups_only_receive_questions_and_answers_at_the_same_cutoff(self):
+        harness = Harness(self.answer(self.source, quote=QUOTE))
+        thread, _ = self.ask(harness, "June question", as_of="2024-06-28")
+        for day, question in [(None, "Unrestricted question"), ("2024-03-01", "March question")]:
+            _, turn = self.ask(harness, question, thread=thread, as_of=day)
+            self.assertEqual(turn["status"], "done")
+            self.assertNotIn("Asked earlier", harness.calls[-1]["prompt"])
+            self.assertNotIn("22%", harness.calls[-1]["prompt"])
+
+        for day, expected in [("2024-06-28", "June question"), (None, "Unrestricted question"),
+                              ("2024-03-01", "March question")]:
+            self.ask(harness, "What changed?", thread=thread, as_of=day)
+            prompt = harness.calls[-1]["prompt"]
+            self.assertIn("Asked earlier in this thread: " + expected, prompt)
+            self.assertEqual(prompt.count("Answered:"), 1)
+
     def test_a_session_that_fails_is_stored_with_its_reason(self):
         _, turn = self.ask(Harness(HarnessError("Could not start claude: not found")))
         self.assertEqual((turn["status"], turn["error"], turn["answer"]), ("failed", "Could not start claude: not found", None))

@@ -397,6 +397,8 @@ function composer(threadId, asOf) {
   const send = el("button", { type: "submit", text: "Ask" }), problem = el("p", { class: "late" });
   const form = el("form", { class: "composer" }, [question, el("div", { class: "options" }, [
     el("label", {}, [el("span", { text: "As of" }), date]), el("label", {}, [el("span", { text: "Time" }), effort]), send]), problem]);
+  if (threadId) form.append(el("p", { class: "muted",
+    text: "Follow-ups use earlier answers from this thread with the same As of date. Leave it blank to use only undated turns." }));
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (!question.value.trim()) return;
