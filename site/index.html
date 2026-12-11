@@ -204,6 +204,7 @@ mark.on { background-size: 100% 100%; }
 
 .card { border-radius: 18px; background: var(--win); box-shadow: inset 0 0 0 1px var(--win-rule), 0 24px 60px -40px rgba(10, 10, 12, 0.25); overflow: hidden; }
 .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 20px; background: var(--win-bar); border-bottom: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
+.card-head span { white-space: nowrap; }
 .card-head b { font-weight: 500; color: var(--fg); margin-right: 8px; }
 .asof { padding: 3px 10px; border-radius: 999px; background: var(--accent); color: var(--bg); font: 500 12px var(--mono); white-space: nowrap; }
 .card-foot { padding: 12px 20px; border-top: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
@@ -258,7 +259,6 @@ mark.on { background-size: 100% 100%; }
 .early .said { fill: none; stroke: var(--accent); stroke-width: 2; }
 .early .moved { fill: none; stroke: var(--fg); stroke-width: 2; }
 .early .gap { stroke: var(--faint); stroke-dasharray: 3 4; }
-.early .span { fill: var(--hl); }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--win-rule); }
 .stats div { padding: 14px 20px; border-left: 1px solid var(--win-rule); }
 .stats div:first-child { border-left: 0; }
@@ -472,26 +472,24 @@ net sales in 2023 and 12% in 2022.</pre>
       <div class="panel duo" role="tabpanel" id="panel-factors" aria-labelledby="tab-factors">
         <div class="sec-copy">
           <h3>Name a factor before returns can.</h3>
-          <p>New themes are written down before they are traded, so a description that more companies fit each quarter is a factor in the making. Stated measures any feature across your universe and reports its return, the variance it explains beyond your own model, and the controls it passed.</p>
+          <p>A statistical model needs months of returns to tell a new factor from noise. A feature gives you every company's exposure before the theme starts moving stocks, so its return can be measured from the first day. Stated reports that return, the variance it explains beyond your own model, and the controls it passed.</p>
         </div>
-        <div class="card" role="img" aria-label="Illustrative: the share of companies whose filings describe a constraint rises from early 2023, while shared movement in their returns becomes measurable only in late 2024, seven quarters later">
-      <div class="card-head"><span><b>grid_power_constrained</b>boolean · defined 2023-01-09</span><span>Illustrative</span></div>
-      <svg class="early" viewBox="0 0 560 250" aria-hidden="true">
-        <rect class="span" x="150" y="28" width="250" height="176"/>
-        <line class="axis" x1="24" y1="204" x2="540" y2="204"/>
-        <line class="gap" x1="150" y1="28" x2="150" y2="204"/><line class="gap" x1="400" y1="28" x2="400" y2="204"/>
-        <path class="said" d="M24 198 C90 196 120 190 150 176 S250 120 320 92 S470 52 540 44"/>
-        <path class="moved" d="M24 200 L380 199 C400 198 410 190 430 160 S500 84 540 70"/>
-        <text class="t-ac" x="150" y="18">First stated in filings</text>
-        <text class="t-fg" x="400" y="18">Measurable in returns</text>
-        <text x="275" y="168" text-anchor="middle">7 quarters</text>
-        <text class="t-ac" x="306" y="76" text-anchor="end">Companies stating it</text>
-        <text class="t-fg" x="532" y="140" text-anchor="end">Shared movement</text>
-        <text x="24" y="226">2022</text><text x="196" y="226">2023</text><text x="368" y="226">2024</text><text x="540" y="226" text-anchor="end">2025</text>
-      </svg>
-      <dl class="stats">
+        <div class="card" role="img" aria-label="Illustrative: once a theme starts moving stocks, a factor built from described exposures captures the shared movement within days, while a statistical factor estimated from returns alone takes most of a year to capture the same amount">
+          <div class="card-head"><span><b>grid_power_constrained</b>boolean</span><span>Illustrative</span></div>
+          <svg class="early" viewBox="0 0 560 250" aria-hidden="true">
+            <text x="24" y="18">Share of the shared movement captured</text>
+            <line class="axis" x1="24" y1="204" x2="540" y2="204"/>
+            <line class="gap" x1="120" y1="34" x2="120" y2="204"/>
+            <path class="moved" d="M24 200 L120 200 C250 198 360 130 540 78"/>
+            <path class="said" d="M24 200 L120 200 C128 120 140 66 190 60 S420 56 540 54"/>
+            <text x="112" y="186" text-anchor="end">Theme starts</text>
+            <text class="t-ac" x="200" y="46">From described exposures</text>
+            <text class="t-fg" x="532" y="150" text-anchor="end">From returns alone</text>
+            <text x="120" y="226" text-anchor="middle">0</text><text x="225" y="226" text-anchor="middle">3 months</text><text x="330" y="226" text-anchor="middle">6 months</text><text x="435" y="226" text-anchor="middle">9 months</text><text x="540" y="226" text-anchor="end">12 months</text>
+          </svg>
+          <dl class="stats">
         <div><dt>Exposed</dt><dd>71 of 1,004</dd></div>
-        <div><dt>Beyond baseline</dt><dd>+1.8% var.</dd></div>
+        <div><dt>Variance added</dt><dd>+1.8%</dd></div>
         <div><dt>Controls</dt><dd>3 of 3 pass</dd></div>
       </dl>
     </div>
