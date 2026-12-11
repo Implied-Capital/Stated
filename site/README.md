@@ -12,10 +12,10 @@ The icons sit beside it. `favicon.svg` and `favicon.ico` (16, 32 and 48 px) use 
 
 `robots.txt` lets every crawler and agent read the whole site, and `sitemap.xml` names its three pages. The file is there so a fetcher that asks for it first gets a plain yes; without it the host answers that request with an error now and then, which a careful fetcher takes as a no.
 
-The companies, filings and values in the page's examples are illustrative.
+The companies, filings and values in the page's examples are illustrative. The record card in the map section is the exception: it is Skyworks Solutions as of 2026-07-09. Its sales mix and the Qorvo deal come from the risk model's record, with the mix's two business lines given shorter names, and the Apple share from a feature run over semiconductor companies' annual reports.
 
 `search/index.html` is the Search page, at `/search/`: the open search API of the base layer's service. Its example is a real question asked of the service as of two dates, with one sentence from each passage shown; redo it from the service if the example is changed.
 
-`factors/index.html` and `risk-model/index.html` are the Factors and Risk model pages. Both describe parts that are planned, written as they are meant to work; their cards are illustrations with invented figures.
+`factors/index.html` and `risk-model/index.html` are the Factors and Risk model pages. Both describe parts that are planned, written as they are meant to work; their cards are illustrations with invented figures. The risk map on the Risk model page is the exception.
 
-`map.js` draws the home page's map of an invented economy: its companies, links, dates and figures are generated in the script and are all made up.
+`risk-map.js` and `risk-map.css` draw the risk map on the home page and the Risk model page: which companies a risk model's forecast ties together on each of 31 dates from 2019, and what accounts for each tie. Unlike the cards, it is real: `risk_map.py` writes the files in `risk-map/` from a stored run of the risk model, and its docstring says what each file holds. The numbers are that run's forecasts as of each date, and the quoted sentences come from the companies' annual reports.
