@@ -54,7 +54,7 @@ stated --as-of 2019-06-30 search-documents "share repurchase authorization" --ab
 
 `search-documents` needs `OPENROUTER_API_KEY` set, for the model that scores passages (see [Use your own agent](#use-your-own-agent)).
 
-The service behind the base layer is open, and answers the same search over HTTP with nothing installed. It returns the nearest passages by embedding, unscored; `search-documents` scores them and cuts excerpts. It logs the questions searched, and nothing about who asked.
+The service behind the base layer is open, and answers the same search over HTTP with nothing installed. It returns the nearest passages by embedding, unscored, with the company, form and date of each document they come from; `search-documents` scores them and cuts excerpts. It logs the questions searched, and nothing about who asked.
 
 ```bash
 curl "https://api.statedlabs.com/v1/search?q=customers+that+account+for+more+than+ten+percent+of+revenue&as_of=2019-06-30&limit=5"
