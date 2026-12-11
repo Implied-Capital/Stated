@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Most of the information that moves markets is qualitative. Stated uses LLMs to unlock this data for systematic strategies.">
+<meta name="description" content="Stated is a point-in-time map of the economy that LLM agents build from documents: data, search, features, factors and a risk model you can backtest without lookahead bias.">
 <title>Stated</title>
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -201,6 +201,71 @@ mark.on { background-size: 100% 100%; }
 .statement mark { padding-block: 0; border-radius: 6px; }
 .statement .quiet { color: var(--faint); }
 
+/* ---------- The map, the parts, factors and the risk model: light sections between the panels ---------- */
+.sec { padding: clamp(72px, 9vw, 136px) clamp(4px, 3vw, 40px); border-top: 1px solid var(--rule); }
+.sec-inner { max-width: 1160px; margin: 0 auto; }
+.sec .label { text-align: left; margin-bottom: clamp(20px, 2.4vw, 28px); }
+.sec h2 { margin: 0; font-size: clamp(2.2rem, 4.4vw, 3.75rem); font-weight: 400; line-height: 1.04; letter-spacing: -0.04em; text-wrap: balance; }
+.duo { display: grid; gap: 40px 72px; align-items: center; }
+@media (min-width: 960px) { .duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); } .duo.flip > .sec-copy { order: 2; } }
+.sec-copy { display: grid; gap: 18px; }
+.sec-copy h2 { margin-bottom: 10px; }
+.sec-copy p { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; max-width: 31rem; }
+.sec-copy b { color: var(--fg); font-weight: 500; }
+
+.card { border-radius: 18px; background: var(--win); box-shadow: inset 0 0 0 1px var(--win-rule), 0 24px 60px -40px rgba(10, 10, 12, 0.25); overflow: hidden; }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 20px; background: var(--win-bar); border-bottom: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
+.card-head b { font-weight: 500; color: var(--fg); margin-right: 8px; }
+.asof { padding: 3px 10px; border-radius: 999px; background: var(--accent); color: var(--bg); font: 500 12px var(--mono); white-space: nowrap; }
+.card-foot { padding: 12px 20px; border-top: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
+
+.rec { list-style: none; margin: 0; padding: 4px 20px; }
+.rec li { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 4px 16px; padding: 14px 0; border-bottom: 1px solid var(--win-rule); }
+.rec li:last-child { border-bottom: 0; }
+.rec .k { font: 12px/1.7 var(--mono); color: var(--faint); }
+.rec .v { font-size: 0.9375rem; line-height: 1.45; }
+.rec .v b { font-weight: 500; }
+.rec .src { grid-column: 2; font: 11.5px var(--mono); color: var(--faint); }
+.mix { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; gap: 6px 12px; align-items: center; }
+.mix i { display: block; height: 6px; border-radius: 3px; background: var(--hl-strong); width: calc(var(--w) * 100%); }
+.mix span:nth-child(3n) { font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
+
+.parts { list-style: none; margin: clamp(40px, 5vw, 64px) 0 0; padding: 0; border-top: 1px solid var(--rule); }
+.parts a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 32px; align-items: baseline; padding: 22px 0; border-bottom: 1px solid var(--rule); text-decoration: none; }
+@media (min-width: 760px) { .parts a { grid-template-columns: 13rem minmax(0, 1fr) auto; } }
+.parts .n { font-size: clamp(1.3rem, 1.9vw, 1.6rem); letter-spacing: -0.025em; }
+.parts .d { color: var(--muted); font-size: 1.0625rem; line-height: 1.5; max-width: 40rem; }
+.parts .go { font: 12.5px var(--mono); color: var(--faint); transition: color 160ms ease, transform 160ms ease; }
+.parts a:hover .go { color: var(--accent); transform: translateX(3px); }
+@media (max-width: 759px) { .parts .d { grid-column: 1 / -1; grid-row: 2; } }
+
+.early { display: block; width: 100%; height: auto; }
+.early text { font: 11.5px var(--mono); fill: var(--faint); }
+.early .t-fg { fill: var(--fg); }
+.early .t-ac { fill: var(--accent); }
+.early .axis { stroke: var(--win-rule); }
+.early .said { fill: none; stroke: var(--accent); stroke-width: 2; }
+.early .moved { fill: none; stroke: var(--fg); stroke-width: 2; }
+.early .gap { stroke: var(--faint); stroke-dasharray: 3 4; }
+.early .span { fill: var(--hl); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--win-rule); }
+.stats div { padding: 14px 20px; border-left: 1px solid var(--win-rule); }
+.stats div:first-child { border-left: 0; }
+.stats dt { font: 11.5px var(--mono); color: var(--faint); }
+.stats dd { margin: 4px 0 0; font: 500 1.0625rem var(--mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+.split { list-style: none; margin: 0; padding: 6px 20px; }
+.split li { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 4em; gap: 2px 14px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--win-rule); }
+.split li:last-child { border-bottom: 0; }
+.split .k { font-size: 0.9375rem; }
+.split .bar { position: relative; height: 8px; }
+.split .bar::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; border-left: 1px solid var(--win-rule); }
+.split .bar i { position: absolute; top: 0; bottom: 0; right: 50%; width: calc(var(--w) * 50%); border-radius: 4px 0 0 4px; background: var(--down-ink); opacity: 0.75; }
+.split .bar i.up { right: auto; left: 50%; border-radius: 0 4px 4px 0; background: var(--accent); }
+.split .n { text-align: right; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
+.split .why { grid-column: 2 / -1; font: 11.5px var(--mono); color: var(--faint); }
+.split li.none .k { color: var(--accent); }
+
 /* ---------- The story: one feature answered for one company on one date, then the camera pulls back to the whole dataset ---------- */
 .story { position: relative; height: 760vh; margin-top: 12px; border-radius: 24px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
 .story-pin {
@@ -386,8 +451,8 @@ mark.on { background-size: 100% 100%; }
   </nav>
 
   <div class="hero-copy">
-    <h1>The market's biggest untapped dataset.</h1>
-    <p class="lede">Most of the information that moves markets is qualitative. We use LLMs to unlock this data for systematic strategies for the first time.</p>
+    <h1>A point-in-time map of the economy.</h1>
+    <p class="lede">LLM agents build it from documents, one dated and cited fact at a time. Use it for signals, factors and risk forecasts you can backtest without lookahead bias.</p>
     <div class="actions">
       <a class="btn btn-light" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
       <a class="btn btn-glass" href="https://github.com/Implied-Capital/Stated">
@@ -403,6 +468,46 @@ mark.on { background-size: 100% 100%; }
   <div class="thesis-inner">
     <p class="label" id="locked">Locked in text</p>
     <p class="statement">Systematic strategies run on numbers. But what moves a stock often never becomes one: <mark>a shift in strategy</mark>, <mark>a new risk</mark>, <mark>a promise quietly dropped</mark>. <span class="quiet">Sentiment scores and keyword counts capture how that language sounds, not what it says.</span> Understanding it still takes an analyst, reading one company at a time.</p>
+  </div>
+</section>
+
+<section class="sec" id="map" aria-labelledby="map-label">
+  <div class="sec-inner duo">
+    <div class="sec-copy">
+      <p class="label" id="map-label">The map</p>
+      <h2>Every company, as it stood on any date.</h2>
+      <p><b>What exists in the economy and how it is connected.</b> Companies, what they sell, who buys from them and who supplies them, who owns them, the deals they have pending and the dates on their calendar.</p>
+      <p><b>Every fact is dated and cited.</b> It carries the day it became public, the day it ended, and the sentence it rests on. Ask for the map as of any date and you get only what was known by then.</p>
+      <p><b>Agents write it, on a schedule.</b> Never from a conversation, and never from memory of what happened next.</p>
+    </div>
+    <div class="card" role="img" aria-label="Illustrative: one company's record on the map as of 2024-08-06, with its sales mix, a named customer, a sole supplier, a holder, a pending acquisition and its next results date, each with the filing it comes from">
+      <div class="card-head"><span><b>OSTV</b>Ostrava Industrial</span><span class="asof">As of 2024-08-06</span></div>
+      <ul class="rec">
+        <li><span class="k">Sells</span>
+          <div class="v mix"><span>Industrial pumps</span><i style="--w:.58"></i><span>58%</span><span>Flow controls</span><i style="--w:.31"></i><span>31%</span><span>Field services</span><i style="--w:.11"></i><span>11%</span></div>
+          <span class="src">10-K · Feb 22, 2024 · segment note</span></li>
+        <li><span class="k">Customer</span><span class="v"><b>Halden Energy</b>, 14% of revenue</span><span class="src">10-K · Feb 22, 2024 · “one customer accounted for 14%”</span></li>
+        <li><span class="k">Supplier</span><span class="v"><b>Brenner Castings</b>, sole source of pump housings</span><span class="src">10-K · Feb 22, 2024 · risk factors</span></li>
+        <li><span class="k">Holder</span><span class="v"><b>Kestrel Partners</b> holds 9.8%</span><span class="src">SC 13D · Jun 3, 2024</span></li>
+        <li><span class="k">Deal</span><span class="v">Acquiring <b>Varga Controls</b> for $410M in cash, pending</span><span class="src">8-K · Jul 15, 2024 · merger agreement</span></li>
+        <li><span class="k">Next</span><span class="v">Q3 results on Nov 5</span><span class="src">Press release · Aug 6, 2024</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="parts" aria-labelledby="parts-label">
+  <div class="sec-inner">
+    <p class="label" id="parts-label">Six parts</p>
+    <h2>Take the whole map, or just the part you need.</h2>
+    <ul class="parts">
+      <li><a href="data/"><span class="n">Data</span><span class="d">Documents as clean text, each stamped with the minute it became public.</span><span class="go">Datasets →</span></a></li>
+      <li><a href="https://github.com/Implied-Capital/Stated#search"><span class="n">Search</span><span class="d">The passages that answer a question, in one company's documents or across all of them, as of any date.</span><span class="go">Open API →</span></a></li>
+      <li><a href="https://github.com/Implied-Capital/Stated#ask-a-question"><span class="n">Ask</span><span class="d">A question answered from the map and its documents as of any date, with every citation checked.</span><span class="go">In the app →</span></a></li>
+      <li><a href="features/"><span class="n">Features</span><span class="d">A typed value for every company and every date, with the sentences behind it. Use ours, or define your own.</span><span class="go">Features →</span></a></li>
+      <li><a href="#factors"><span class="n">Factors</span><span class="d">A feature measured across your universe and tested against returns, including the factors that are only now forming.</span><span class="go">Below ↓</span></a></li>
+      <li><a href="#risk"><span class="n">Risk model</span><span class="d">A covariance forecast every evening, and an account of what moved every stock.</span><span class="go">Below ↓</span></a></li>
+    </ul>
   </div>
 </section>
 
@@ -462,6 +567,63 @@ mark.on { background-size: 100% 100%; }
   </div>
 </section>
 
+<section class="sec" id="factors" aria-labelledby="factors-label">
+  <div class="sec-inner duo">
+    <div class="sec-copy">
+      <p class="label" id="factors-label">Factors</p>
+      <h2>Name a factor before returns can.</h2>
+      <p><b>New themes are written down before they are traded.</b> Companies start describing a constraint, a customer or a dependence long before their stocks have moved together for long enough to measure. A description that more companies fit each quarter is a factor in the making.</p>
+      <p><b>Any feature becomes a factor.</b> Stated measures it across your universe, then computes its return each day, the variance it explains beyond the model you already run, and how much it overlaps with factors you already have.</p>
+      <p><b>Every report carries its controls.</b> Values shuffled within sector, a second reading with company names removed, and a fit on half the names tested on the other half. Everything tried stays on a register, pass or fail.</p>
+    </div>
+    <div class="card" role="img" aria-label="Illustrative: the share of companies whose filings describe a constraint rises from early 2023, while shared movement in their returns becomes measurable only in late 2024, seven quarters later">
+      <div class="card-head"><span><b>grid_power_constrained</b>boolean · defined 2023-01-09</span><span>Illustrative</span></div>
+      <svg class="early" viewBox="0 0 560 250" aria-hidden="true">
+        <rect class="span" x="150" y="28" width="250" height="176"/>
+        <line class="axis" x1="24" y1="204" x2="540" y2="204"/>
+        <line class="gap" x1="150" y1="28" x2="150" y2="204"/><line class="gap" x1="400" y1="28" x2="400" y2="204"/>
+        <path class="said" d="M24 198 C90 196 120 190 150 176 S250 120 320 92 S470 52 540 44"/>
+        <path class="moved" d="M24 200 L380 199 C400 198 410 190 430 160 S500 84 540 70"/>
+        <text class="t-ac" x="150" y="18">First stated in filings</text>
+        <text class="t-fg" x="400" y="18">Measurable in returns</text>
+        <text x="275" y="168" text-anchor="middle">7 quarters</text>
+        <text class="t-ac" x="306" y="76" text-anchor="end">Companies stating it</text>
+        <text class="t-fg" x="532" y="140" text-anchor="end">Shared movement</text>
+        <text x="24" y="226">2022</text><text x="196" y="226">2023</text><text x="368" y="226">2024</text><text x="540" y="226" text-anchor="end">2025</text>
+      </svg>
+      <dl class="stats">
+        <div><dt>Exposed</dt><dd>71 of 1,004</dd></div>
+        <div><dt>Beyond baseline</dt><dd>+1.8% var.</dd></div>
+        <div><dt>Controls</dt><dd>3 of 3 pass</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="risk" aria-labelledby="risk-label">
+  <div class="sec-inner duo flip">
+    <div class="sec-copy">
+      <p class="label" id="risk-label">Risk model</p>
+      <h2>A risk model that can say why.</h2>
+      <p><b>Language says which companies are alike. Returns say how much it matters.</b> A statistical model has to guess who moves together from a year of noisy returns. The map already knows what each company sells, who it depends on, which deal is pending and when it reports.</p>
+      <p><b>A forecast every evening.</b> The covariance of every stock in your universe for the next day and the next month, fixed before those returns exist and scored against them afterward.</p>
+      <p><b>Every move accounted for.</b> Each stock's return each day is split into the market, its industry, its styles, its peers, its own news and the part that has no name yet. That last part is the list of what to read next.</p>
+    </div>
+    <div class="card" role="img" aria-label="Illustrative: one stock's return on one day, minus 4.2 percent, split into market, industry, style, peers, own and unnamed pieces that add up to the return">
+      <div class="card-head"><span><b>OSTV</b>2024-08-06 · return −4.2%</span><span>Illustrative</span></div>
+      <ul class="split">
+        <li><span class="k">Market</span><span class="bar"><i style="--w:.3"></i></span><span class="n">−0.6</span></li>
+        <li><span class="k">Industry</span><span class="bar"><i style="--w:.45"></i></span><span class="n">−0.9</span><span class="why">Industrial machinery</span></li>
+        <li><span class="k">Style</span><span class="bar"><i class="up" style="--w:.1"></i></span><span class="n">+0.2</span></li>
+        <li><span class="k">Peers</span><span class="bar"><i style="--w:.7"></i></span><span class="n">−1.4</span><span class="why">Halden Energy, 14% of revenue, cut its capital budget</span></li>
+        <li><span class="k">Own</span><span class="bar"><i style="--w:.65"></i></span><span class="n">−1.3</span><span class="why">Results day: forecast variance 6× a normal day</span></li>
+        <li class="none"><span class="k">Unnamed</span><span class="bar"><i style="--w:.1"></i></span><span class="n">−0.2</span><span class="why">Shared movement nothing on the map explains yet</span></li>
+      </ul>
+      <div class="card-foot">Six pieces, each with the variance forecast the evening before. They add up to the return.</div>
+    </div>
+  </div>
+</section>
+
 <section class="scale" aria-labelledby="pit-label">
   <div class="scale-inner">
     <div class="pit-head">
@@ -506,7 +668,7 @@ mark.on { background-size: 100% 100%; }
 <footer class="footer">
   <a class="brand" href="https://github.com/Implied-Capital/Stated" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
   <nav class="footer-links" aria-label="Footer">
-    <a href="#how">How it works</a>
+    <a href="#parts">The parts</a>
     <a href="data/">Data</a>
     <a href="features/">Features</a>
     <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
