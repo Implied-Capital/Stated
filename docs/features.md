@@ -137,6 +137,27 @@ JSON
 
 The [oil and gas example](examples/oil-and-gas/) goes through every step on real filings: 18 producers, three features, weekly from January 2025 to December 2026, on the hosted base layer.
 
+## Read a published release
+
+The [published features](https://statedlabs.com/features/) are also available without an agent. To inspect one company's history, download its JSON and the three small files that describe the release:
+
+```bash
+mkdir -p organic_revenue_growth/companies
+for file in release.json definition.json members.json companies/0000080424.json; do
+  curl -fsS "https://data.statedlabs.com/features/organic_revenue_growth/$file" -o "organic_revenue_growth/$file"
+done
+```
+
+```python
+from stated.releases import read_release
+
+growth = read_release("organic_revenue_growth", cik="0000080424")
+print(growth.summary())
+print(growth.rows[-1]["evidence"])
+```
+
+For the complete release, install the `published` extra, put `values.parquet` in the same folder and omit `cik`. Both routes also work for `business_mix`. The reader checks definitions, dates, availability, byte lengths and member totals, not the underlying filing text. It does not write to the graph. Company counts come from the rows, not the list of index members: `without_membership` flags issuers absent from that list. The `members` count is the number of business lines across all rows, including lines that stood unchanged. JSON can retain fractions of a second in `written` that the bulk file omits.
+
 ## Not built yet
 
 Measuring residual lookahead, how a feature and the agents producing it behave before and after the agent model's training cutoff, is still being designed; the audits above are, for now, work you do on the exported table.

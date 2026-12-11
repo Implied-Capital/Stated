@@ -167,7 +167,7 @@ Issues and pull requests are welcome. [AGENTS.md](AGENTS.md) sets out the conven
 python -m unittest discover -s tests -v
 ```
 
-Install `.[cli,index,evaluation]` to run the full suite without optional skips. To reproduce the pull-request checks on macOS or Linux, run these from the repository root with Git, Node.js and uv installed:
+Install `.[cli,index,evaluation,published]` to run the full suite without optional skips. To reproduce the pull-request checks on macOS or Linux, run these from the repository root with Git, Node.js and uv installed:
 
 ```bash
 git diff --check origin/main...HEAD
