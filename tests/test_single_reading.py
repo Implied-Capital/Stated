@@ -1,0 +1,125 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from stated import RecordStore
+from stated.feature_runs import run_features
+
+REPORT = ("Annual report for fiscal 2023.\n\nRevenue by business line: power generation was 60% of revenue "
+          "and retail electricity was 40% of revenue.\n\nThe company employed 4,870 people at year end.")
+LATER = ("Annual report for fiscal 2024.\n\nRevenue by business line: power generation was 100% of revenue "
+         "after the sale of the retail electricity business.")
+
+
+class Answers:
+    """Stands in for a harness with its tools off: it replies with the next scripted answer."""
+
+    name = "fake"
+
+    def __init__(self, *replies):
+        self.replies, self.prompts = list(replies), []
+
+    def answer(self, prompt, *, cwd, env=None, timeout=None):
+        self.prompts.append(prompt)
+        reply = self.replies.pop(0)
+        return reply if isinstance(reply, str) else json.dumps(reply)
+
+
+class SingleReadingTests(unittest.TestCase):
+    """A run with reading="single" asks one request per feature and writes the answer itself, quotes checked."""
+
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "research.sqlite"
+        with RecordStore(self.path) as db:
+            self.company = db.create("Entity", text="Vistra Corp", author_id="setup").id
+            db.define_feature(author_id="r", key="business_mix", type="number", min=0, max=1, units="share of revenue",
+                              categories=["power generation", "retail electricity", "other"],
+                              instructions="Revenue by business line, as shares of revenue.")
+            db.schedule_feature("business_mix", every="quarter", start="2024-03-31")
+            db.define_feature(author_id="r", key="employees", type="count", instructions="How many people the company employed.")
+            db.schedule_feature("employees", every="quarter", start="2024-03-31")
+            self.document("10-K for fiscal 2023", REPORT, "2024-02-20")
+
+    def document(self, description, text, published):
+        with RecordStore(self.path) as db:
+            made = db.ingest_source(description=description, document_text=text, author_id="setup",
+                                    attributes={"published": published, "form": "10-K"})
+            db.create_link(made.id, self.company, "about", author_id="setup")
+            db.chunk_source(made.id)
+        return made.id
+
+    def run_single(self, harness, features=("business_mix",), end="2024-03-31"):
+        seen = []
+        run_features(self.path, list(features), [self.company], harness=harness, end=end, reading="single",
+                     forms=("10-K",), on_result=seen.append)
+        return [r for r in seen if r.session]
+
+    def mix(self, day):
+        with RecordStore(self.path, as_of=day, read_only=True) as db:
+            return ({r.member: r.value for r in db.relationships(self.company)},
+                    [v["value"] for v in db.feature_values("business_mix").values])
+
+    def test_a_set_is_written_with_a_checked_quote_to_each_member(self):
+        harness = Answers({"members": [
+            {"member": "power generation", "value": 0.6, "quote": "power generation was 60% of revenue"},
+            {"member": "retail electricity", "value": 0.4, "quote": "retail electricity was 40% of revenue"}]})
+        (result,) = self.run_single(harness)
+        self.assertTrue(result.done, result.detail)
+        self.assertEqual(self.mix("2024-03-31"), ({"power generation": 0.6, "retail electricity": 0.4}, [1.0]))
+        prompt = harness.prompts[0]
+        self.assertIn("Run no command", prompt)
+        self.assertIn("power generation was 60% of revenue", prompt)
+        self.assertIn("The list a member is taken from: power generation, retail electricity, other.", prompt)
+        with RecordStore(self.path, as_of="2024-03-31", read_only=True) as db:
+            self.assertTrue(all(r.citations for r in db.relationships(self.company)))
+
+    def test_a_quote_that_is_not_in_the_document_writes_nothing(self):
+        harness = Answers({"members": [
+            {"member": "power generation", "value": 1.0, "quote": "power generation was all of its revenue"}]})
+        (result,) = self.run_single(harness)
+        self.assertFalse(result.done)
+        self.assertIn("nothing written", result.detail)
+        self.assertEqual(self.mix("2024-03-31"), ({}, []))
+
+    def test_an_answer_off_the_list_or_not_json_writes_nothing(self):
+        for reply in ("I could not tell.", {"members": [{"member": "nuclear", "value": 1.0, "quote": "power generation was 60% of revenue"}]}):
+            (result,) = self.run_single(Answers(reply))
+            self.assertFalse(result.done)
+            self.assertEqual(self.mix("2024-03-31"), ({}, []))
+
+    def test_a_later_report_retires_a_member_and_an_unchanged_one_confirms(self):
+        first = {"members": [
+            {"member": "power generation", "value": 0.6, "quote": "power generation was 60% of revenue"},
+            {"member": "retail electricity", "value": 0.4, "quote": "retail electricity was 40% of revenue"}]}
+        self.run_single(Answers(first))
+        self.document("10-K for fiscal 2024", LATER, "2025-02-20")
+        after = {"members": [{"member": "power generation", "value": 1.0, "quote": "power generation was 100% of revenue"}]}
+        (result,) = self.run_single(Answers(after), end="2025-03-31")
+        self.assertTrue(result.done, result.detail)
+        self.assertEqual(self.mix("2025-03-31"), ({"power generation": 1.0}, [1.0, 1.0]))  # The head is rewritten with its members.
+        self.assertEqual(self.mix("2024-03-31")[0], {"power generation": 0.6, "retail electricity": 0.4})
+        self.document("10-K for fiscal 2025", LATER.replace("2024", "2025"), "2026-02-20")
+        (result,) = self.run_single(Answers(after), end="2026-03-31")
+        self.assertTrue(result.done, result.detail)
+        self.assertIn("confirmed", result.detail)
+        self.assertEqual(self.mix("2026-03-31"), ({"power generation": 1.0}, [1.0, 1.0]))  # Nothing new was written.
+
+    def test_a_plain_value_is_written_with_its_quote(self):
+        (result,) = self.run_single(Answers({"value": 4870, "quote": "The company employed 4,870 people at year end."}),
+                                    features=("employees",))
+        self.assertTrue(result.done, result.detail)
+        with RecordStore(self.path, as_of="2024-03-31", read_only=True) as db:
+            self.assertEqual([v["value"] for v in db.feature_values("employees").values], [4870])
+
+    def test_a_harness_that_cannot_answer_without_tools_is_refused(self):
+        class Sessions:
+            name = "sessions-only"
+        with self.assertRaisesRegex(ValueError, "single reading needs a harness"):
+            run_features(self.path, ["business_mix"], [self.company], harness=Sessions(), reading="single")
+
+
+if __name__ == "__main__":
+    unittest.main()

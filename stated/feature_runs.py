@@ -99,7 +99,7 @@ def derive_features(db_path: str | Path, subject_ids, *, author_id: str, start: 
 def run_features(db_path: str | Path, features, subject_ids, *, harness, workers: int = 1,
                  start: str | None = None, end: str | None = None, author_id: str | None = None,
                  max_sessions: int | None = None, session_minutes: float = 20, skip_unchanged: bool = True,
-                 forms=(), items=(), on_result=lambda result: None) -> FeatureRun:
+                 forms=(), items=(), on_result=lambda result: None, reading: str = "session") -> FeatureRun:
     """Run the pending dates of `features` over `subject_ids` from `start` to `end`, as pending_work reads
     them, with up to `workers` subjects at a time and at most `max_sessions` agent sessions. At each of a
     subject's dates, in order, a feature that has a value and no new document about the subject since it
@@ -108,8 +108,14 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     8-K's) include one of the items, counts as new: a run of a feature that only such documents can change
     opens no session for the others, and a later session is not told of them as new. They are read from
     the documents' attributes, never from their text.
-    A usage limit is waited out and the session tried again."""
+    A usage limit is waited out and the session tried again.
+    With `reading` "single", each feature due is read by one request with no tools, given an excerpt of the
+    subject's newest counted document, and Stated writes what it answers (single_reading.py)."""
     forms, items = _names(forms, "forms"), _names(items, "items")
+    if reading not in ("session", "single"):
+        raise ValueError("reading is session or single")
+    if reading == "single" and not hasattr(harness, "answer"):
+        raise ValueError(f"a single reading needs a harness that answers one request without tools; {harness.name} does not")
     if (forms or items) and not skip_unchanged:
         raise ValueError("forms and items choose the documents that count as new, so they need skip_unchanged")
     if not isinstance(workers, int) or isinstance(workers, bool) or not 1 <= workers <= 32:
@@ -155,8 +161,12 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                 continue
             if not claim():
                 break
-            result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
-                              session_minutes)
+            if reading == "single":
+                result = _single(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
+                                 session_minutes, forms, items)
+            else:
+                result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
+                                  session_minutes)
             report(result)
             if not result.done:
                 break
@@ -217,6 +227,41 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
             report(SessionResult(subject_id, subject, day, (definition.key,), True,
                                  f"No new {counted} since {read_on}; confirmed {latest.id}.", False))
     return left
+
+
+def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
+            minutes: float, forms, items) -> SessionResult:
+    """One request with no tools for each feature due, over an excerpt of the subject's newest counted
+    document, and what it answers written by Stated; done when each has a value or a check on the date."""
+    from . import single_reading
+    notes = []
+    for definition in definitions:
+        try:
+            with RecordStore(db_path, as_of=day) as db:
+                document = single_reading.newest_document(db, subject_id, forms, items)
+                if document is None:
+                    raise ValueError("no document about the subject that this run counts is visible")
+                passages = single_reading.excerpt(db, document.id, single_reading.question(definition))
+            if not passages:
+                raise ValueError(f"no passage of {document.id} could be read")
+            prompt = single_reading.prompt(definition, subject, day, document, passages)
+            while True:
+                try:
+                    with tempfile.TemporaryDirectory() as folder:
+                        reply = harness.answer(prompt, cwd=folder, timeout=minutes * 60)
+                    break
+                except UsageLimit as limit:
+                    _sleep(limit.resets_at - time.time() + 30 if limit.resets_at and limit.resets_at > time.time()
+                           else RETRY_MINUTES * 60)
+            answer = single_reading.parse(definition, reply)
+            with RecordStore(db_path, as_of=day) as db:
+                notes.append(single_reading.write(db, definition, subject_id, document.id, answer, author))
+        except (HarnessError, ValueError, KeyError, RuntimeError, OSError) as error:
+            notes.append(f"{definition.key}: nothing written: {error}")
+    with RecordStore(db_path, as_of=day) as db:
+        undone = [d.key for d in definitions if db.pending_work(d.id, [subject_id], start=day, end=day).total]
+    return SessionResult(subject_id, subject, day, tuple(d.key for d in definitions), not undone,
+                         " ".join(notes)[:2000], True)
 
 
 def _named(db_path: Path, subject_id: str, subject: str, day: str) -> str:

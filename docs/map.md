@@ -1,6 +1,6 @@
 # The map: relationships and features whose value is a set
 
-**This is a design, built in part.** It says how the map is stored and written, so that the code for it can be reviewed against one page. Built so far: relationships and their checks, sets with their heads and members, `stated relationships` and `stated members`. A feature run gives a session the members standing and the shape of one, and the app's Features view lists a subject's standing members under its values. Not built: the map layer and the single reading. No relationship feature has been run yet. The [feature guide](features.md) describes the rest of what exists.
+**This is a design, built in part.** It says how the map is stored and written, so that the code for it can be reviewed against one page. Built so far: relationships and their checks, sets with their heads and members, `stated relationships` and `stated members`. A feature run gives a session the members standing and the shape of one, and the app's Features view lists a subject's standing members under its values. A run can read by sessions or by single readings. Not built: the map layer. A relationship feature has been run only as a trial on a few companies. The [feature guide](features.md) describes the rest of what exists.
 
 The map is what feature runs write and the other parts read: companies, what they sell and who they deal with, each relationship dated and tied to the passage it rests on. Two things are missing for it today. A link between two records holds a relation and an explanation, with no quantity, no end and no citation. And a feature writes one value for a subject and a date, where a company's business mix or its named customers are many values with one date.
 
@@ -78,11 +78,18 @@ The base layer stays filings and nothing else. A published map layer sits on top
 
 ## A single reading
 
-A feature run opens a full agent session for each subject and date. A standing field read once a year for a thousand companies needs a reading that costs cents. This will be a second way to run an agentic feature, chosen when it is run and not part of its definition. The run gives one request the passages a search of the subject's newest counted document returns, and the answer must carry a quote for each value. Stated checks every quote against the stored text and writes nothing for an answer whose quote is not found. It is designed in its own change, after the first relationship feature has been run by sessions.
+A feature run opens a full agent session for each subject and date. A standing field read once a year for a thousand companies needs a reading that costs cents. `stated run-features --reading single` is a second way to run an agentic feature, chosen when it is run and not part of its definition.
+
+- **What the model sees.** One request with every tool off, for each feature due: the definition, and an excerpt of the subject's newest document that the run counts (`--form`, `--item`) and the cutoff sees. The excerpt is the 30 passages nearest the first paragraph of the instructions, in the document's order, or the whole document when it is shorter.
+- **What it answers.** JSON only: a value and a quote copied from the excerpt, or for a set over a closed list, each member with its value and its quote.
+- **What Stated writes.** The value, or the members and their head, with each quote as a citation resolved against the stored text. An answer that is not the shape asked for, names a member off the list, or carries a quote that is not in the document writes nothing, and the date stays pending. A member that no longer appears is retired; one within the tolerance of its standing value is left as it is; a reading that changes nothing confirms the latest value.
+- **What it cannot do.** It reads one document, so it cannot reconcile reports or follow a relationship, and it reads only what the search returns. A set of named parties needs a session, which can find the other end's Entity.
+
+In a first trial on five companies at two dates, single readings named the same largest line as sessions every time, and differed most where a session had split a segment the excerpt did not break out.
 
 ## Order of work
 
 1. Relationships: the `with` link, the member attributes and their checks, and `stated relationships`.
 2. Sets: categories on a number feature, the head's checks, `stated members`, and the Features view opening a head to its members.
 3. The first relationship feature, business mix over a closed list of lines, run by sessions for a few companies, with its matching and its agreement between two runs measured.
-4. The single reading, then the same feature across the base's companies as the first content of the map layer.
+4. The single reading (built), then the same feature across the base's companies as the first content of the map layer.
