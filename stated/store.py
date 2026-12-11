@@ -622,6 +622,11 @@ class RecordStore:
         from .features import read
         return read(self, feature)
 
+    def import_release(self, directory: str | Path, *, cik: str | None = None, dry_run: bool = False) -> dict:
+        """Load published feature values with their checked evidence, or only check identities and count rows."""
+        from .release_import import import_release
+        return import_release(self, directory, cik=cik, dry_run=dry_run)
+
     def list_features(self, *, replaced: bool = False) -> tuple["FeatureDefinition", ...]:
         """The current feature definitions by key; with `replaced`, every definition."""
         from .features import list_definitions
@@ -1794,8 +1799,9 @@ class RecordStore:
                     (*values, self._stamp(), str(uuid4()), author_id),
                 )
 
-    def _insert_link(self, from_id: str, to_id: str, relation: str, explanation: str, author_id: str) -> Link:
-        link_id = str(uuid4())
+    def _insert_link(self, from_id: str, to_id: str, relation: str, explanation: str, author_id: str,
+                     *, link_id: str | None = None) -> Link:
+        link_id = link_id or str(uuid4())
         values = self._link_values(from_id, to_id, relation, explanation, author_id)
         self._refuse_duplicate_link(values)
         self._db.execute(

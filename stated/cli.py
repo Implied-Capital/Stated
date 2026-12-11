@@ -233,6 +233,9 @@ def _parser():
             "writing it again.", "value_id", payload="author_id, optional expires (a date)")
     features = command("features", "list_features", "List the current feature definitions by key.")
     features.add_argument("--replaced", action="store_true", help="Include definitions that were replaced.")
+    release = command("import-release", "import_release", "Load a published feature folder over the installed base.", "directory")
+    release.add_argument("--cik", help="Read one ten-digit CIK from companies/ instead of the whole Parquet file.")
+    release.add_argument("--dry-run", action="store_true", help="Check identities and estimate text volume without reading filings or writing values.")
     ui = command("ui", "ui", "Run the local app for this workspace until interrupted.")
     ui.add_argument("--port", type=int, default=8765)
     ui.add_argument("--harness", default="claude-code", choices=["claude-code", "codex"],

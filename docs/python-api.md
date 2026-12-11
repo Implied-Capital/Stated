@@ -6,6 +6,10 @@
 
 Examples below build on the same `research.sqlite` database. Reranking and integrated retrieval use a configured provider; the other examples run locally.
 
+## Published features
+
+`RecordStore.import_release(directory, cik=None, dry_run=False)` loads [published readings](features.md#read-a-published-release) into a writable workspace over the `base` layer. Use an unrestricted store: the loader checks each row at its own date. Supply a ten-digit CIK for company JSON, or install the `published` extra for all rows from Parquet. A dry run returns coverage, identity checks and the total text size without reading filing text. An import also returns counts of Variables added and unchanged, including basis values, members and retirements. For these values, `feature_values` reports the publisher's `written` timestamp. The record's `updated_at` remains the local write time.
+
 ## Try the record store
 
 From this checkout, use Python 3.12+ linked against SQLite 3.51.3+ with FTS5 enabled (including the [WAL-reset fix](https://sqlite.org/wal.html#walresetbug)). The library has no required third-party runtime dependencies.

@@ -158,6 +158,24 @@ print(growth.rows[-1]["evidence"])
 
 For the complete release, install the `published` extra, put `values.parquet` in the same folder and omit `cik`. Both routes also work for `business_mix`. The reader checks definitions, dates, availability, byte lengths and member totals, not the underlying filing text. It does not write to the graph. Company counts come from the rows, not the list of index members: `without_membership` flags issuers absent from that list. The `members` count is the number of business lines across all rows, including lines that stood unchanged. JSON can retain fractions of a second in `written` that the bulk file omits.
 
+### Import the values with their evidence
+
+Start a dedicated map builder from the [catalog or full base](base-layer.md#start-from-it). With the files above, the following loads P&G's published history without an agent:
+
+```bash
+stated --db builder.sqlite init --catalog --layer map
+stated --db builder.sqlite import-release organic_revenue_growth --cik 0000080424 --dry-run
+stated --db builder.sqlite import-release organic_revenue_growth --cik 0000080424
+stated --db builder.sqlite values organic_revenue_growth
+stated --db builder.sqlite feature-table --feature organic_revenue_growth --from 2026-10-22 --to 2026-10-22 --out pg.csv
+```
+
+The October 22 row in the December 10, 2026 release has value `0.04`, basis `company_reported` and availability `2026-10-22T20:10:33Z`. The basis is also a feature, `organic_revenue_growth_basis`. For Disney use the `business_mix` folder and CIK `0001744489`; inspect each dated line with `members business_mix --out mix.csv`. The December 31, 2025 reading has three lines (38%, 35%, 27%). It has no observation period in the file; the reading date is not the fiscal year end.
+
+The dry run resolves CIKs and filings in the installed `base` layer and reports the total bytes of distinct cited texts, before caching or compression. A different filing CIK is flagged, not treated as proof that the two issuers are the same. With a catalog, import opens each needed filing through the configured service, which sees the filing IDs. A full local base needs no network. Omit `--cik` to load all companies; check the dry run first as this can require gigabytes of text.
+
+Import checks each quoted passage against the base's original Markdown bytes, not a file with an added metadata header. A quote without offsets must occur exactly once. Missing or ambiguous identities, unsupported quotes and conflicting values fail the import without partial graph writes. Repeating it adds no versions. These are supplied readings, not a schedule for new agent runs. Use the Features view or [export the map over its base](cli.md#commands) to share it.
+
 ## Not built yet
 
 Measuring residual lookahead, how a feature and the agents producing it behave before and after the agent model's training cutoff, is still being designed; the audits above are, for now, work you do on the exported table.

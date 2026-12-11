@@ -559,7 +559,8 @@ def values(store, feature: str, *, entity_id: str | None = None, start: str | No
                     "value": attributes.get("value"), "units": attributes.get("units"),
                     "period": attributes.get("period"), "text": row["text"],
                     "updates": next((t["id"] for t in linked if t["relation"] == "updates"), None),
-                    "written": row["updated_at"], "author": row["created_by"], "evidence": evidence})
+                    "written": attributes.get("published_written", row["updated_at"]),
+                    "author": row["created_by"], "evidence": evidence})
     return ValuePage(tuple(out), len(rows) > limit)
 
 

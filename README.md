@@ -94,6 +94,8 @@ stated feature-table --from 2021-01-04 --feature uninsured_share --out features.
 - **Derive** features that are formulas over other features; Stated computes them, never an agent.
 - **Export** the daily table: one row per subject and day, each feature's value, the date it last changed, the date it was last checked and the UTC time its latest supporting evidence became available (`KEY_available`, blank when unknown).
 
+You can also [load published readings](docs/features.md#read-a-published-release) of organic revenue growth and business mix with `stated import-release`. This checks the quoted filings against the base without running a model.
+
 Values come from three kinds of feature: **agentic**, read by an agent at the cutoff; **imported**, taken by code from a dated table of structured data such as XBRL financials; and **derived**, computed by formula. A fundamental model is built from them, with agentic and imported inputs and derived outputs. The [feature guide](docs/features.md#kinds-of-features) covers each, and what is built so far.
 
 Run the commands in your research folder, or point `STATED_DB` at its database. A subjects file holds one Entity ID per line. Sources must carry the date they became public and be linked `about` their subject, since a source without a date is never seen at any cutoff.

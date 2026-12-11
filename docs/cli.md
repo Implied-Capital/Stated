@@ -31,6 +31,7 @@ Run `stated COMMAND --help` for flags and the expected payload fields. Positiona
 | Command | Purpose |
 | --- | --- |
 | `doctor [--json]` | Check the local runtime, installed resources, workspace and optional capabilities offline. |
+| `import-release DIRECTORY [--cik CIK] [--dry-run]` | [Load published feature values](features.md#import-the-values-with-their-evidence) from a release folder. A dry run matches identities without fetching document text. |
 | `init [--layer NAME] [--catalog]` | Create or open the database. With `--catalog`, a new database starts from the [base layer](base-layer.md)'s catalog, and its filings are read from the base layer's service. `--layer` names the workspace's own layer when creating it (default `workspace`) and is ignored for an existing database. Run on a published layer file, such as the [base layer](base-layer.md), it gives the file a layer for your work, so the file becomes a workspace built on the layer it holds. |
 | `layers` | List layers: the workspace's own writable layer first, then any attached read-only layers, each with its `version`, `content_sha256` and `exported_at` when published. `catalog` is true for a layer that names its documents without holding their text, which is read from a service. |
 | `export-layer PATH --version LABEL [--base-layer NAME]` | Publish the workspace's own layer as a new file at PATH (never overwritten). Declare the attached layer that owns any external companies and filings. |
