@@ -24,12 +24,30 @@ You need Python 3.12 or later built against SQLite 3.51.3 or later with FTS5. As
 brew install pipx
 pipx install "stated[cli] @ git+https://github.com/Implied-Capital/Stated.git"
 stated doctor
-stated ui
+stated demo
 ```
 
 `stated doctor` checks the installed Python, SQLite, bundled files and workspace offline. Resolve any `blocked` checks first. An `optional` check tells you which additional capability needs setup. See [diagnostics](docs/cli.md#diagnostics) for the JSON report.
 
-The first run creates a research folder at `~/Stated`, installs the bundled skills for your agent, and opens the app in your browser. A new folder starts from the base layer's catalog: every covered company and each of its SEC filings since 2016, by record. A filing's text is read from Stated's service when a session opens it, and searches of filings go to that service, which logs the questions searched. To keep everything on your machine, [download the full base](docs/base-layer.md#start-from-it), about 34 GB unpacked, and run the first time with `stated ui --base FILE`; `stated ui --empty` starts with no base at all. The [base layer guide](docs/base-layer.md) covers what it holds and what it leaves out: it is a starting point, and an edge is more likely to come from the data you bring.
+### Check a filing offline
+
+`stated demo` opens a separate example in `~/Stated-demo`. It reuses that folder on subsequent runs. No downloads, model calls, credentials or skill installation are needed after installing Stated. Open **customer_concentration**, select **Skyworks Solutions**, then open **Apple** under **Members standing**. Check the 67% figure against the 10-K excerpt. It includes direct and indirect sales in fiscal 2025. Open **proposed_acquisitions** to inspect Qorvo and the terms of the proposed deal.
+
+To compare dates without opening a browser, run the following commands.
+
+```bash
+stated demo --prepare-only
+db="$HOME/Stated-demo/skyworks.sqlite"
+skyworks=8eea5931-b8a1-5b0d-9709-8fa56333e45a
+stated --db "$db" --as-of 2025-10-27 relationships "$skyworks"
+stated --db "$db" --as-of 2026-07-09 relationships "$skyworks"
+```
+
+The first read has no relationships in this sample. The second shows Apple and Qorvo. The [October 28 filing](https://www.sec.gov/Archives/edgar/data/4127/000110465925102806/tm2529220d2_8k.htm) gives the terms. The [June 12 filing](https://www.sec.gov/Archives/edgar/data/4127/000110465926073096/tm2613769d1_8k.htm) still describes the merger as proposed. That is the last evidence in the example. These curated readings cover three filing excerpts and omit inferred revenue splits. Each excerpt has its own offsets and retains the original Markdown byte range and hash. The excerpts come from Skyworks filings via [Stated's base](https://statedlabs.com/data/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for the compilation).
+
+### Start your research folder
+
+`stated ui` creates a research folder at `~/Stated`, installs the bundled skills for your agent, and opens the app in your browser. A new folder starts from the base layer's catalog (about 130 MB to download) with every covered company and each of its SEC filings since 2016, by record. A filing's text is read from Stated's service when a session opens it, and searches of filings go to that service, which logs the questions searched. To keep everything on your machine, [download the full base](docs/base-layer.md#start-from-it), about 11 GB compressed and 34 GB unpacked. Start with `stated ui --base FILE` for that file or `stated ui --empty` for no base. You can also [build and attach a local map](docs/features.md#build-and-try-a-local-map-release).
 
 To work on Stated itself, clone the repository anywhere but `~/Stated`, which the app uses for research, and install it in editable mode (`python -m pip install -e '.[cli]'` inside a virtual environment); `stated` then runs from your checkout.
 
@@ -153,8 +171,8 @@ What exists today:
 - Features end to end: definitions, schedules, `run-features`, derived features and the daily `feature-table`. The [oil and gas example](docs/examples/oil-and-gas/) runs three features weekly on 18 producers from January 2025 to December 2026, on the hosted base layer, with the definitions, the exported table and its known limitations.
 - Structured data as Sources: `stated ingest-table FILE.csv` keeps a CSV file byte for byte as one release, public from the date it carries, so a model input or feature value can cite the row it came from. Turning a table's rows into Variables still takes an agent or your own script.
 - `stated ui`, a local app that writes nothing to the graph. Its Features view shows every definition with its schedule and coverage, each subject's values over time, and the evidence behind each value. Its Ask view takes questions and shows their answers.
-- A base layer built from the [SEC filings dataset](https://statedlabs.com/data/#sec-filings): every annual, quarterly and current report and proxy statement since 2016 of every company that has been in the Russell 1000 since then, in full text, each dated to the minute the SEC accepted it, linked to its company, split into passages and embedded. It holds filings only, nothing an agent wrote. It is [one file to download](docs/base-layer.md#start-from-it), about 11 GB. A research folder that already exists cannot yet be moved onto it. A new version is published each day there are new filings, and [`stated pull`](docs/base-layer.md#keep-it-current) brings a folder started from it to the latest.
-- The map's storage, with nothing on it yet: a relationship between two records as a dated, cited Variable, features whose value is a set (shares over a closed list, or named parties), `stated relationships` and `stated members` to read them, and the app listing a set's members. `run-features --reading single` reads a feature with one request and no tools over an excerpt of the newest document, and writes only what its checked quotes support. A relationship feature has been run only as a small trial; the [design](docs/map.md) says what it showed.
+- A base layer built from the [SEC filings dataset](https://statedlabs.com/data/#sec-filings): every annual, quarterly and current report and proxy statement since 2016 of every company that has been in the Russell 1000 since then, in full text, each dated to the minute the SEC accepted it, linked to its company, split into passages and embedded. It holds filings only, nothing an agent wrote. It is [one file to download](docs/base-layer.md#start-from-it), about 11 GB compressed and 34 GB unpacked. A research folder that already exists cannot yet be moved onto it. A new version is published each day there are new filings, and [`stated pull`](docs/base-layer.md#keep-it-current) brings a folder started from it to the latest.
+- A small [offline map](#check-a-filing-offline) and a [local release builder](docs/features.md#build-and-try-a-local-map-release) for published growth and business mix. Read dated, cited relationships from both ends with `stated relationships` or export a set with `stated members`. The app lists its members. The [map design](docs/map.md) describes the small relationship trial and remaining coverage limits. The full map is not distributed with the base.
 - Dynamic-model features: a company's driver model kept as of each cutoff, its inputs, drivers and formulas dated by the session that changed them, and its output the feature's value. None has been run at scale yet.
 
 What is being worked on: a first run of a dynamic-model feature against a static template, quarterly updates as filings land, runs across many companies and years, and measuring how much hindsight still leaks into values.
