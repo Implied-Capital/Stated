@@ -15,3 +15,5 @@ The icons sit beside it. `favicon.svg` and `favicon.ico` (16, 32 and 48 px) use 
 The companies, filings and values in the page's examples are illustrative.
 
 `search/index.html` is the Search page, at `/search/`: the open search API of the base layer's service. Its example is a real question asked of the service as of two dates, with one sentence from each passage shown; redo it from the service if the example is changed.
+
+`factors/index.html` and `risk-model/index.html` are the Factors and Risk model pages. Both describe parts that are planned, written as they are meant to work; their cards are illustrations with invented figures.
