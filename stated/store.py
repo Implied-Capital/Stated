@@ -19,6 +19,7 @@ from .chunking import split_ranges
 
 
 _SCHEMA_VERSION = 24
+MIN_SQLITE = (3, 51, 3)
 EXACT_VECTORS = 25_000  # How many embeddings a search of everything compares one by one; more need an index.
 
 
@@ -320,7 +321,7 @@ class RecordStore:
         if type(read_only) is not bool:
             raise ValueError("read_only must be a boolean")
         self.as_of, self.read_only = as_of, read_only
-        if sqlite3.sqlite_version_info < (3, 51, 3):
+        if sqlite3.sqlite_version_info < MIN_SQLITE:
             raise RuntimeError("SQLite 3.51.3+ is required for the WAL-reset fix")
         self._path = None if str(path) == ":memory:" else Path(path).resolve()
         if read_only and not (self._path and self._path.is_file()):  # Connecting would create the file.

@@ -18,13 +18,16 @@ Two more parts will read the map and are not built yet: factors, and a risk mode
 
 ## Install
 
-You need Python 3.12 or later built against SQLite 3.51.3 or later with FTS5 (`python -c "import sqlite3; print(sqlite3.sqlite_version)"` shows the version), plus [Claude Code](https://code.claude.com) or [Codex](https://openai.com/codex) signed in to your own account. The steps install [pipx](https://pipx.pypa.io) with Homebrew; on Linux, use your package manager.
+You need Python 3.12 or later built against SQLite 3.51.3 or later with FTS5. Ask and agent sessions need [Claude Code](https://code.claude.com) or [Codex](https://openai.com/codex) signed in to your own account. Browsing local data needs neither an agent nor a model key. The steps install [pipx](https://pipx.pypa.io) with Homebrew; on Linux, use your package manager.
 
 ```bash
 brew install pipx
 pipx install "stated[cli] @ git+https://github.com/Implied-Capital/Stated.git"
+stated doctor
 stated ui
 ```
+
+`stated doctor` checks the installed Python, SQLite, bundled files and workspace offline. Resolve any `blocked` checks first. An `optional` check tells you which additional capability needs setup. See [diagnostics](docs/cli.md#diagnostics) for the JSON report.
 
 The first run creates a research folder at `~/Stated`, installs the bundled skills for your agent, and opens the app in your browser. A new folder starts from the base layer's catalog: every covered company and each of its SEC filings since 2016, by record. A filing's text is read from Stated's service when a session opens it, and searches of filings go to that service, which logs the questions searched. To keep everything on your machine, [download the full base](docs/base-layer.md#start-from-it), about 34 GB unpacked, and run the first time with `stated ui --base FILE`; `stated ui --empty` starts with no base at all. The [base layer guide](docs/base-layer.md) covers what it holds and what it leaves out: it is a starting point, and an edge is more likely to come from the data you bring.
 

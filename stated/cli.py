@@ -52,6 +52,8 @@ def _parser():
         return sub
 
     record = "text, author_id, optional attributes"
+    doctor = command("doctor", "doctor", "Check this installation and the UI workspace without contacting any service.")
+    doctor.add_argument("--json", action="store_true", help="Print the checks as one JSON object.")
     init = command("init", None, "Create or open a research database. Run on a published layer file, it makes "
                    "that file a workspace built on the layer.")
     init.add_argument("--layer", default="workspace",
@@ -487,6 +489,11 @@ def main(argv=None):
         print(json.dumps({"error": f"{options['command']} is not available in a read-only session, which searches "
                                    "and reads the graph and its documents and writes nothing"}), file=sys.stderr)
         return 1
+    if options["method"] == "doctor":
+        from .doctor import diagnose, format_report
+        report = diagnose(Path(given) if given else None)
+        print(json.dumps(report) if options["json"] else format_report(report))
+        return 0 if report["ok"] else 1
     if options["method"] == "ui":
         from .ui.server import serve
         try:
