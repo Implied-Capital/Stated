@@ -1,6 +1,6 @@
 # Stated
 
-**Stated is a point-in-time map of the economy that agents build from documents.** Systematic investors want to use LLMs to turn text into trading signals. A signal has to be backtested, and the backtest covers years the LLM was trained on, so what it remembers of later events leaks into the signal: lookahead bias. Stated is built to keep it out. Everything read from it as of a date could have been known on that date, and agents only describe a company as it stood then, from what was public by then. Your models do the predicting.
+**Stated is a point-in-time map of the economy that agents build from documents.** Systematic investors can trace a company's business lines, customers and other features back to dated evidence. Stated filters the graph by cutoff and checks quoted passages. A model can still remember later events, a definition written today can reflect hindsight, and a source can have an incorrect date. Check the evidence and test on later data before relying on a historical result. Agents describe the state of a company. Your models forecast returns.
 
 Each part can be used on its own:
 
@@ -9,7 +9,7 @@ Each part can be used on its own:
 - **[Ask](#ask-a-question)**: a question answered from the map and its documents by a session that only reads, with every citation checked.
 - **[Features](#build-features)**: a typed value for every subject and date you schedule, each tied to the evidence behind it. Features are what write the map.
 
-Two more parts will read the map and are not built yet: factors, and a risk model.
+**Factors and Risk are previews.** The [table examples](docs/examples/tables/) show how to supply returns and membership. The package does not yet produce a validated factor report or a covariance forecast.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
@@ -183,7 +183,7 @@ Where it is going: four parts exist today, the data, search, a read-only Ask and
 
 ## Contributing
 
-Issues and pull requests are welcome. [AGENTS.md](AGENTS.md) sets out the conventions: one reviewable change per branch, tests for contracts and failure modes, and honest documentation of what is implemented. Run the tests from a checkout:
+See [Contributing](CONTRIBUTING.md) for setup and scope, [Security](SECURITY.md) for sensitive reports and the [changelog](CHANGELOG.md) for recent changes. Run the tests from a checkout.
 
 ```bash
 python -m unittest discover -s tests -v
@@ -202,4 +202,6 @@ The script uses a uv-managed Python, checks its linked SQLite and FTS5, builds t
 
 ## License and foundations
 
-[MIT](LICENSE). The document-retrieval pipeline adapts ideas and code from [dsRAG](https://github.com/D-Star-AI/dsRAG), with storage ideas from [minDB](https://github.com/D-Star-AI/minDB); see [NOTICE](NOTICE).
+Stated code is under [MIT](LICENSE). Retrieval adapts ideas and code from [dsRAG](https://github.com/D-Star-AI/dsRAG), with storage ideas from [minDB](https://github.com/D-Star-AI/minDB). See [NOTICE](NOTICE) for third-party notices.
+
+Stated's [compiled filing data](https://statedlabs.com/data/) and [published feature data](https://statedlabs.com/features/) carry [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) attribution. The demo credits Stated and links to the original Skyworks filings. Original documents and data you supply retain their own terms.
