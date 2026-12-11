@@ -274,6 +274,7 @@ mark.on { background-size: 100% 100%; }
   display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: clamp(32px, 4vw, 64px);
 }
 .story-copy { align-self: center; display: grid; gap: 40px; }
+.story-copy .label { margin: 0; text-align: left; }
 .beats { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; border-left: 1px solid var(--rule); }
 .beats button { appearance: none; border: 0; background: none; cursor: pointer; text-align: left; padding: 6px 0 6px 16px; margin-left: -1px; border-left: 1px solid transparent; font: 400 0.875rem var(--sans); color: var(--faint); transition: color 300ms ease, border-color 300ms ease; }
 .beats button:hover { color: var(--muted); }
@@ -350,7 +351,7 @@ mark.on { background-size: 100% 100%; }
   .story { height: 680vh; border-radius: 18px; }
   .story-pin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 16px; padding: 20px 16px; }
   .story-copy { align-self: start; gap: 0; }
-  .beats { display: none; }
+  .beats, .story-copy .label { display: none; }
   .copy { gap: 8px; }
   .copy h2 { font-size: 1.375rem; }
   .copy p { font-size: 0.8125rem; line-height: 1.45; }
@@ -467,7 +468,7 @@ mark.on { background-size: 100% 100%; }
 <section class="thesis" aria-labelledby="locked">
   <div class="thesis-inner">
     <p class="label" id="locked">Locked in text</p>
-    <p class="statement">Systematic strategies run on numbers. But what moves a stock often never becomes one: <mark>a shift in strategy</mark>, <mark>a new risk</mark>, <mark>a promise quietly dropped</mark>. <span class="quiet">Sentiment scores and keyword counts capture how that language sounds, not what it says.</span> Understanding it still takes an analyst, reading one company at a time.</p>
+    <p class="statement">Systematic investing runs on numbers. But most of what is known about a company never becomes one: <mark>who it sells to</mark>, <mark>what it depends on</mark>, <mark>what it just changed</mark>. <span class="quiet">Sentiment scores and keyword counts capture how that language sounds, not what it says.</span> Until now, turning it into data took an analyst, reading one company at a time.</p>
   </div>
 </section>
 
@@ -514,6 +515,7 @@ mark.on { background-size: 100% 100%; }
 <section class="story on-dark" id="how" aria-label="How it works">
   <div class="story-pin">
     <div class="story-copy">
+      <p class="label">Features</p>
       <ol class="beats" aria-label="Steps">
         <li><button type="button">The question</button></li>
         <li><button type="button">The work</button></li>
@@ -530,7 +532,7 @@ mark.on { background-size: 100% 100%; }
         </div>
         <div class="copy">
           <h2>Across every company, every day.</h2>
-          <p>Define the signals you care about, and Stated measures them across your entire universe, turning the written record into data your models can use.</p>
+          <p>Define what you want measured, and Stated measures it across your entire universe, turning the written record into data your models can use.</p>
         </div>
       </div>
     </div>
@@ -631,7 +633,7 @@ mark.on { background-size: 100% 100%; }
       <h2>Describe, don't predict.</h2>
       <div class="pit-copy">
         <p><b>LLMs know how history turned out.</b> Ask one to predict a bank's prospects in March 2023 and it may simply remember what happened next. That lookahead bias looks like alpha in a backtest and disappears in live trading.</p>
-        <p><b>So our agents never predict anything.</b> They describe a company as it stood on a date: guidance withdrawn, prices raised, a disclosure dropped. The forecasting is left to your models. And because knowing the ending doesn't help describe the starting point, every description is point-in-time by construction.</p>
+        <p><b>So our agents never predict anything.</b> They describe a company as it stood on a date: guidance withdrawn, prices raised, a customer lost. Statistics set every size, and forecasting returns is left to your models. And because knowing the ending doesn't help describe the starting point, every description is point-in-time by construction.</p>
         <a class="btn btn-light pit-cta" href="task-design-lookahead-bias.pdf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 0h5.5L14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2zm5 1.5V5h3.5L9 1.5zM5 8.25a.75.75 0 0 0 0 1.5h6a.75.75 0 0 0 0-1.5H5zm0 3a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5H5z"></path></svg>Read the paper <span>PDF</span></a>
       </div>
     </div>
@@ -656,7 +658,7 @@ mark.on { background-size: 100% 100%; }
   <canvas id="wall2" aria-hidden="true"></canvas>
   <div class="veil"></div>
   <div class="hero-copy">
-    <h2 id="closing-title">Everything an analyst reads, as a signal.</h2>
+    <h2 id="closing-title">Everything an analyst reads, as point-in-time data.</h2>
     <p class="lede">Open source, and it runs on the AI agents you already use.</p>
     <div class="actions">
       <a class="btn btn-light" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
