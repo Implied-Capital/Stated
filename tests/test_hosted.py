@@ -309,6 +309,25 @@ class StartFromCatalogTests(unittest.TestCase):
             start_from_catalog(path, self.address)
         self.assertFalse(path.exists())
 
+    def test_failed_initial_downloads_leave_no_workspace_and_can_retry(self):
+        path = self.directory / "workspace.sqlite"
+        catalog = self.site / self.listing["versions"][0]["catalog"]
+        complete = catalog.read_bytes()
+        catalog.write_bytes(complete[:-4])
+        with self.assertRaisesRegex(ValueError, "incomplete gzip"):
+            start_from_catalog(path, self.address)
+        self.assertFalse(path.exists())
+        catalog.write_bytes(complete)
+        for change, error in (({"layer": "wrong"}, "expected wrong version 1"),
+                              ({"versions": [self.listing["versions"][0],
+                                             self.listing["versions"][1] | {"sha256": "0" * 64}]}, "hash")):
+            (self.site / "versions.json").write_text(json.dumps(self.listing | change))
+            with self.assertRaisesRegex(ValueError, error):
+                start_from_catalog(path, self.address)
+            self.assertFalse(path.exists())
+        (self.site / "versions.json").write_text(json.dumps(self.listing))
+        self.assertEqual(start_from_catalog(path, self.address).version, "2")
+
 
 if __name__ == "__main__":
     unittest.main()

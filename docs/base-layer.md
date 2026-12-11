@@ -59,6 +59,8 @@ stated pull
 
 A new version is published each day there are new filings. `stated pull` reads the list of versions at `https://data.statedlabs.com/base/`, downloads what has been added since the version you hold, usually a few megabytes for a day, and adds it to the base in place: the new filings with their passages and embeddings, and any new companies. It checks each download, removes nothing and leaves your own layer as it is. With nothing newer it changes nothing, so it can be run as often as you like. `stated layers` shows the version you hold.
 
+The list must describe a single chain from the first release. Each change has to match the listed hash, layer and version before Stated applies it. If a transfer fails, the command reports an error. Run it again to resume from the last complete change. A new `init --catalog` installs the research database only after all listed changes have succeeded, so you can retry with the same filename. When using a separate map, update the base first so the map can refer to newly filed documents.
+
 ## Find a company and its filings
 
 ```bash
