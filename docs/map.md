@@ -1,6 +1,10 @@
 # The map: relationships and features whose value is a set
 
-**This is a design, built in part.** It says how the map is stored and written, so that the code for it can be reviewed against one page. Built so far: relationships and their checks, sets with their heads and members, `stated relationships` and `stated members`. A feature run gives a session the members standing and the shape of one, and the app's Features view lists a subject's standing members under its values. A run can read by sessions or by single readings. A map layer can be exported and attached over a matching base, but Stated does not yet install a populated map. The [feature guide](features.md) describes the rest of what exists.
+Use `stated demo` for a small offline example. In `stated ui`, Map reads the relationships held in your folder, including any [map layer you attached](features.md#build-and-try-a-local-map-release). A new base catalog by itself has no feature readings.
+
+Search by company name, CIK or ticker. Tickers are labels on the latest visible filing carrying them. They can be missing or shared by multiple companies. Match the issuer by CIK. Follow a counterparty to see the reverse relationship at the same cutoff. Expand a claim to see its passage, publication time and original link where available. A catalog may have only the saved quotation. Browsing does not fetch the full document. Full feature history opens Features across all dates.
+
+The selected date limits the evidence shown. A reading can be older than that date, and a missing relationship does not establish its absence. In the demo the last cited status for Qorvo is June 12, 2026. The example omits the homepage's 75/25 business split. The stored risk run and published business mix give different allocations, and the filing describes products without disclosing that breakdown.
 
 The map is what feature runs write and the other parts read: companies, what they sell and who they deal with, each relationship dated and tied to the passage it rests on. Two things are missing for it today. A link between two records holds a relation and an explanation, with no quantity, no end and no citation. And a feature writes one value for a subject and a date, where a company's business mix or its named customers are many values with one date.
 

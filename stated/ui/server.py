@@ -1,5 +1,4 @@
-"""A local HTTP server for the app: the Features view (definitions, their values and the evidence behind them)
-and Ask (questions, each answered by one read-only session). Nothing it serves writes to the graph."""
+"""Local app for browsing the map, inspecting features and asking questions. Graph access is read-only."""
 
 from contextlib import closing
 from functools import partial
@@ -12,7 +11,7 @@ import shutil
 import sqlite3
 import threading
 import webbrowser
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from ..harness import SKILLS, ClaudeCode, Codex, install_skills
 from ..store import RecordStore
@@ -133,6 +132,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(path[8:])
         if path == "/api/status":
             return self._json(self.app.status())
+        if path == "/api/map":
+            from .map import browse
+            params = parse_qs(urlparse(self.path).query)
+            try:
+                return self._json(browse(self.app.db_path, params.get("date", [""])[0],
+                                         params.get("q", [""])[0], params.get("id", [""])[0]))
+            except KeyError:
+                return self._error(HTTPStatus.NOT_FOUND, "No such company at this date.")
+            except ValueError as error:
+                return self._error(HTTPStatus.BAD_REQUEST, str(error))
         if path == "/api/features":
             return self._json(self.app.features())
         if path.startswith("/api/features/"):

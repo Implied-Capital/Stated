@@ -19,6 +19,18 @@ button { cursor: pointer; background: #FFFFFF; border: 1px solid var(--ink); pad
 #view { width: min(760px, 100% - 48px); padding: 32px 0 48px; flex-grow: 1; }
 #status { width: min(760px, 100% - 48px); padding: 12px 0 16px; border-top: 1px solid var(--line); color: var(--mute); font-size: 12px; }
 .features { display: flex; flex-direction: column; gap: 16px; }
+.map form, .map .claim-line { display: flex; align-items: baseline; gap: 16px; }
+.map input { padding: 0 10px; height: 36px; border: 1px solid var(--line); box-sizing: border-box; }
+.map input[type=search] { flex: 1; }
+.map form button { background: var(--ink); color: white; }
+.map .claim { border-top: 1px solid var(--line); padding-top: 12px; }
+.map .claim-line > :first-child { font-weight: 600; }
+.map .claim-line .muted { margin-left: auto; }
+.map details { margin-top: 8px; font-size: 14px; }
+.map summary { cursor: pointer; }
+.map blockquote { border-left: 2px solid var(--line); margin: 12px 0; padding-left: 16px; }
+.map small { display: block; margin-top: 6px; color: var(--mute); }
+.map a { color: inherit; }
 .features h1 { margin: 0; font-size: 30px; line-height: 1.25; font-weight: 600; }
 .features p { margin: 0; text-wrap: pretty; }
 .features .muted, .features .note { color: var(--mute); font-size: 13px; }
