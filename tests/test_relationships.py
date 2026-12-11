@@ -221,6 +221,7 @@ class SetTests(unittest.TestCase):
         prompt = feature_runs._prompt([definition], self.company, "Vistra Corp", day, "agent", "No new documents.",
                                       feature_runs._latest_values(self.path, [definition], self.company, day), standing)
         self.assertIn("each member is one of: power generation, retail electricity, other.", prompt)
+        self.assertIn("write nothing, even after reading a newer report: confirm the value instead", prompt)
         self.assertIn(f"- retail electricity: Variable {made['m1'].id}, as of 2023-03-01, value 0.05", prompt)
         shape = json.loads(next(line for line in prompt.splitlines() if line.startswith('{"ref": "m1"')))
         shape["attributes"] |= {"key": "business_mix:retail electricity", "member": "retail electricity", "value": None,
