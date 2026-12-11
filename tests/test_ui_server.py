@@ -143,6 +143,22 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.call("GET", f"/api/features/top_customer/subjects/{self.finding}")[0], 400)
         self.assertEqual(self.call("GET", "/api/features/top_customer/values")[0], 404)
 
+    def test_a_set_s_series_carries_the_members_standing(self):
+        with RecordStore(self.db_path) as db:
+            mix = db.define_feature(author_id="r", key="business_mix", type="number", min=0, max=1,
+                                    categories=["hardware", "services"], instructions="Revenue by line.")
+        with RecordStore(self.db_path, as_of="2024-02-01") as db:
+            member = db.contribute(author_id="agent", records=[
+                {"ref": "m", "kind": "Variable", "text": "Hardware is 80% of sales.", "attributes": {
+                    "set": mix.id, "kind": "business_mix", "key": "business_mix:hardware", "member": "hardware", "value": 0.8}},
+                {"ref": "v", "kind": "Variable", "text": "One line disclosed.", "attributes": {
+                    "key": "business_mix", "feature": mix.id, "value": 0.8}}],
+                links=[{"from_id": "m", "to_id": self.entity, "relation": "about"},
+                       {"from_id": "v", "to_id": self.entity, "relation": "about"}]).records["m"]
+        status, series = self.call("GET", f"/api/features/business_mix/subjects/{self.entity}")
+        self.assertEqual((status, [(m["id"], m["member"], m["value"], m["as_of"]) for m in series["members"]]),
+                         (200, [(member.id, "hardware", 0.8, "2024-02-01")]))
+
     def test_status_describes_the_workspace(self):
         status, result = self.call("GET", "/api/status")
         self.assertEqual((status, sorted(result)), (200, ["ask", "database", "layers", "workspace"]))

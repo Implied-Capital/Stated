@@ -234,6 +234,16 @@ function renderSeries(series) {
   if (chart) node.append(el("figure", { class: "series" }, [chart, el("figcaption", { text:
     `Shaded: dated on or before ${written}, the day the instructions were written. Ticks: dates a check found the value unchanged.` })]));
   else if (series.points.length) node.append(el("p", { class: "muted", text: "Values over several periods are listed below, not drawn." }));
+  if (series.members.length) {
+    node.append(el("h2", { text: `Members standing (${series.members.length})` }));
+    node.append(el("div", { class: "changes" }, series.members.map((m) => {
+      const body = el("div", { class: "record evidence" });
+      const details = el("details", {}, [el("summary", {}, [el("span", { text: m.member || m.other || m.kind }),
+        shown(m.value, m.units), el("span", { class: "muted", text: `since ${m.as_of}` })]), body]);
+      details.ontoggle = () => { if (details.open && !body.hasChildNodes()) openRecord(body, m.id, [], m.as_of); };
+      return details;
+    })));
+  }
   node.append(el("h2", { text: "Changes, latest first" }));
   node.append(el("div", { class: "changes" }, [...series.points].reverse().map((p) => {
     const body = el("div", { class: "record evidence" });

@@ -22,6 +22,7 @@ class Relationship:
     subject: str
     other_id: str | None  # The Entity it is linked `with`, if its other end is a record.
     other: str | None
+    member: str | None  # Its name on the definition's closed list, if it is a member of one.
     value: object
     units: str | None
     as_of: str  # The cutoff the standing version was written at.
@@ -242,6 +243,6 @@ def standing(store, entity_id: str, *, kind: str | None = None, limit: int = 200
     for row in rows:
         attributes = json.loads(row["attributes"])
         found.append(Relationship(row["id"], attributes["set"], attributes["kind"], row["subject_id"], row["subject"],
-                                  row["other_id"], row["other"], attributes.get("value"), attributes.get("units"),
+                                  row["other_id"], row["other"], attributes.get("member"), attributes.get("value"), attributes.get("units"),
                                   row["as_of"], row["text"], tuple(attributes.get("citations") or ())))
     return tuple(found)
