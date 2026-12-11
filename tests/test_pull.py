@@ -120,6 +120,52 @@ class PullTests(unittest.TestCase):
         self.assertIn("base-2026.11.26.sqlite.gz does not match the hash its list gives", result["error"])
         self.assertEqual(self.held(), ("2026.11.25", (REPORT, LETTER)))
 
+    def test_a_broken_chain_never_reports_a_partial_or_current_version(self):
+        root, first, last = self.listing["versions"]
+        for versions in ([root, first, last | {"follows": "missing"}],
+                         [root, first, last | {"follows": root["version"]}],
+                         [root, first, last | {"version": first["version"]}],
+                         [root, first, last | {"follows": last["version"]}],
+                         [root, first, {"version": last["version"]}]):
+            with self.subTest(versions=versions):
+                self.listing["versions"] = versions
+                self.list()
+                code, result = self.pull()
+                self.assertEqual(code, 1)
+                self.assertIn("one chain", result["error"])
+                self.assertEqual(self.held(), ("2026.11.24", (REPORT,)))
+
+    def test_a_wrong_version_or_layer_is_rejected_before_the_file_can_write(self):
+        root, first, last = self.listing["versions"]
+        self.listing["versions"] = [root, first | {"file": last["file"], "sha256": last["sha256"]}]
+        self.list()
+        self.assertIn("expected base version 2026.11.25", self.pull()[1]["error"])
+        with RecordStore(self.directory / "builder.sqlite", layer="map") as builder:
+            builder.export_layer(self.directory / "map.sqlite", version=root["version"])
+        with RecordStore(self.path) as reader:
+            reader.attach_layer(self.directory / "map.sqlite")
+        self.listing = {"layer": "map", "versions": [root, first]}
+        self.list()
+        self.assertIn("expected map version 2026.11.25", self.pull()[1]["error"])
+        self.assertEqual(self.held(), ("2026.11.24", (REPORT,)))
+
+    def test_interrupted_transfer_retries_from_the_last_complete_change(self):
+        root, first, last = self.listing["versions"]
+        self.listing["versions"] = [last, root, first]
+        self.list()
+        change = self.site / last["file"]
+        complete = change.read_bytes()
+        change.write_bytes(complete[:-4])
+        self.assertIn("incomplete gzip", self.pull()[1]["error"])
+        self.assertEqual(self.held(), ("2026.11.25", (REPORT, LETTER)))
+        (self.site / first["file"]).unlink()
+        with patch.dict(os.environ, {"STATED_FETCH": "0"}):
+            self.assertEqual(self.pull()[0], 1)
+        change.write_bytes(complete)
+        code, result = self.pull()
+        self.assertEqual((code, result["was"], result["version"]), (0, "2026.11.25", "2026.11.26"))
+        self.assertEqual(self.held(), ("2026.11.26", (REPORT, LETTER, NOTICE)))
+
     def test_an_address_that_cannot_bring_this_workspace_forward_says_why(self):
         for change, message in (({"layer": "other"}, "lists versions of the layer 'other', which this workspace does not hold"),
                                 ({"versions": self.listing["versions"][2:]}, "does not list version 2026.11.24 of base"),
