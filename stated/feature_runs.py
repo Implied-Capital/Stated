@@ -250,9 +250,11 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                                                       single_reading.nothing(definition), author))
                     continue
                 passages = single_reading.excerpt(db, document.id, questions or single_reading.question(definition))
+                standing = {m["member"]: m["value"] for m in single_reading.members(db, definition.id, subject_id)} \
+                    if single_reading._is_set(definition) else None
             if not passages:
                 raise ValueError(f"no passage of {document.id} could be read")
-            prompt = single_reading.prompt(definition, subject, day, document, passages)
+            prompt = single_reading.prompt(definition, subject, day, document, passages, standing)
             for second in (False, True):
                 while True:
                     try:

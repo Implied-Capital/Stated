@@ -70,6 +70,11 @@ class SingleReadingTests(unittest.TestCase):
         self.assertTrue(result.done, result.detail)
         self.assertEqual(self.mix("2024-03-31"), ({"power generation": 0.6, "retail electricity": 0.4}, [1.0]))
         prompt = harness.prompts[0]
+        self.assertNotIn("as they stand", prompt)
+        self.document("10-K for fiscal 2024", LATER, "2025-02-20")
+        self.run_single(harness, end="2025-03-31")
+        self.assertIn("as they stand from the last reading, of an earlier document: power generation 0.6, "
+                      "retail electricity 0.4.", harness.prompts[-1])
         self.assertIn("Run no command", prompt)
         self.assertIn("power generation was 60% of revenue", prompt)
         self.assertIn("The list a member is taken from: power generation, retail electricity, other.", prompt)
