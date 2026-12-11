@@ -189,8 +189,6 @@ def _snapshot(db: sqlite3.Connection, key: int, *, exporting=False, base_layer=N
 
 
 def export_layer(store, path: str | Path, *, version: str, base_layer: str | None = None) -> LayerExport:
-    from .store import RecordStore  # The published file is created through the ordinary store.
-
     if not isinstance(version, str) or not version.strip():
         raise ValueError("version must be a nonblank string")
     path = Path(path)
@@ -201,6 +199,14 @@ def export_layer(store, path: str | Path, *, version: str, base_layer: str | Non
         raise ValueError("this database has no writable layer to export")
     key, name = own["layer_key"], own["name"]
     snapshot = _snapshot(store._db, key, exporting=True, base_layer=base_layer)
+    return _seal(snapshot, name, version, path)
+
+
+def _seal(snapshot: _Snapshot, name: str, version: str, path: Path) -> LayerExport:
+    from .store import RecordStore
+
+    if path.exists():
+        raise ValueError(f"{path} already exists; published files are never overwritten")
     content_sha256 = snapshot.digest()
     exported_at = datetime.now(UTC).isoformat()
     with RecordStore(path, layer=name) as out:

@@ -176,6 +176,35 @@ The dry run resolves CIKs and filings in the installed `base` layer and reports 
 
 Import checks each quoted passage against the base's original Markdown bytes, not a file with an added metadata header. A quote without offsets must occur exactly once. Missing or ambiguous identities, unsupported quotes and conflicting values fail the import without partial graph writes. Repeating it adds no versions. These are supplied readings, not a schedule for new agent runs. Use the Features view or [export the map over its base](cli.md#commands) to share it.
 
+## Build and try a local map release
+
+The map is a local candidate. There is no public download for this package yet. To build one, use a fresh catalog with an empty `map` layer or a sealed local base. Allow space for a temporary copy of the input database and the output. A catalog downloads about 130 MB and takes about 600 MB on disk. Its service sees which filings you open and logs search questions. Run the dry checks above for each batch to estimate the filing text needed before you build. Across both full families that was about 3.8 GB before compression and deduplication in the December 10 release. A local full base needs no fetch.
+
+Get the P&G files above and the equivalent files for Disney and Skyworks in `business_mix`. Use a separate clean catalog for the build if you already imported values.
+
+```bash
+stated --db clean.sqlite init --catalog --layer map
+python -m stated.map_release clean.sqlite candidate \
+  organic_revenue_growth:0000080424 business_mix:0001744489 business_mix:0000004127
+```
+
+Each argument adds an independent history in order. Omit the CIK to add a full family from Parquet. Batches cannot overlap or revise earlier readings. The builder makes a private copy, checks every citation and writes a new directory only on success. Keep the chain together. A rebuild can have different write stamps and version IDs. `BUILD.md` gives attribution and rebuild instructions. `versions.json` lists the base, coverage, byte sizes and SHA-256 checksums. `map.sqlite` is the latest full map. `map-1.sqlite` plus the ordered files in `changes/` reach the same readings.
+
+For a new reader, **data only** takes the first command. To add the map, verify the full file against `latest.sha256` in the manifest, then attach it. In the app, open Features and select a company and a reading to inspect its evidence.
+
+```bash
+stated --db research.sqlite init --catalog
+stated --db research.sqlite attach-layer candidate/map.sqlite
+stated --db research.sqlite ui
+```
+
+To rehearse an update, serve only the candidate with `python -m http.server 8765 --bind 127.0.0.1 --directory candidate`. In a separate data-only folder, attach `candidate/map-1.sqlite` instead of the latest file. Then update the base before the map. If a required company or filing is missing or differs, the affected change fails and can be retried once the compatible base is installed.
+
+```bash
+stated --db trial.sqlite pull && stated --db trial.sqlite pull --from http://127.0.0.1:8765/
+stated --db trial.sqlite layers
+```
+
 ## Not built yet
 
 Measuring residual lookahead, how a feature and the agents producing it behave before and after the agent model's training cutoff, is still being designed; the audits above are, for now, work you do on the exported table.
