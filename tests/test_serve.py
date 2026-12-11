@@ -71,6 +71,15 @@ class ServeTests(unittest.TestCase):
         self.assertEqual([r["id"] for r in self.get(path, since="2024-03-01")[1]["records"]], [self.letter])
         self.assertEqual(self.get(path, limit="1")[1]["has_more"], True)
 
+    def test_a_page_on_any_site_may_read_an_answer_or_an_error(self):
+        for path in ("/v1", "/v1/nothing"):
+            connection = HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=5)
+            connection.request("GET", path, headers={"Origin": "https://example.com"})
+            response = connection.getresponse()
+            response.read()
+            connection.close()
+            self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "*")
+
     def test_text_comes_whole_or_by_range_with_the_hash_of_the_whole(self):
         status, whole = self.get(f"/v1/filings/{self.letter}/text")
         self.assertEqual((status, whole["text"], whole["bytes"]), (200, "letter 25\nletter 3\n", 19))
