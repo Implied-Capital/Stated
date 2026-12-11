@@ -121,8 +121,9 @@ def check_link(store, link) -> None:
 TOLERANCE = 0.005  # How far a head may be from the sum of its members: shares are stated to a decimal or two.
 
 
-def _members(store, definition_id: str, subject_key: int) -> list[dict]:
-    """The attributes of the relationships standing about a subject under one definition, as the store sees."""
+def _members(store, definition_id: str, subject_key: int, ended: bool = False) -> list[dict]:
+    """The attributes of the relationships standing about a subject under one definition, as the store sees;
+    with `ended`, also the latest version of each that has been retired."""
     rows = store._db.execute(
         f"""WITH ranked AS (
                 SELECT v.attributes, v.id, v.as_of, row_number() OVER (PARTITION BY json_extract(v.attributes, '$.key')
@@ -131,17 +132,18 @@ def _members(store, definition_id: str, subject_key: int) -> list[dict]:
                 WHERE a.to_key = ? AND a.relation = 'about' AND v.kind = 'Variable'
                   AND json_extract(v.attributes, '$.set') = ? AND {store._seen('v')} AND {store._seen('a', link=True)})
             SELECT attributes, id, as_of FROM ranked
-            WHERE recency = 1 AND coalesce(json_extract(attributes, '$.retired'), 0) = 0
+            WHERE recency = 1 AND (? OR coalesce(json_extract(attributes, '$.retired'), 0) = 0)
             ORDER BY json_extract(attributes, '$.key')""",
-        (subject_key, definition_id)).fetchall()
+        (subject_key, definition_id, ended)).fetchall()
     return [json.loads(row[0]) | {"id": row[1], "as_of": row[2]} for row in rows]
 
 
-def members(store, feature: str, subject_id: str) -> list[dict]:
+def members(store, feature: str, subject_id: str, ended: bool = False) -> list[dict]:
     """The members standing about a subject under a feature's definition as of the store's cutoff: each one's
-    attributes with its `id` and the date it was written."""
+    attributes with its `id` and the date it was written. With `ended`, also the latest version of each
+    member that has been retired, which a member that returns must update."""
     from .features import read
-    return _members(store, read(store, feature).id, store._record_key(store.resolve_id(subject_id)))
+    return _members(store, read(store, feature).id, store._record_key(store.resolve_id(subject_id)), ended)
 
 
 def check_head(store, value_id: str) -> None:
