@@ -9,8 +9,8 @@ map's date, and every sentence is one the model's record quotes from an annual r
 
     index.json        the dates that have a map, and every company: ticker, name, sector, industry
     YYYY-MM-DD.json   one date: where each company sits, its forecast volatility and the share of its risk that
-                      is its own; each company's KEEP strongest links (default 8) with their five named parts;
-                      the strongest links that nothing names; the pending deals behind any link
+                      is its own; each company's KEEP strongest links (default 8) with their five parts;
+                      the pending deals behind any link
     mix-NN.json       what each company sells, as its annual reports said it, with the sentence for each line.
                       Sixteen files, by company number, so that opening one pair loads little.
 
@@ -26,7 +26,6 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent / "risk-map"
 SHARDS = 16
-UNNAMED = 25  # the strongest links that nothing names, kept whatever their rank
 
 
 def write(name: str, value) -> int:
@@ -49,9 +48,7 @@ def one_map(book, date: str, keep: int) -> tuple[dict, set[int]]:
         mine.sort(key=lambda n: -links[n]["strength"])
         for place, n in enumerate(mine):
             rank[n] = min(rank.get(n, 99), place)
-    unnamed = sorted((n for n, k in enumerate(links) if k["common"] == 0 and not k["overlap"] > 0),
-                     key=lambda n: -links[n]["parts"][4])[:UNNAMED]
-    chosen = sorted({n for n, place in rank.items() if place < keep} | set(unnamed))
+    chosen = sorted(n for n, place in rank.items() if place < keep)
     deals = []
     for n in chosen:
         link = links[n]

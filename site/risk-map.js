@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var PARTS = ["industry", "style", "mix", "deal", "unnamed"];
-  var LABEL = { industry: "Same industry", style: "Shared traits", mix: "Overlapping sales", deal: "Pending deal", unnamed: "Unexplained" };
+  var LABEL = { industry: "Same industry", style: "Shared traits", mix: "Overlapping sales", deal: "Pending deal", unnamed: "Other" };
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var pretty = function (s) { s = String(s).replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -48,7 +48,7 @@
         m.labels = Object.keys(by).filter(function (k) { return by[k].length >= 12; }).map(function (k) {
           return { name: pretty(k), x: mid(by[k].map(function (n) { return n.x; })), y: mid(by[k].map(function (n) { return n.y; })) }; });
         m.label = {}; m.labels.forEach(function (b) { m.label[b.name] = b; });
-        m.unnamed = m.links.filter(function (l) { return l.common === 0 && !(l.overlap > 0) && l.parts[4] >= 0.12 && l.parts[4] >= l.strength / 2; }).sort(function (a, b) { return b.parts[4] - a.parts[4]; });
+        m.top = m.links.slice().sort(function (a, b) { return b.strength - a.strength; });
         return (S.maps[date] = m);
       });
     }
@@ -205,12 +205,11 @@
     function render() {
       var m = S.map, C = S.index.companies, h;
       if (S.sel == null) {
-        h = "<h3>Unexplained links</h3><p>A line links two stocks the risk model expects to move together, apart from the market. Its color shows the reason.</p>" +
-          (m.unnamed.length ? "<p>These pairs are linked as of " + day(m.date) + ", with no shared industry, traits or sales to explain it.</p>"
-            : "<p>No strong unexplained links between sectors as of " + day(m.date) + ".</p>") +
-          '<ul class="rm-rows">' + m.unnamed.slice(0, rows).map(function (l) {
+        h = "<h3>Strongest links</h3><p>A line links two stocks the risk model expects to move together, apart from the market. Its color shows the reason.</p>" +
+          "<h4>As of " + day(m.date) + "</h4>" + key + '<ul class="rm-rows">' + m.top.slice(0, rows).map(function (l) {
             var a = m.nodes[l.i].c, b = m.nodes[l.j].c;
-            return '<li><button type="button" class="rm-row pairs" data-a="' + a + '" data-b="' + b + '"><span class="rm-who"><b>' + esc(C[a][0]) + " · " + esc(C[b][0]) + "</b><span>" + esc(pretty(C[a][3])) + " and " + esc(C[b][3].replace(/_/g, " ")) + '</span></span><span class="rm-num">' + l.strength.toFixed(2) + "</span></button></li>";
+            return '<li><button type="button" class="rm-row" data-a="' + a + '" data-b="' + b + '"><span class="rm-who"><b>' + esc(C[a][0]) + " · " + esc(C[b][0]) + "</b>" + esc(pretty(C[a][3])) + "</span>" +
+              '<span class="rm-num">' + l.strength.toFixed(2) + "</span>" + bar(l.parts) + "</button></li>";
           }).join("") + "</ul>";
         panel.innerHTML = h;
         Array.prototype.forEach.call(panel.querySelectorAll("[data-a]"), function (b) { b.onclick = function () { select(+b.dataset.a); openPair(+b.dataset.b); }; });
@@ -243,6 +242,11 @@
         var el = panel.querySelector(".rm-ev"); if (el && el.scrollIntoView) el.parentNode.scrollIntoView({ block: "nearest" });
       }).catch(function () { if (S.pair) { S.pair.ready = true; S.pair.failed = true; render(); } });
     }
+    // What a link is made of, largest part first: "0.69 link: 0.41 overlapping sales, 0.22 other."
+    function split(l) {
+      var parts = PARTS.map(function (k, n) { return [l.parts[n], LABEL[k].toLowerCase()]; }).filter(function (p) { return p[0] >= 0.01; }).sort(function (a, b) { return b[0] - a[0]; });
+      return l.strength.toFixed(2) + " link: " + parts.map(function (p) { return p[0].toFixed(2) + " " + p[1]; }).join(", ") + ".";
+    }
     function evidence(l) {
       var p = S.pair, C = S.index.companies, m = S.map;
       if (!p.ready) return '<span class="rm-sub">Reading the reports…</span>';
@@ -255,7 +259,7 @@
       };
       var deals = (m.deals || []).filter(function (d) { var x = m.nodes[d[0]].c, y = m.nodes[d[1]].c; return (x === S.sel && y === p.b) || (y === S.sel && x === p.b); });
       return deals.map(function (d) { return '<div class="rm-line both"><b>Pending deal</b> ' + esc(d[2]) + " to acquire " + esc(d[3]) + "</div><blockquote>" + esc(d[4]) + "</blockquote>"; }).join("") +
-        '<span class="rm-sub">' + (both.length ? "Shared lines are in violet." : "No business lines in common.") + '</span><div class="rm-cols">' + side(S.sel, p.ra) + side(p.b, p.rb) + "</div>";
+        '<span class="rm-sub">' + split(l) + (both.length ? " Shared lines are in violet." : "") + '</span><div class="rm-cols">' + side(S.sel, p.ra) + side(p.b, p.rb) + "</div>";
     }
 
     /* ---- the controls ---- */

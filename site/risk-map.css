@@ -36,9 +36,6 @@
 .rm-rows { margin: 10px 0 0; padding: 0; list-style: none; }
 .rm-rows > li { border-top: 1px solid var(--rm-win-rule); }
 .rm-row { appearance: none; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 2.6rem 84px; gap: 10px; align-items: center; padding: 9px 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; text-align: left; }
-.rm-row.pairs { grid-template-columns: minmax(0, 1fr) 2.6rem; }
-.rm-row.pairs .rm-who { display: grid; }
-.rm-row.pairs .rm-who span { overflow: hidden; text-overflow: ellipsis; font-size: 0.8125rem; }
 .rm-row:hover .rm-who b, .rm-row[aria-expanded="true"] .rm-who b { color: var(--rm-mix); }
 .rm-who { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 .rm-who b { font-weight: 500; color: var(--fg); margin-right: 6px; }
