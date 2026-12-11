@@ -56,7 +56,18 @@ def check(store, kind: str, attributes: dict[str, object], current=None) -> None
         raise ValueError(f"a relationship's `key` is its kind and its other end, such as \"{what}:ENTITY_ID\"")
     if current is not None and key != current.attributes.get("key"):
         raise ValueError(f"{current.id} is the relationship {current.attributes.get('key')}, which stays fixed")
-    value = attributes.get("value")
+    value, member = attributes.get("value"), attributes.get("member")
+    if definition.categories is not None and definition.type == "number":  # A set over a closed list.
+        from .features import fits
+        if member not in definition.categories:
+            raise ValueError(f"a member of {definition.key} names one of its categories in `member`, not {member!r}")
+        if key != f"{what}:{member}":
+            raise ValueError(f"the member {member!r} has the key {what}:{member}")
+        if isinstance(value, list) or not fits(definition, value):
+            raise ValueError(f"{value!r} is not a value of a member of {definition.key}")
+    elif member is not None:
+        raise ValueError(f"{definition.key} has no categories, so its relationships have no `member`; link the "
+                         "other end `with` its Entity")
     if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
         raise ValueError("a relationship's value is a number, or null when the source gives none")
     if not isinstance(attributes.get("retired", False), bool):
@@ -74,6 +85,8 @@ def check_link(store, link) -> None:
             raise ValueError("a `with` link runs from a relationship, a Variable with `set`, to its other end")
         return
     key, db = start.attributes["key"], store._db
+    if link.relation == "with" and start.attributes.get("member") is not None:
+        raise ValueError("a member on a closed list has no other end to be linked `with`")
     if store.read(link.to_id).kind != "Entity":
         raise ValueError(f"a relationship is linked `{link.relation}` an Entity")
     ends = {relation: [row[0] for row in db.execute(
@@ -100,6 +113,85 @@ def check_link(store, link) -> None:
     if row is not None:
         raise ValueError(f"{row[0]} is already the relationship {key} about that subject; patch it, which "
                          "writes a new version, or patch it with retired true if it has ended")
+
+
+TOLERANCE = 0.005  # How far a head may be from the sum of its members: shares are stated to a decimal or two.
+
+
+def _members(store, definition_id: str, subject_key: int) -> list[dict]:
+    """The attributes of the relationships standing about a subject under one definition, as the store sees."""
+    rows = store._db.execute(
+        f"""WITH ranked AS (
+                SELECT v.attributes, row_number() OVER (PARTITION BY json_extract(v.attributes, '$.key')
+                                                        ORDER BY v.as_of DESC, v.record_key DESC) AS recency
+                FROM links a JOIN records v ON v.record_key = a.from_key
+                WHERE a.to_key = ? AND a.relation = 'about' AND v.kind = 'Variable'
+                  AND json_extract(v.attributes, '$.set') = ? AND {store._seen('v')} AND {store._seen('a', link=True)})
+            SELECT attributes FROM ranked WHERE recency = 1 AND coalesce(json_extract(attributes, '$.retired'), 0) = 0""",
+        (subject_key, definition_id)).fetchall()
+    return [json.loads(row[0]) for row in rows]
+
+
+def check_head(store, value_id: str) -> None:
+    """A feature's own value is the head of its set: over a closed list it is the sum of the members standing
+    at its date, and a count that has members is how many stand."""
+    head = store.read(value_id)
+    named = head.attributes.get("feature") if head.kind == "Variable" else None
+    if named is None:
+        return
+    from .features import read
+    definition = read(store, named)
+    shares = definition.categories is not None and definition.type == "number"
+    if not shares and definition.type != "count":
+        return
+    subject = store._db.execute(
+        "SELECT l.to_key FROM links l JOIN records e ON e.record_key = l.to_key AND e.kind = 'Entity' "
+        "WHERE l.from_key = ? AND l.relation = 'about'", (store._record_key(head.id),)).fetchone()
+    if subject is None:
+        return
+    members, value = _members(store, definition.id, subject[0]), head.attributes.get("value")
+    if not shares and not members:
+        return  # A plain count, or a set no member of which was written: see docs/map.md.
+    if isinstance(value, list):
+        raise ValueError(f"the value of {definition.key}, the head of a set, is one value, not a list")
+    if shares:
+        total = sum(m["value"] for m in members if m.get("value") is not None)
+        if value is None and members:
+            raise ValueError(f"{definition.key} is null about this subject, which has {len(members)} standing "
+                             "members; retire them, or give the share they cover")
+        if value is not None and abs(value - total) > TOLERANCE:
+            raise ValueError(f"{definition.key} is {value} and its standing members sum to {round(total, 6)}; "
+                             "write the members that changed and retire those that ended, then the value")
+    elif value != len(members):
+        raise ValueError(f"{definition.key} is {value!r} and {len(members)} of its members stand; write the "
+                         "members that changed and retire those that ended, then the value")
+
+
+def table(store, feature: str, *, entity_id: str | None = None, start: str | None = None, end: str | None = None):
+    """Every version of every member written under a feature's definition that the store sees, one to a row,
+    by subject, member and date: what a factor or a risk model reads. An end is a row with `ended` true."""
+    from .features import FeatureTable, _day, read
+    definition = read(store, feature)
+    start, end = start and _day(start, "start"), end and _day(end, "end")
+    subject = None if entity_id is None else store._record_key(store.resolve_id(entity_id))
+    cik = "json_extract({}.attributes, '$.cik')"
+    rows = store._db.execute(
+        f"""SELECT s.id, s.text, {cik.format('s')}, json_extract(v.attributes, '$.kind'),
+                   json_extract(v.attributes, '$.member'), o.id, o.text, {cik.format('o')}, v.as_of,
+                   json_extract(v.attributes, '$.value'), json_extract(v.attributes, '$.units'),
+                   coalesce(json_extract(v.attributes, '$.retired'), 0), v.id
+            FROM records v JOIN links a ON a.from_key = v.record_key AND a.relation = 'about'
+            JOIN records s ON s.record_key = a.to_key AND s.kind = 'Entity'
+            LEFT JOIN links w ON w.from_key = v.record_key AND w.relation = 'with'
+            LEFT JOIN records o ON o.record_key = w.to_key
+            WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.set') = ? AND {store._seen('v')}
+              AND {store._seen('a', link=True)} AND (? IS NULL OR s.record_key = ?)
+              AND (? IS NULL OR v.as_of >= ?) AND (? IS NULL OR v.as_of <= ?)
+            ORDER BY s.text, s.id, json_extract(v.attributes, '$.key'), v.as_of, v.record_key""",
+        (definition.id, subject, subject, start, start, end, end)).fetchall()
+    columns = ("subject_id", "subject", "cik", "feature", "kind", "member", "other_id", "other", "other_cik",
+               "date", "value", "units", "ended", "id")
+    return FeatureTable(columns, tuple((*row[:3], definition.key, *row[3:11], bool(row[11]), row[12]) for row in rows))
 
 
 def standing(store, entity_id: str, *, kind: str | None = None, limit: int = 200) -> tuple[Relationship, ...]:

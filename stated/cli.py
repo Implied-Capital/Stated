@@ -211,6 +211,13 @@ def _parser():
     table.add_argument("--to", dest="end", metavar="DATE", help="Default: the cutoff, or today.")
     table.add_argument("--every", choices=("day", "weekday"), default="day")
     table.add_argument("--out", required=True, metavar="FILE", help="The CSV file to write.")
+    listed = command("members", "member_table",
+                     "Write the members of a feature's set as CSV: one row for each subject, member and date a "
+                     "member was written, changed or ended.", "feature")
+    listed.add_argument("--entity", dest="entity_id", help="Only this subject.")
+    listed.add_argument("--from", dest="start", metavar="DATE", help="Only rows dated on or after this.")
+    listed.add_argument("--to", dest="end", metavar="DATE", help="Only rows dated on or before this.")
+    listed.add_argument("--out", required=True, metavar="FILE", help="The CSV file to write.")
     command("confirm", "confirm_value",
             "Record that a feature's latest value about its subject still holds on this date, instead of "
             "writing it again.", "value_id", payload="author_id, optional expires (a date)")
@@ -588,7 +595,7 @@ def main(argv=None):
                     _add_document_context(db, result, payload["author_id"])
                 if method == "chunk_source":
                     _embed_passages(db, options["source_id"])
-                if method == "feature_table":
+                if method in ("feature_table", "member_table"):
                     result = _write_table(result, out)
         print(json.dumps(_shape(method, result), default=asdict, allow_nan=False))
         return 0

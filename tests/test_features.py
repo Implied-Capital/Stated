@@ -105,8 +105,8 @@ class FeatureDefinitionTests(unittest.TestCase):
         for fields, message in (
                 ({"key": " ", "type": "number"}, "needs key"),
                 ({"key": "x", "type": "text"}, "type is one of"),
-                ({"key": "x", "type": "category"}, "exactly when its type is category"),
-                ({"key": "x", "type": "number", "categories": ["a"]}, "exactly when its type is category"),
+                ({"key": "x", "type": "category"}, "a category feature always has them"),
+                ({"key": "x", "type": "count", "categories": ["a"]}, "a feature has categories when"),
                 ({"key": "x", "type": "category", "categories": ["a", "a"]}, "distinct"),
                 ({"key": "x", "type": "boolean", "min": 0}, "type number or count"),
                 ({"key": "x", "type": "date", "max": 20231231}, "type number or count"),
