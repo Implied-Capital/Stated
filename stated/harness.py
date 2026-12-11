@@ -115,8 +115,15 @@ class ClaudeCode:
         """The agent's final message. `writable` is for sandboxed harnesses; Claude Code's own CLI tool
         writes the database itself. The least the product needs: its own CLI and files in the workspace.
         Everything else follows the user's own settings, so a tool they have not allowed is refused as usual."""
-        command = [self.executable, "-p", prompt, "--output-format", "stream-json", "--verbose",
-                   "--allowedTools", *ALLOWED_TOOLS]
+        return self._call([self.executable, "-p", prompt, "--output-format", "stream-json", "--verbose",
+                           "--allowedTools", *ALLOWED_TOOLS], cwd, env, timeout)
+
+    def answer(self, prompt: str, *, cwd, env=None, timeout: float | None = None) -> str:
+        """The model's reply to one request with every tool off: it can read nothing but the prompt."""
+        return self._call([self.executable, "-p", prompt, "--output-format", "stream-json", "--verbose",
+                           "--tools", ""], cwd, env, timeout)
+
+    def _call(self, command, cwd, env, timeout) -> str:
         try:
             process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8")
