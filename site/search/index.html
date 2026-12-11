@@ -176,8 +176,19 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
 /* ---------- The example: one question asked at two dates, side by side ---------- */
 .twin { grid-column: 1 / -1; display: grid; gap: 16px; }
 @media (min-width: 860px) { .twin { grid-template-columns: 1fr 1fr; } }
-.asked { grid-column: 1 / -1; margin: 0; padding: 16px 20px; border-radius: 14px; background: var(--win); box-shadow: inset 0 0 0 1px var(--win-rule); font: 0.9375rem var(--mono); color: var(--fg); }
-.asked span { color: var(--faint); margin-right: 10px; }
+.ask { grid-column: 1 / -1; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); align-items: end; }
+@media (min-width: 860px) { .ask { grid-template-columns: minmax(0, 1fr) auto auto; } }
+.ask label { display: grid; gap: 6px; }
+.ask label span { font: 12px var(--mono); color: var(--faint); }
+.ask input { box-sizing: border-box; width: 100%; height: 50px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--win); box-shadow: inset 0 0 0 1px var(--win-rule); font: 1rem var(--sans); color: var(--fg); }
+.ask input[type="date"] { font: 0.9375rem var(--mono); min-width: 11rem; }
+.ask input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ask .btn { height: 50px; border: 0; cursor: pointer; font-family: var(--sans); }
+.ask .btn[disabled] { opacity: 0.6; cursor: progress; }
+.live { grid-column: 1 / -1; }
+.live .src a { color: inherit; text-decoration: none; }
+.live .src a:hover b { text-decoration: underline; }
+.live-msg { margin: 0; padding: 20px; color: var(--muted); }
 .then { border-radius: 16px; background: var(--win); box-shadow: inset 0 0 0 1px var(--win-rule); overflow: hidden; }
 .then-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: var(--win-bar); border-bottom: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
 .asof { padding: 3px 10px; border-radius: 999px; background: var(--accent); color: var(--bg); font: 500 12px var(--mono); white-space: nowrap; }
@@ -215,10 +226,10 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <div class="feature-top">
       <div>
         <span class="feature-key">api.statedlabs.com/v1/search</span>
-        <h2>One question, two dates</h2>
-        <p class="feature-says">The same question returns different passages depending on the date you ask it as of. This is a real one, with the first result from each of the first three companies the service returned.</p>
+        <h2>Ask it as of any date</h2>
+        <p class="feature-says">The same question returns different passages depending on the date you ask it as of. Try the one below, or your own. Results show the first passage from each company.</p>
         <div class="feature-get">
-          <a class="btn btn-light" href="#ask">Ask a question</a>
+          <a class="btn btn-light" href="#ask">Call it from code</a>
           <a href="#company">Search one company</a>
         </div>
       </div>
@@ -229,7 +240,16 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
         <dt>access</dt><dd>Open over HTTP, no key</dd>
       </dl>
       <div class="twin" aria-label="A real search asked as of two dates">
-        <p class="asked"><span>q</span>data center customers constrained by availability of power</p>
+        <form class="ask" id="ask-form">
+          <label class="ask-q"><span>Question</span><input type="search" name="q" id="q" value="data center customers constrained by availability of power" autocomplete="off" spellcheck="false" required></label>
+          <label class="ask-d"><span>As of</span><input type="date" name="as_of" id="as-of" min="2016-01-01"></label>
+          <button class="btn btn-light" type="submit">Search</button>
+        </form>
+        <div class="then live" id="live" hidden>
+          <div class="then-head"><span id="live-count"></span><span class="asof" id="live-asof"></span></div>
+          <ol id="live-list"></ol>
+          <p class="live-msg" id="live-msg" hidden></p>
+        </div>
         <div class="then">
           <div class="then-head"><span>3 of the passages returned</span><span class="asof">As of 2016-12-31</span></div>
           <ol>
@@ -246,12 +266,12 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
             <li><span class="src"><b>Digital Realty Trust</b> · 10-K · Mar 1, 2017</span><p>If the amount of power available to us is inadequate to support our customer requirements, <mark>we may be unable to satisfy our obligations to our customers or grow our business</mark>.</p></li>
           </ol>
         </div>
-        <p class="twin-note">Each line is one sentence from the passage returned. The highlighting is ours.</p>
+        <p class="twin-note" id="twin-note">The two columns are the question above as of two dates: one sentence from each passage, with our highlighting. Search to ask your own. Searches are logged, without who asked.</p>
       </div>
     </div>
 
     <details open id="ask">
-      <summary>Ask a question</summary>
+      <summary>Call it from code</summary>
       <div class="folded">
         <p>One request, with the question in <code>q</code> and the date in <code>as_of</code>. With no company named, it searches every document.</p>
 <pre class="wrap">curl "https://api.statedlabs.com/v1/search?q=data+center+customers+constrained+by+availability+of+power&amp;as_of=2016-12-31&amp;limit=5"</pre>
@@ -377,6 +397,48 @@ curl "https://api.statedlabs.com/v1/companies?q=apple"</pre>
   <span>Open source · MIT License</span>
 </footer>
 <script>
+// The search bar asks the open service and lists the first passage from each company.
+(function () {
+  var API = "https://api.statedlabs.com/v1/search";
+  var form = document.getElementById("ask-form"), live = document.getElementById("live"), list = document.getElementById("live-list");
+  var count = document.getElementById("live-count"), asof = document.getElementById("live-asof"), msg = document.getElementById("live-msg");
+  var button = form.querySelector("button"), example = [].slice.call(document.querySelectorAll(".twin > .then:not(.live)"));
+  function say(text) { msg.textContent = text; msg.hidden = !text; }
+  function plain(text) {   // A passage is Markdown; show its opening as one run of prose.
+    text = text.replace(/[*#|]+/g, " ").replace(/<[^>]+>/g, " ").replace(/-{3,}:?/g, " ").replace(/\s+/g, " ").trim();
+    if (text.length <= 420) return text;
+    return text.slice(0, text.lastIndexOf(" ", 420)) + " …";
+  }
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var q = form.q.value.trim(), date = form.as_of.value;
+    if (!q) return;
+    var url = API + "?limit=30&q=" + encodeURIComponent(q) + (date ? "&as_of=" + date : "");
+    example.forEach(function (el) { el.hidden = true; });
+    document.getElementById("twin-note").textContent = "Searches are logged, without who asked. Each result is the opening of the passage returned.";
+    live.hidden = false; list.textContent = ""; count.textContent = "Searching"; asof.textContent = date ? "As of " + date : "No cutoff";
+    say(""); button.disabled = true;
+    fetch(url).then(function (r) { return r.json().then(function (body) { if (!r.ok) throw new Error(body.error || "error"); return body; }); })
+      .then(function (body) {
+        var seen = {}, shown = 0;
+        (body.passages || []).forEach(function (p) {
+          var a = ((body.sources || {})[p.source_id] || {}).attributes || {}, who = a.company || p.source_id;
+          if (seen[who] || shown >= 8) return;
+          seen[who] = true; shown += 1;
+          var li = document.createElement("li"), src = document.createElement("span"), link = document.createElement("a"), b = document.createElement("b"), text = document.createElement("p");
+          src.className = "src"; b.textContent = who; link.appendChild(b);
+          if (/^https:\/\/www\.sec\.gov\//.test(a.url || "")) { link.href = a.url; link.target = "_blank"; link.rel = "noopener"; }
+          src.appendChild(link); src.appendChild(document.createTextNode([""].concat([a.form, a.filed].filter(Boolean)).join(" · ")));
+          text.textContent = plain(p.text || "");
+          li.appendChild(src); li.appendChild(text); list.appendChild(li);
+        });
+        count.textContent = (body.passages || []).length + " passages returned, " + shown + " companies shown";
+        if (!shown) say("Nothing was found. Before 2016 there are no documents to search.");
+      })
+      .catch(function (error) { count.textContent = "No answer"; say(error.message && error.message !== "error" && error.message !== "Failed to fetch" ? error.message : "The search service did not answer. Try again in a moment."); })
+      .then(function () { button.disabled = false; });
+  });
+})();
 // A link to a folded part opens it.
 function unfold() { var el = location.hash && document.getElementById(location.hash.slice(1)); if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView(); } }
 addEventListener("hashchange", unfold); unfold();
