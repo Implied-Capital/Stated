@@ -40,7 +40,7 @@ A feature's kind is what produces its values. There are three:
 | Kind | Who writes the values | From what | Built |
 | --- | --- | --- | --- |
 | **Agentic** | An agent session at each scheduled date's cutoff, following the instructions. | The documents and tables visible at the cutoff. | Yes: `schedule-feature` and `run-features`. |
-| **Imported** | Code, from the rows of a table Source, each value citing its row and stamped with the table's publication date. | Structured data: XBRL financials, market and alternative data. | Partly: `ingest-table` keeps each release as a dated Source; for now your own script writes the values from its rows, with the store opened at the release date. |
+| **Imported** | Code reads rows of a table Source and cites the exact row at its availability date. | Financial statements, market and alternative data. | [`import-feature`](#import-a-feature-from-a-table) maps scalar readings to existing Entities. See the [example tables](examples/tables/) for security and issuer inputs. |
 | **Derived** | Stated, from a `formula` over other features. | The latest value of each input. | Yes: `derive-features`, which `run-features` also does. |
 
 An imported feature is defined like any other, its instructions saying which dataset and field its values come from, but with no schedule and no formula, so `run-features` never gives it to an agent. Use one whenever the figure already exists as structured data: reading revenue out of a 10-Q's prose is slower and less reliable than taking it from the filing's XBRL, and the agents' time is better spent on what only reading can produce.
