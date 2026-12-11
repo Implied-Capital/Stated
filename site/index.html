@@ -207,6 +207,29 @@ mark.on { background-size: 100% 100%; }
 .card-head span { white-space: nowrap; }
 .card-head b { font-weight: 500; color: var(--fg); margin-right: 8px; }
 .asof { padding: 3px 10px; border-radius: 999px; background: var(--accent); color: var(--bg); font: 500 12px var(--mono); white-space: nowrap; }
+.tm-top { display: grid; gap: 20px 64px; align-items: end; margin-bottom: clamp(36px, 4.5vw, 56px); }
+@media (min-width: 900px) { .tm-top { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+.tm-top p { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; max-width: 31rem; }
+.tm svg { display: block; width: 100%; height: auto; }
+.tm .edge line.show { stroke: var(--faint); stroke-width: 1.25; transition: stroke 300ms ease; }
+.tm .edge line.hit { stroke: transparent; stroke-width: 22; cursor: pointer; }
+.tm .edge text { font: 11.5px var(--mono); fill: var(--muted); text-anchor: middle; paint-order: stroke; stroke: var(--win); stroke-width: 7px; stroke-linejoin: round; pointer-events: none; transition: fill 300ms ease; }
+.tm .edge, .tm .node { transition: opacity 350ms ease; }
+.tm .edge.off, .tm .node.off { opacity: 0; pointer-events: none; }
+.tm .edge.new line.show, .tm .edge.on line.show { stroke: var(--accent); stroke-width: 2; }
+.tm .edge.new text, .tm .edge.on text { fill: var(--accent); }
+.tm .edge:focus { outline: none; }
+.tm .node circle { fill: var(--win); stroke: var(--fg); stroke-width: 1.5; }
+.tm .node.main circle { fill: var(--accent); stroke: var(--accent); }
+.tm .node text { font: 500 14px var(--sans); fill: var(--fg); text-anchor: middle; paint-order: stroke; stroke: var(--win); stroke-width: 6px; stroke-linejoin: round; }
+.tm-say { margin: 0; min-height: 3.4em; padding: 14px 20px; border-top: 1px solid var(--win-rule); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 0.9875rem; }
+.tm-say .src { font: 12px var(--mono); color: var(--faint); }
+.tm-bar { display: flex; align-items: center; gap: 18px; padding: 14px 20px 16px; border-top: 1px solid var(--win-rule); background: var(--win-bar); }
+.tm-bar button { appearance: none; width: 4.6rem; height: 34px; border: 0; border-radius: 999px; background: var(--fg); color: var(--bg); font: 500 13px var(--sans); cursor: pointer; }
+.tm-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tm-track { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.tm-track input { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.tm-years { display: grid; grid-template-columns: 365fr 365fr 219fr; font: 11px var(--mono); color: var(--faint); }
 .card-foot { padding: 12px 20px; border-top: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
 
 .rec { list-style: none; margin: 0; padding: 4px 20px; }
@@ -396,6 +419,29 @@ mark.on { background-size: 100% 100%; }
         <li><span class="k">Next</span><span class="v">Q3 results on Nov 5</span><span class="src">Press release · Aug 6, 2024</span></li>
       </ul>
     </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="dates" aria-labelledby="dates-label">
+  <div class="sec-inner">
+    <p class="label" id="dates-label">On any date</p>
+    <div class="tm-top">
+      <h2>The map as it stood on any date.</h2>
+      <p>Drag the date. Each link appears on the day the document behind it became public, and goes on the day it ended.</p>
+    </div>
+    <div class="card tm" id="tm">
+      <div class="card-head"><span><b>OSTV</b>Ostrava Industrial and the companies around it</span><span>Illustrative</span></div>
+      <svg id="tm-svg" viewBox="0 0 1000 470" role="img" aria-label="Illustrative: a company, its customers, suppliers, holder and deal target, with links that appear and end as the date moves from 2022 to 2024."></svg>
+      <p class="tm-say" id="tm-say" aria-live="polite"><span id="tm-fact"></span><span class="src" id="tm-src"></span></p>
+      <div class="tm-bar">
+        <button type="button" id="tm-play" aria-label="Play">Play</button>
+        <div class="tm-track">
+          <input type="range" id="tm-range" min="0" max="948" step="1" value="948" aria-label="Date">
+          <div class="tm-years" aria-hidden="true"><span>2022</span><span>2023</span><span>2024</span></div>
+        </div>
+        <span class="asof" id="tm-asof">As of 2024-08-06</span>
+      </div>
     </div>
   </div>
 </section>
@@ -806,6 +852,90 @@ net sales in 2023 and 12% in 2022.</pre>
     }, { threshold: 0.4 }).observe(pit);
   })();
 
+})();
+</script>
+<script>
+// The map on any date: links appear when their document became public and go when they ended.
+(function () {
+  var svg = document.getElementById("tm-svg"); if (!svg) return;
+  var NS = "http://www.w3.org/2000/svg", DAY = 864e5, START = Date.UTC(2022, 0, 1);
+  function day(d) { return Math.round((Date.parse(d + "T00:00:00Z") - START) / DAY); }
+  var nodes = {
+    ostv: [500, 232, "Ostrava Industrial", true], halden: [790, 128, "Halden Energy"], brenner: [255, 150, "Brenner Castings"],
+    kestrel: [500, 52, "Kestrel Partners"], varga: [735, 372, "Varga Controls"], tessel: [245, 360, "Tessel Alloys"],
+    norvik: [500, 410, "Norvik Utilities"], pelham: [935, 250, "Pelham Flow"], meridian: [70, 150, "Meridian Fluid"]
+  };
+  // Each link: its two ends, the day it ended if it did, and what was known about it from each date.
+  var edges = [
+    { a: "brenner", b: "ostv", states: [["2022-02-24", "sole supplier", "Brenner Castings is Ostrava's only source of pump housings.", "10-K · Feb 24, 2022 · risk factors"]] },
+    { a: "ostv", b: "norvik", end: "2023-02-23", states: [["2022-02-24", "customer, 11%", "Norvik Utilities was 11% of Ostrava's revenue.", "10-K · Feb 24, 2022 · no longer named in the next 10-K"]] },
+    { a: "tessel", b: "ostv", end: "2023-09-12", states: [["2022-02-24", "supply agreement", "Tessel Alloys supplies Ostrava under a long-term agreement.", "10-K · Feb 24, 2022 · terminated by 8-K, Sep 12, 2023"]] },
+    { a: "pelham", b: "halden", states: [["2022-03-01", "customer, 17%", "Halden Energy is 17% of Pelham Flow's sales.", "10-K · Mar 1, 2022"]] },
+    { a: "brenner", b: "meridian", states: [["2022-11-03", "supplier", "Brenner Castings also supplies Meridian Fluid.", "10-Q · Nov 3, 2022"]] },
+    { a: "ostv", b: "halden", states: [["2023-02-23", "customer, 12%", "Halden Energy is 12% of Ostrava's revenue.", "10-K · Feb 23, 2023 · “one customer accounted for 12%”"], ["2024-02-22", "customer, 14%", "Halden Energy is 14% of Ostrava's revenue.", "10-K · Feb 22, 2024 · “one customer accounted for 14%”"]] },
+    { a: "varga", b: "halden", states: [["2023-03-10", "customer", "Varga Controls names Halden Energy as a major customer.", "10-K · Mar 10, 2023"]] },
+    { a: "kestrel", b: "meridian", states: [["2023-08-14", "holds 6.1%", "Kestrel Partners holds 6.1% of Meridian Fluid.", "SC 13G · Aug 14, 2023"]] },
+    { a: "kestrel", b: "ostv", states: [["2024-06-03", "holds 9.8%", "Kestrel Partners holds 9.8% of Ostrava.", "SC 13D · Jun 3, 2024"]] },
+    { a: "ostv", b: "varga", states: [["2024-07-15", "acquiring, $410M", "Ostrava is acquiring Varga Controls for $410M in cash, pending.", "8-K · Jul 15, 2024 · merger agreement"]] }
+  ];
+  function el(name, attrs, parent) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; }
+  var gEdges = el("g", {}, svg), gNodes = el("g", {}, svg), held = null;
+  edges.forEach(function (e) {
+    var a = nodes[e.a], b = nodes[e.b], at = { x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
+    e.g = el("g", { "class": "edge off", tabindex: "0" }, gEdges);
+    at["class"] = "show"; el("line", at, e.g); at["class"] = "hit"; el("line", at, e.g);
+    e.label = el("text", { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + 4 }, e.g);
+    e.states.forEach(function (st) { st[0] = day(st[0]); });
+    e.from = e.states[0][0]; e.to = e.end ? day(e.end) : Infinity;
+    ["mouseenter", "focus"].forEach(function (ev) { e.g.addEventListener(ev, function () { held = e; draw(); }); });
+    ["mouseleave", "blur"].forEach(function (ev) { e.g.addEventListener(ev, function () { held = null; draw(); }); });
+  });
+  Object.keys(nodes).forEach(function (k) {
+    var n = nodes[k], g = el("g", { "class": "node off" + (n[3] ? " main" : "") }, gNodes);
+    el("circle", { cx: n[0], cy: n[1], r: n[3] ? 11 : 7 }, g);
+    el("text", { x: n[0], y: n[1] + (n[3] ? 34 : 28) }, g).textContent = n[2];
+    n.g = g;
+  });
+  var range = document.getElementById("tm-range"), asof = document.getElementById("tm-asof"), fact = document.getElementById("tm-fact"), src = document.getElementById("tm-src"), play = document.getElementById("tm-play");
+  function state(e, t) { var st = null; e.states.forEach(function (x) { if (x[0] <= t) st = x; }); return st; }
+  function draw() {
+    var t = +range.value, live = {}, latest = null;
+    live.ostv = true;
+    edges.forEach(function (e) {
+      var on = e.from <= t && t < e.to, st = on && state(e, t);
+      e.g.classList.toggle("off", !on);
+      if (!on) return;
+      live[e.a] = live[e.b] = true;
+      e.label.textContent = st[1];
+      e.g.classList.toggle("new", t - st[0] < 60);
+      e.g.classList.toggle("on", held === e);
+      if (!latest || st[0] > latest[0]) latest = st;
+    });
+    Object.keys(nodes).forEach(function (k) { nodes[k].g.classList.toggle("off", !live[k]); });
+    var show = held && held.from <= t && t < held.to ? state(held, t) : latest;
+    fact.textContent = show ? show[2] : "Nothing is on the map yet."; src.textContent = show ? show[3] : "";
+    asof.textContent = "As of " + new Date(START + t * DAY).toISOString().slice(0, 10);
+  }
+  var timer = null, MAX = +range.max;
+  function stop() { if (timer) cancelAnimationFrame(timer); timer = null; play.textContent = "Play"; play.setAttribute("aria-label", "Play"); }
+  function start() {
+    if (+range.value >= MAX) range.value = 0;
+    var from = +range.value, t0 = null; play.textContent = "Pause"; play.setAttribute("aria-label", "Pause");
+    (function step(now) {
+      if (t0 === null) t0 = now;
+      var v = Math.min(MAX, from + (now - t0) / 16000 * MAX); range.value = v; draw();
+      if (v >= MAX) { stop(); return; }
+      timer = requestAnimationFrame(step);
+    })(performance.now());
+  }
+  play.addEventListener("click", function () { if (timer) stop(); else start(); });
+  range.addEventListener("input", function () { stop(); draw(); });
+  draw();
+  // It plays once, the first time it is scrolled into view.
+  if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    var seen = new IntersectionObserver(function (entries) { if (entries[0].isIntersecting) { seen.disconnect(); range.value = 0; start(); } }, { threshold: 0.6 });
+    seen.observe(svg);
+  }
 })();
 </script>
 </body>
