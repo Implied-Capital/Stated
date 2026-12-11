@@ -159,7 +159,7 @@ def parse(definition, answer: str) -> dict:
         if not fits(definition, value) and not _over(definition, value):
             raise ValueError(f"{name} adds up to {value}, which is not a value of {definition.key}")
     total = sum(value for value, _ in out.values())
-    if definition.max is not None and definition.max + TOLERANCE < total <= definition.max + ROUNDING:
+    if definition.max is not None and definition.max + TOLERANCE / 2 < total <= definition.max + ROUNDING:
         # A report's own rounded figures can add up to a little over the whole: each member is scaled back to it.
         out = {name: (round(value * definition.max / total, 4), quote) for name, (value, quote) in out.items()}
     return {"members": out}
@@ -188,10 +188,16 @@ def write(db, definition, subject_id: str, source_id: str | None, passages, answ
         versions = {m["member"]: m for m in members(db, definition.id, subject_id, ended=True)}
         standing = {name for name, m in versions.items() if not m.get("retired")}
         read = answer["members"]
+        stands = lambda name: name in standing and read.get(name, (None,))[0] is not None and abs(
+            read[name][0] - (versions[name].get("value") or 0)) <= TOLERANCE
+        # Members left standing keep their old values, and those can add up with the new ones to more than the
+        # whole. Then every member is written as it was read.
+        kept = sum((versions[n].get("value") or 0) if stands(n) else v for n, (v, _) in read.items())
+        fresh = definition.max is not None and kept > definition.max + TOLERANCE / 2
         for index, name in enumerate(sorted(read.keys() | standing)):
             value, quote = read.get(name, (None, None))
             before = versions.get(name)  # A member that returns updates the version that retired it.
-            if name in standing and value is not None and abs(value - (before.get("value") or 0)) <= TOLERANCE:
+            if stands(name) and not (fresh and value != before.get("value")):
                 read[name] = (before.get("value"), quote)  # It stands as it is.
                 continue
             ref = f"m{index}"

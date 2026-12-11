@@ -163,6 +163,18 @@ class SingleReadingTests(unittest.TestCase):
         self.assertTrue(result.done, result.detail)
         self.assertEqual(self.mix("2024-03-31"), ({"power generation": 0.6, "retail electricity": 0.4}, [1.0]))
 
+    def test_standing_members_that_would_put_the_total_over_the_whole_are_written_as_read(self):
+        mixed = lambda a, b, c: Answers({"members": [
+            {"member": "power generation", "value": a, "quote": "power generation was 60% of revenue"},
+            {"member": "retail electricity", "value": b, "quote": "retail electricity was 40% of revenue"},
+            {"member": "other", "value": c, "quote": "Revenue by business line"}]})
+        self.assertTrue(self.run_single(mixed(0.504, 0.3, 0.196))[0].done)
+        self.document("10-K for fiscal 2024", REPORT.replace("2023", "2024"), "2025-02-20")
+        # 0.5 is within the tolerance of the standing 0.504, and 0.504 + 0.31 + 0.19 would be 1.004.
+        result = self.run_single(mixed(0.5, 0.31, 0.19), end="2025-03-31")[-1]
+        self.assertTrue(result.done, result.detail)
+        self.assertEqual(self.mix("2025-03-31")[0], {"power generation": 0.5, "retail electricity": 0.31, "other": 0.19})
+
     def test_a_subject_with_no_counted_document_yet_gets_an_unknown_value_without_a_request(self):
         with RecordStore(self.path) as db:
             other = db.create("Entity", text="Newco", author_id="setup").id
