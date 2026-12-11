@@ -331,7 +331,8 @@ def _set_block(definition, subject_id: str, standing: list) -> str:
             "Write a member only where it is new or its value changed. One that stands is written again as a new "
             "record linked `updates` its Variable above; one that has ended is such a record with `\"retired\": true` "
             "and a null value. Leave the others as they are: they still stand and still count in the sum. A member "
-            "needs no Finding of its own, since it carries its citation.")
+            "needs no Finding of its own, since it carries its citation. If every member stands as it is and the "
+            "total is the same, write nothing, even after reading a newer report: confirm the value instead.")
 
 
 def _value_type(definition) -> str:
