@@ -21,6 +21,7 @@ export HOME="$PWD/home"
 unset STATED_DB STATED_AS_OF STATED_READ_ONLY OPENAI_API_KEY OPENROUTER_API_KEY
 python -I - <<'PY'
 from contextlib import closing
+from importlib.metadata import distribution
 from pathlib import Path
 import sqlite3
 import sys
@@ -28,6 +29,11 @@ import stated
 
 print(sys.version, sqlite3.sqlite_version, stated.__file__)
 assert Path(stated.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+package = distribution("stated")
+assert package.metadata["Description-Content-Type"].startswith("text/markdown")
+assert any("Implied-Capital/Stated" in value for value in package.metadata.get_all("Project-URL"))
+for name in ("LICENSE", "NOTICE"):
+    assert any(item.name == name for item in package.files), name
 assert sqlite3.sqlite_version_info >= (3, 51, 3)
 with closing(sqlite3.connect(":memory:")) as database:
     database.execute("CREATE VIRTUAL TABLE docs USING fts5(text)")

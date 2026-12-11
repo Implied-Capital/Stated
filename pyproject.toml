@@ -5,8 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "stated"
 version = "0.0.1"
-description = "A research database for agents"
+description = "A local point-in-time map of companies, filings and dated features for systematic research"
+readme = "README.md"
 requires-python = ">=3.12"
+
+[project.urls]
+Repository = "https://github.com/Implied-Capital/Stated"
+Documentation = "https://github.com/Implied-Capital/Stated/tree/main/docs"
+Issues = "https://github.com/Implied-Capital/Stated/issues"
 
 [project.scripts]
 stated = "stated.cli:main"
