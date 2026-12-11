@@ -1,6 +1,6 @@
 # The map: relationships and features whose value is a set
 
-**This is a design, built in part.** It says how the map is stored and written, so that the code for it can be reviewed against one page. Built so far: relationships and their checks, sets with their heads and members, `stated relationships` and `stated members`. Not built: the Features view opening a head to its members, the skill text that teaches a session to write a set, the map layer and the single reading. The [feature guide](features.md) describes the rest of what exists.
+**This is a design, built in part.** It says how the map is stored and written, so that the code for it can be reviewed against one page. Built so far: relationships and their checks, sets with their heads and members, `stated relationships` and `stated members`. A feature run gives a session the members standing and the shape of one. Not built: the Features view opening a head to its members, the map layer and the single reading. No relationship feature has been run yet. The [feature guide](features.md) describes the rest of what exists.
 
 The map is what feature runs write and the other parts read: companies, what they sell and who they deal with, each relationship dated and tied to the passage it rests on. Two things are missing for it today. A link between two records holds a relation and an explanation, with no quantity, no end and no citation. And a feature writes one value for a subject and a date, where a company's business mix or its named customers are many values with one date.
 
@@ -39,7 +39,7 @@ A relationship is stored as a Variable, the record that already carries a value,
 
 The other end is linked `with`, not `about`. Everything that reads feature values takes the one Entity a Variable is `about` as its subject, so a customer linked `about` would be listed as a subject with a value of its own. `with` is a new relation name and needs no change to the schema: a link's relation is free text.
 
-A relationship's identity is its `key`: the kind and the other end, as `customer:ENTITY_ID` or `revenue_share:power generation`. The relationships that stand for a subject as of a date are the latest version of each key written by that date, leaving out those whose latest version is retired. That is the rule a driver model's Variables are already read by, and the same code reads both.
+A relationship's identity is its `key`: the kind and the other end, as `customer:ENTITY_ID` or `business_mix:power generation`. A member on a closed list takes its feature's key as its kind, so it has one key however a session words it. The relationships that stand for a subject as of a date are the latest version of each key written by that date, leaving out those whose latest version is retired. That is the rule a driver model's Variables are already read by, and the same code reads both.
 
 **The other end is an Entity that exists by then.** A company in the base is found by its CIK. A party the base does not hold, such as a private customer, is an Entity the run creates, which is seen from the run's cutoff. Matching a name in a document to an Entity is the agent's work, never a pattern over text, and a relationship feature is not ready until its matching has been measured: how often two names for one party became two Entities, and how often two parties became one. `stated merge` folds a duplicate into the record kept.
 
@@ -49,7 +49,7 @@ Every relationship is written by a feature run, so each has a definition, a sche
 
 | Set | Definition | The head's value | A member |
 | --- | --- | --- | --- |
-| Shares over a closed list, such as revenue by business line | Type `number` from 0 to 1, with `categories` naming the list. A number with categories means one value for each. | The share the members cover together, such as 0.97. Null when the company does not disclose the split. | `member` is one of the categories and `value` its share. |
+| Shares over a closed list, such as revenue by business line | Type `number` from 0 to 1, with `categories` naming the list. A number with categories means one value for each. | The share the members cover together, such as 0.97. Null when the company does not disclose the split. | `member` is one of the categories, `kind` the feature's key and `value` its share. |
 | Named parties, such as customers named in the annual report | Type `count`. | How many members stand. | Linked `with` the party, and a `value` only where the source gives one. |
 
 Keeping the head as the feature's one value means nothing else changes. A date is pending until the head has a value or a check. A session that finds nothing changed confirms the head, and every member stands. A session that finds a change writes a new head and, in the same commit, new versions of the members that changed and retirements of those that ended. The feature table shows the head as a column, and the app's Features view opens it to its members.
