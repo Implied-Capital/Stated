@@ -99,7 +99,8 @@ def derive_features(db_path: str | Path, subject_ids, *, author_id: str, start: 
 def run_features(db_path: str | Path, features, subject_ids, *, harness, workers: int = 1,
                  start: str | None = None, end: str | None = None, author_id: str | None = None,
                  max_sessions: int | None = None, session_minutes: float = 20, skip_unchanged: bool = True,
-                 forms=(), items=(), on_result=lambda result: None, reading: str = "session") -> FeatureRun:
+                 forms=(), items=(), on_result=lambda result: None, reading: str = "session",
+                 questions=()) -> FeatureRun:
     """Run the pending dates of `features` over `subject_ids` from `start` to `end`, as pending_work reads
     them, with up to `workers` subjects at a time and at most `max_sessions` agent sessions. At each of a
     subject's dates, in order, a feature that has a value and no new document about the subject since it
@@ -110,10 +111,14 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     the documents' attributes, never from their text.
     A usage limit is waited out and the session tried again.
     With `reading` "single", each feature due is read by one request with no tools, given an excerpt of the
-    subject's newest counted document, and Stated writes what it answers (single_reading.py)."""
+    subject's newest counted document, and Stated writes what it answers (single_reading.py). The excerpt is
+    what a search of the document for each of `questions` returns, or for the start of the instructions."""
     forms, items = _names(forms, "forms"), _names(items, "items")
     if reading not in ("session", "single"):
         raise ValueError("reading is session or single")
+    questions = _names(questions, "questions")
+    if questions and reading != "single":
+        raise ValueError("questions choose a single reading's excerpt; a session searches for itself")
     if reading == "single" and not hasattr(harness, "answer"):
         raise ValueError(f"a single reading needs a harness that answers one request without tools; {harness.name} does not")
     if (forms or items) and not skip_unchanged:
@@ -163,7 +168,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                 break
             if reading == "single":
                 result = _single(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
-                                 session_minutes, forms, items)
+                                 session_minutes, forms, items, questions)
             else:
                 result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                   session_minutes)
@@ -230,7 +235,7 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
 
 
 def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
-            minutes: float, forms, items) -> SessionResult:
+            minutes: float, forms, items, questions=()) -> SessionResult:
     """One request with no tools for each feature due, over an excerpt of the subject's newest counted
     document, and what it answers written by Stated; done when each has a value or a check on the date."""
     from . import single_reading
@@ -241,7 +246,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                 document = single_reading.newest_document(db, subject_id, forms, items)
                 if document is None:
                     raise ValueError("no document about the subject that this run counts is visible")
-                passages = single_reading.excerpt(db, document.id, single_reading.question(definition))
+                passages = single_reading.excerpt(db, document.id, questions or single_reading.question(definition))
             if not passages:
                 raise ValueError(f"no passage of {document.id} could be read")
             prompt = single_reading.prompt(definition, subject, day, document, passages)
@@ -255,7 +260,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                            else RETRY_MINUTES * 60)
             answer = single_reading.parse(definition, reply)
             with RecordStore(db_path, as_of=day) as db:
-                notes.append(single_reading.write(db, definition, subject_id, document.id, answer, author))
+                notes.append(single_reading.write(db, definition, subject_id, document.id, passages, answer, author))
         except (HarnessError, ValueError, KeyError, RuntimeError, OSError) as error:
             notes.append(f"{definition.key}: nothing written: {error}")
     with RecordStore(db_path, as_of=day) as db:

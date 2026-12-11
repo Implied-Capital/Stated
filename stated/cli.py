@@ -192,6 +192,9 @@ def _parser():
                         help="session (default): a session that reads with the stated commands. single: one "
                              "request with no tools over an excerpt of the newest counted document, with every "
                              "quote checked before Stated writes the value.")
+    runner.add_argument("--ask", dest="questions", action="append", default=[], metavar="QUESTION",
+                        help="With --reading single: a question to search the document for; repeat for more. "
+                             "The passages found make the excerpt. Default: the start of the instructions.")
     runner.add_argument("--harness", default="claude-code", choices=["claude-code", "codex"])
     runner.add_argument("--model", help="With --harness codex: the model to pass to codex exec.")
     runner.add_argument("--effort", dest="reasoning_effort", help="With --harness codex: the model_reasoning_effort.")
@@ -355,7 +358,8 @@ def _run_features(path, options, cutoff):
                               start=options["start"], end=options["end"], author_id=options["author_id"],
                               max_sessions=options["max_sessions"], session_minutes=options["session_minutes"],
                               skip_unchanged=options["skip_unchanged"], forms=options["forms"],
-                              items=options["items"], on_result=report, reading=options["reading"])
+                              items=options["items"], on_result=report, reading=options["reading"],
+                              questions=options["questions"])
     except (OSError, ValueError, KeyError, sqlite3.Error) as error:
         message = f"Not found: {error.args[0]}" if isinstance(error, KeyError) and error.args else str(error)
         print(json.dumps({"error": message}), file=sys.stderr)

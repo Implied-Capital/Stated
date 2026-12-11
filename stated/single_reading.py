@@ -32,10 +32,16 @@ def question(definition) -> str:
     return " ".join(definition.instructions.strip().split("\n\n")[0].split())[:1000]
 
 
-def excerpt(db, source_id: str, query: str, limit: int = PASSAGES) -> list[tuple[int, int, str]]:
-    """The passages of one document nearest a question, in the document's order, each (start, end, text): all
-    of them when it has no more than `limit`. A document held here is searched here; one a catalog names is
-    searched by the service."""
+def excerpt(db, source_id: str, queries, limit: int = PASSAGES) -> list[tuple[int, int, str]]:
+    """The passages of one document nearest each of the questions, in the document's order, each (start, end,
+    text): all of them when it has no more than `limit`. With several questions each brings its own share of
+    `limit`, at least ten. A document held here is searched here; one a catalog names is searched by the
+    service."""
+    queries = [queries] if isinstance(queries, str) else list(queries)
+    if len(queries) > 1:
+        each = max(10, limit // len(queries))
+        return sorted({passage for query in queries for passage in excerpt(db, source_id, query, each)})
+    query = queries[0]
     held, elsewhere = db.text_held([source_id])
     if held and db.count_passages(held)[0] <= limit:
         text = db.read_source_text(held[0]).encode("utf-8")
@@ -55,11 +61,40 @@ def excerpt(db, source_id: str, query: str, limit: int = PASSAGES) -> list[tuple
     return sorted(set(passages))
 
 
+def locate(passages, quote: str) -> dict:
+    """Where a quote sits in the excerpt, as the citation's exact text and start byte. Runs of white space
+    count as one space and dashes and quote marks as their plain forms, since a model copying a passage
+    rarely keeps them; the citation carries the document's own characters. ValueError when the quote is not
+    in the excerpt."""
+    from .store import _LOOKALIKES
+    plain = {char: group[0] for group in _LOOKALIKES for char in group}
+
+    def squash(text):
+        out, at = [], []
+        for index, char in enumerate(text):
+            if char.isspace():
+                if out and out[-1] == " ":
+                    continue
+                char = " "
+            out.append(plain.get(char, char))
+            at.append(index)
+        return "".join(out), at
+    wanted = squash(quote.strip())[0]
+    for start, _, text in passages:
+        squashed, at = squash(text)
+        found = squashed.find(wanted) if wanted else -1
+        if found >= 0:
+            first, last = at[found], at[found + len(wanted) - 1] + 1
+            return {"quote": text[first:last], "start_byte": start + len(text[:first].encode("utf-8"))}
+    raise ValueError(f"the quote {quote[:80]!r} is not in the excerpt")
+
+
 def prompt(definition, subject: str, day: str, document, passages) -> str:
     from .feature_runs import _value_type
     if _is_set(definition):
         shape = ('{"members": [{"member": "<one of the list>", "value": 0.0, "quote": "<a passage copied from the '
-                 'excerpt, word for word, under 200 characters>"}]}\nGive every member that applies, and '
+                 'excerpt, word for word, under 200 characters>"}]}\nGive every member that applies and leave out any '
+                 'whose value would be zero. Answer '
                  '{"members": []} if the excerpt does not let you tell.')
         listed = f"\nThe list a member is taken from: {', '.join(definition.categories)}."
     else:
@@ -94,19 +129,31 @@ def parse(definition, answer: str) -> dict:
         return {"value": value, "quote": quote if value is not None else None}
     out = {}
     for item in raw.get("members") if isinstance(raw.get("members"), list) else [None]:
-        if not isinstance(item, dict) or item.get("member") not in definition.categories or item["member"] in out \
-                or item.get("value") is None or isinstance(item["value"], list) or not fits(definition, item["value"]) \
+        if not isinstance(item, dict) or item.get("member") not in definition.categories \
+                or isinstance(item.get("value"), (list, bool)) or not item.get("value") \
+                or not fits(definition, item["value"]) \
                 or not quoted(item.get("quote")):
             raise ValueError(f"{item!r} is not a member of {definition.key} with its value and passage")
-        out[item["member"]] = (item["value"], item["quote"].strip())
+        # Two of the subject's own segments can fall under one member: they add, and the first quote is kept.
+        before = out.get(item["member"])
+        out[item["member"]] = (round(before[0] + item["value"], 6), before[1]) if before else (item["value"], item["quote"].strip())
+    for name, (value, _) in out.items():
+        if not fits(definition, value) and not _over(definition, value):
+            raise ValueError(f"{name} adds up to {value}, which is not a value of {definition.key}")
     return {"members": out}
 
 
-def write(db, definition, subject_id: str, source_id: str, answer: dict, author: str) -> str:
+def _over(definition, value) -> bool:
+    """Whether a sum passes the definition's maximum only by rounding."""
+    return definition.max is not None and definition.max < value <= definition.max + TOLERANCE
+
+
+def write(db, definition, subject_id: str, source_id: str, passages, answer: dict, author: str) -> str:
     """Write what a reading found, at the store's cutoff, or confirm the latest value when it found the same.
-    Every quote is resolved against the document's stored text; one that is not there refuses the whole write."""
+    Every quote is found in the excerpt the reading was given and resolved against the document's stored text
+    there; one that is not in the excerpt refuses the whole write."""
     latest = _latest(db, definition.id, subject_id)
-    cite = lambda quote: [{"source_id": source_id, "quote": quote}]
+    cite = lambda quote: [{"source_id": source_id} | locate(passages, quote)]
     about = lambda ref: {"from_id": ref, "to_id": subject_id, "relation": "about"}
     units = {"units": definition.units} if definition.units else {}
     records, links = [], []
@@ -130,6 +177,8 @@ def write(db, definition, subject_id: str, source_id: str, answer: dict, author:
             if before is not None:
                 links.append({"from_id": ref, "to_id": before["id"], "relation": "updates"})
         value = round(sum(v for v, _ in read.values() if v is not None), 6) if read else None
+        if value is not None and _over(definition, value):
+            value = definition.max  # The members' rounding, within the tolerance the head is checked to.
     else:
         value = answer["value"]
     same = latest is not None and not records and (
