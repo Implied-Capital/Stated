@@ -217,7 +217,6 @@ mark.on { background-size: 100% 100%; }
 .econ-date b { font: 400 clamp(2.6rem, 4.6vw, 4.25rem)/1 var(--sans); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
 .econ-date span { margin-left: 12px; font: 13px var(--mono); color: rgba(255, 255, 255, 0.6); }
 .econ-count { margin-top: 10px; font: 12px var(--mono); color: rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; }
-.econ-tag { position: absolute; left: 28px; bottom: 20px; font: 12px var(--mono); color: rgba(255, 255, 255, 0.35); pointer-events: none; }
 .econ-panel { position: absolute; top: 20px; right: 20px; bottom: 20px; width: 330px; box-sizing: border-box; padding: 18px 20px; overflow: auto; border-radius: 18px; background: rgba(23, 24, 29, 0.82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); }
 .econ-panel button { appearance: none; border: 0; padding: 0; background: none; cursor: pointer; font: 12px var(--mono); color: rgba(255, 255, 255, 0.55); }
 .econ-panel button:hover { color: #fff; }
@@ -237,9 +236,11 @@ mark.on { background-size: 100% 100%; }
 .econ button:focus-visible { outline: 2px solid #A98BFF; outline-offset: 2px; }
 .econ-track { flex: 1 1 320px; min-width: 0; display: grid; gap: 4px; }
 .econ-track input { width: 100%; margin: 0; accent-color: #A98BFF; cursor: pointer; }
-.econ-years { display: grid; grid-template-columns: repeat(10, 365fr) 334fr; font: 11px var(--mono); color: rgba(255, 255, 255, 0.4); }
-.econ-feats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.econ-feats span { margin-right: 4px; font: 12px var(--mono); color: rgba(255, 255, 255, 0.45); }
+.econ-years { display: grid; grid-template-columns: repeat(10, 365fr) 343fr; font: 11px var(--mono); color: rgba(255, 255, 255, 0.4); }
+.econ-bar input[type="search"] { box-sizing: border-box; width: 10.5rem; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #F2F2F4; font: 13px var(--mono); }
+.econ-bar input[type="search"]::placeholder { color: rgba(255, 255, 255, 0.45); }
+.econ-bar input[type="search"]:focus-visible { outline: 2px solid #A98BFF; outline-offset: 2px; }
+.econ-bar input.miss { box-shadow: inset 0 0 0 1px #F2B47E; }
 .card-foot { padding: 12px 20px; border-top: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
 
 .rec { list-style: none; margin: 0; padding: 4px 20px; }
@@ -437,18 +438,17 @@ mark.on { background-size: 100% 100%; }
   <div class="sec-inner">
     <p class="label" id="dates-label">On any date</p>
     <div class="tm-top">
-      <h2>The whole economy, as it stood on any date.</h2>
-      <p>Press play, or drag the date. Click a company to see what was known about it that day and the document behind each link.</p>
+      <h2>Every company, as it stood on any date.</h2>
+      <p>These are the real companies of a large-cap US index, month by month since 2016, sized by revenue. Each flash is an annual or quarterly report becoming public. Press play, drag the date, or click a company.</p>
     </div>
   </div>
   <div class="econ" id="econ">
     <div class="econ-stage">
-      <canvas role="img" aria-label="Illustrative: several hundred invented companies grouped by sector. Links between them appear, change and end as the date moves from 2016 to 2026."></canvas>
+      <canvas role="img" aria-label="Every company in a large-cap US index since 2016, grouped by sector and sized by revenue. Companies join and leave as the date moves, and each flashes when a report of its becomes public."></canvas>
       <div class="econ-hud">
         <div class="econ-date"><b id="econ-year">2024</b><span id="econ-day">Aug 6</span></div>
         <div class="econ-count" id="econ-count"></div>
       </div>
-      <span class="econ-tag">Illustrative</span>
       <aside class="econ-panel" id="econ-panel" hidden>
         <button type="button" id="econ-back">← Whole map</button>
         <h3 id="econ-name"></h3>
@@ -459,15 +459,10 @@ mark.on { background-size: 100% 100%; }
     <div class="econ-bar">
       <button type="button" class="go" id="econ-play">Play</button>
       <div class="econ-track">
-        <input type="range" id="econ-range" min="0" max="3987" step="1" value="3140" aria-label="Date">
+        <input type="range" id="econ-range" min="0" max="3996" step="1" value="3996" aria-label="Date">
         <div class="econ-years" aria-hidden="true"><span>2016</span><span>2017</span><span>2018</span><span>2019</span><span>2020</span><span>2021</span><span>2022</span><span>2023</span><span>2024</span><span>2025</span><span>2026</span></div>
       </div>
-      <div class="econ-feats">
-        <span>Light up a feature</span>
-        <button type="button" data-feat="sole" aria-pressed="false">Depends on one supplier</button>
-        <button type="button" data-feat="cust" aria-pressed="false">One customer over 10%</button>
-        <button type="button" data-feat="power" aria-pressed="false">Says power is a constraint</button>
-      </div>
+      <input type="search" id="econ-find" placeholder="Find a ticker" aria-label="Find a company by ticker" autocomplete="off" spellcheck="false">
     </div>
   </div>
 </section>

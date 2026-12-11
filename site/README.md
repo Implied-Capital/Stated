@@ -18,4 +18,4 @@ The companies, filings and values in the page's examples are illustrative.
 
 `factors/index.html` and `risk-model/index.html` are the Factors and Risk model pages. Both describe parts that are planned, written as they are meant to work; their cards are illustrations with invented figures.
 
-`map.js` draws the home page's map of an invented economy: its companies, links, dates and figures are generated in the script and are all made up.
+`map.js` draws the home page's map from `map-data.json`: every company that has been in the index since 2016, with its sector, its months of membership, its revenue by year and the day each annual and quarterly report became public. `map_data.py` builds that file from the filings dataset and the SEC's own records; nothing in it is invented or read by a model. Run it again to bring the map up to date.
