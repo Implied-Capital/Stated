@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Turn any feature into a factor: measured across your universe, tested against returns, and tracked from the day a new theme starts.">
+<title>Factors · Stated</title>
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+html, body { margin: 0; }
+/* The landing page's tokens and manner: one sans at regular weight, mono only for code and values, colour nearly
+   absent. The page has two parts: a card for each dataset, then a sheet of what holds for every dataset. */
+:root {
+  --bg: #FFFFFF; --fg: #0A0A0C; --muted: #66676D; --faint: #9A9BA1; --rule: #E9EAEE; --band: #F4F4F6;
+  --win: #FFFFFF; --win-rule: #E6E7EB; --win-bar: #FAFAFB; --hl: #ECE5FF; --accent: #6D3DF2;
+  --media: #F2F3F6; --media-ink: #0A0A0C; --media-muted: #50535B;
+  --nav-bg: rgba(255, 255, 255, 0.72); --nav-ink: #0A0A0C; --nav-rule: rgba(10, 10, 12, 0.07);
+  --btn-bg: #0A0A0C; --btn-ink: #FFFFFF; --btn-hover: #26282E;
+  --btn2-bg: rgba(255, 255, 255, 0.75); --btn2-ink: #0A0A0C; --btn2-rule: rgba(10, 10, 12, 0.1); --btn2-hover: #FFFFFF;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0A0A0C; --fg: #F2F2F4; --muted: #9C9DA4; --faint: #6E6F76; --rule: #1E1F24; --band: #111216;
+    --win: #17181D; --win-rule: #26272E; --win-bar: #1B1C22; --hl: rgba(160, 130, 255, 0.2); --accent: #A98BFF;
+    --media: #0B0F16; --media-ink: #F5F7FA; --media-muted: rgba(245, 247, 250, 0.78);
+    --nav-bg: rgba(255, 255, 255, 0.07); --nav-ink: #F5F7FA; --nav-rule: rgba(255, 255, 255, 0.1);
+    --btn-bg: #FFFFFF; --btn-ink: #0A0A0C; --btn-hover: #E9ECF2;
+    --btn2-bg: rgba(255, 255, 255, 0.1); --btn2-ink: #F5F7FA; --btn2-rule: rgba(255, 255, 255, 0.14); --btn2-hover: rgba(255, 255, 255, 0.16);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0A0A0C; --fg: #F2F2F4; --muted: #9C9DA4; --faint: #6E6F76; --rule: #1E1F24; --band: #111216;
+  --win: #17181D; --win-rule: #26272E; --win-bar: #1B1C22; --hl: rgba(160, 130, 255, 0.2); --accent: #A98BFF;
+  --media: #0B0F16; --media-ink: #F5F7FA; --media-muted: rgba(245, 247, 250, 0.78);
+  --nav-bg: rgba(255, 255, 255, 0.07); --nav-ink: #F5F7FA; --nav-rule: rgba(255, 255, 255, 0.1);
+  --btn-bg: #FFFFFF; --btn-ink: #0A0A0C; --btn-hover: #E9ECF2;
+  --btn2-bg: rgba(255, 255, 255, 0.1); --btn2-ink: #F5F7FA; --btn2-rule: rgba(255, 255, 255, 0.14); --btn2-hover: rgba(255, 255, 255, 0.16);
+  color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.6;
+  padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 0; -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+
+/* ---------- Top panel ---------- */
+.hero {
+  position: relative; border-radius: 24px; background: var(--media); color: var(--media-ink);
+  display: grid; justify-items: center; text-align: center; padding: 148px 20px 88px;
+}
+.nav {
+  position: absolute; top: 14px; left: 14px; right: 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  height: 56px; padding: 0 8px 0 18px; border-radius: 999px;
+  background: var(--nav-bg); color: var(--nav-ink); box-shadow: inset 0 0 0 1px var(--nav-rule); text-align: left;
+}
+.brand { display: inline-flex; align-items: center; text-decoration: none; }
+.logo {
+  display: block; height: 22px; aspect-ratio: 525 / 120; background-color: currentColor;
+  -webkit-mask: url("../logo.svg") center / contain no-repeat; mask: url("../logo.svg") center / contain no-repeat;
+}
+.nav-mid { display: flex; gap: 32px; font-size: 0.875rem; }
+.nav-mid a, .nav-end a.plain { text-decoration: none; opacity: 0.8; }
+.nav-mid a:hover, .nav-end a.plain:hover, .nav-mid a[aria-current] { opacity: 1; }
+.nav-end { display: flex; align-items: center; gap: 20px; font-size: 0.875rem; }
+.pill { text-decoration: none; background: var(--btn-bg); color: var(--btn-ink); padding: 9px 16px; border-radius: 999px; font-weight: 500; }
+@media (max-width: 760px) { .nav-mid, .nav-end a.plain { display: none; } }
+h1 { margin: 0; max-width: 17ch; font-weight: 400; font-size: clamp(2.6rem, 5.6vw, 4.9rem); line-height: 1.03; letter-spacing: -0.035em; text-wrap: balance; }
+.lede { margin: 24px 0 0; max-width: 39rem; text-wrap: balance; font-size: clamp(1.05rem, 1.35vw, 1.2rem); color: var(--media-muted); }
+.btn { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-size: 1rem; font-weight: 500; line-height: 1; padding: 15px 26px; border-radius: 14px; transition: background-color 160ms ease; }
+.btn-light { background: var(--btn-bg); color: var(--btn-ink); }
+.btn-light:hover { background: var(--btn-hover); }
+.btn-line { box-shadow: inset 0 0 0 1px var(--rule); color: var(--fg); }
+.btn-line:hover { background: var(--band); }
+.own-get { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.btn small { font: 400 12px var(--mono); opacity: 0.6; }
+
+/* ---------- The page's two parts: the features, then what holds for every one of them ---------- */
+.part { max-width: 1160px; margin: 0 auto; padding: clamp(64px, 8vw, 112px) clamp(4px, 3vw, 40px) 0; }
+.hero + .part { padding-top: clamp(28px, 4vw, 48px); }
+.part:last-of-type { padding-bottom: clamp(72px, 9vw, 128px); }
+.part.own a { text-decoration: none; }
+.label { margin: 0; font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint); }
+.statement { margin: 22px 0 0; color: var(--fg); max-width: 27em; font-size: clamp(1.5rem, 2.5vw, 2.25rem); line-height: 1.26; letter-spacing: -0.026em; text-wrap: pretty; }
+.statement .quiet { color: var(--faint); }
+
+p, ul { margin: 14px 0 0; }
+p, li { color: var(--muted); }
+p strong, li strong { color: var(--fg); font-weight: 500; }
+ul { padding-left: 1.2em; }
+li + li { margin-top: 6px; }
+.part a { text-decoration-color: var(--faint); text-underline-offset: 3px; }
+.part a:hover { text-decoration-color: currentColor; }
+code { font-family: var(--mono); font-size: 0.875em; background: var(--band); padding: 0.15em 0.4em; border-radius: 6px; color: var(--fg); }
+pre {
+  margin: 16px 0 0; padding: 16px 18px; border-radius: 14px; background: var(--band); overflow-x: auto;
+  font-family: var(--mono); font-size: 0.8125rem; line-height: 1.65; color: var(--fg); tab-size: 2;
+}
+pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.table { margin: 20px 0 0; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+th { text-align: left; font-weight: 500; color: var(--fg); padding: 10px 16px 10px 0; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+td { vertical-align: top; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--rule); color: var(--muted); }
+td:first-child { white-space: nowrap; color: var(--fg); }
+td:last-child, th:last-child { padding-right: 0; }
+
+/* ---------- A dataset: a card of its own, with what it is, one document before and after, and its particulars folded below ---------- */
+.feature { border-radius: 24px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--rule); scroll-margin-top: 16px; }
+.feature-top { display: grid; gap: 40px 56px; padding: clamp(24px, 3.4vw, 44px); background: var(--band); }
+@media (min-width: 980px) { .feature-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: start; } }
+.feature-key { font: 500 12.5px var(--mono); color: var(--accent); }
+.feature h2 { margin: 14px 0 0; font-weight: 400; font-size: clamp(2rem, 3.4vw, 2.9rem); line-height: 1.05; letter-spacing: -0.035em; }
+.feature-says { margin: 16px 0 0; font-size: 1.0625rem; max-width: 30rem; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 0 28px; margin: 28px 0 0; font-size: 0.9375rem; }
+.facts dt, .facts dd { margin: 0; padding: 9px 0; border-top: 1px solid var(--win-rule); }
+.facts dt { font: 12px/1.9 var(--mono); color: var(--faint); }
+.feature-get { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: 28px; font-size: 0.9375rem; }
+
+
+.feature details { border-top: 1px solid var(--rule); }
+.feature summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; list-style: none; padding: 20px clamp(24px, 3.4vw, 44px); font-size: 1.0625rem; font-weight: 500; }
+.feature summary::-webkit-details-marker { display: none; }
+.feature summary::after { content: ""; flex: none; width: 9px; height: 9px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: translateY(-3px) rotate(45deg); transition: transform 200ms ease; }
+.feature details[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+.feature summary:hover::after { border-color: var(--fg); }
+.feature summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 10px; }
+.folded { max-width: 760px; padding: 0 clamp(24px, 3.4vw, 44px) 32px; }
+.folded > :first-child { margin-top: 0; }
+
+/* ---------- What holds for every feature: a sheet of plain rows, title on the left ---------- */
+.sheet { margin-top: 28px; }
+.row { display: grid; gap: 16px 64px; padding: clamp(32px, 4vw, 48px) 0; border-top: 1px solid var(--rule); scroll-margin-top: 8px; }
+@media (min-width: 980px) { .row { grid-template-columns: 260px minmax(0, 760px); } .row h3 { position: sticky; top: 28px; align-self: start; } }
+.row h3 { margin: 0; font-weight: 400; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.025em; }
+.row > div > :first-child { margin-top: 0; }
+
+.footer { max-width: 1160px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 28px clamp(4px, 3vw, 40px) 36px; font-size: 0.875rem; color: var(--muted); border-top: 1px solid var(--rule); }
+.footer .brand { color: var(--fg); }
+.footer .logo { height: 18px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.footer-links a { text-decoration: none; }
+.footer-links a:hover { color: var(--fg); }
+pre .dim { color: var(--faint); }
+pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1px 0; }
+.folded h3 { margin: 32px 0 0; font-weight: 500; font-size: 1rem; }
+.feature-top .facts { margin-top: 0; align-self: end; }
+
+/* ---------- Before and after ---------- */
+.pair { grid-column: 1 / -1; display: grid; grid-template-columns: 5fr 7fr; gap: 16px; }
+@media (max-width: 900px) { .pair { grid-template-columns: 1fr; } }
+.win { min-width: 0; border-radius: 16px; background: var(--win); box-shadow: inset 0 0 0 1px var(--win-rule); overflow: hidden; }
+.win-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; box-sizing: border-box; padding: 0 18px; background: var(--win-bar); border-bottom: 1px solid var(--win-rule); font-size: 0.8125rem; color: var(--muted); }
+.win { position: relative; }
+.win > input { position: absolute; opacity: 0; pointer-events: none; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--win-rule); }
+.seg label { padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; line-height: 1.5; cursor: pointer; }
+#filed-pdf:checked ~ .win-bar label[for="filed-pdf"], #filed-html:checked ~ .win-bar label[for="filed-html"] { background: var(--fg); color: var(--bg); }
+.win > input:focus-visible ~ .win-bar .seg { outline: 2px solid var(--accent); outline-offset: 2px; }
+.win .page { height: 300px; box-sizing: border-box; padding: 0 10px; background: #FFFFFF; display: none; place-items: start center; overflow: hidden; }
+.win .page img { display: block; max-width: 100%; height: auto; -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent); }
+#filed-pdf:checked ~ .page { display: grid; }
+#filed-html:not(:checked) ~ pre.soup { display: none; }
+.win pre { margin: 0; padding: 18px; font-size: 0.71875rem; white-space: pre-wrap; border-radius: 0; background: none; box-shadow: none; height: 300px; box-sizing: border-box; }
+.win pre.soup { white-space: pre-wrap; word-break: break-all; color: var(--faint); overflow: hidden; -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent); }
+
+
+/* ---------- The illustration beside a part's summary, as on the home page ---------- */
+:root { --down-ink: #94500F; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --down-ink: #F2B47E; } }
+:root[data-theme="dark"] { --down-ink: #F2B47E; }
+.card { border-radius: 18px; background: var(--win); box-shadow: inset 0 0 0 1px var(--win-rule), 0 24px 60px -40px rgba(10, 10, 12, 0.25); overflow: hidden; }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 20px; background: var(--win-bar); border-bottom: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
+.card-head span { white-space: nowrap; }
+.card-head b { font-weight: 500; color: var(--fg); margin-right: 8px; }
+.card-foot { padding: 12px 20px; border-top: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
+.early { display: block; width: 100%; height: auto; }
+.early text { font: 11.5px var(--mono); fill: var(--faint); }
+.early .t-fg { fill: var(--fg); }
+.early .t-ac { fill: var(--accent); }
+.early .axis { stroke: var(--win-rule); }
+.early .said { fill: none; stroke: var(--accent); stroke-width: 2; }
+.early .moved { fill: none; stroke: var(--fg); stroke-width: 2; }
+.early .gap { stroke: var(--faint); stroke-dasharray: 3 4; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--win-rule); }
+.stats div { padding: 14px 20px; border-left: 1px solid var(--win-rule); }
+.stats div:first-child { border-left: 0; }
+.stats dt { font: 11.5px var(--mono); color: var(--faint); }
+.stats dd { margin: 4px 0 0; font: 500 1.0625rem var(--mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.split { list-style: none; margin: 0; padding: 6px 20px; }
+.split li { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 4em; gap: 2px 14px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--win-rule); }
+.split li:last-child { border-bottom: 0; }
+.split .k { font-size: 0.9375rem; }
+.split .bar { position: relative; height: 8px; }
+.split .bar::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; border-left: 1px solid var(--win-rule); }
+.split .bar i { position: absolute; top: 0; bottom: 0; right: 50%; width: calc(var(--w) * 50%); border-radius: 4px 0 0 4px; background: var(--down-ink); opacity: 0.75; }
+.split .bar i.up { right: auto; left: 50%; border-radius: 0 4px 4px 0; background: var(--accent); }
+.split .n { text-align: right; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
+.split .why { grid-column: 2 / -1; font: 11.5px var(--mono); color: var(--faint); }
+.split li.none .k { color: var(--accent); }
+.feature-top .facts { margin-top: 32px; }
+.steps { margin: 14px 0 0; padding-left: 1.3em; }
+.steps li { padding-left: 4px; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <nav class="nav">
+    <a class="brand" href="../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
+    <div class="nav-mid">
+      <a href="../data/">Data</a>
+      <a href="../search/">Search</a>
+      <a href="../features/">Features</a>
+      <a href="./" aria-current="page">Factors</a>
+      <a href="../risk-model/">Risk model</a>
+    </div>
+    <div class="nav-end">
+      <a class="plain" href="https://github.com/Implied-Capital/Stated">GitHub</a>
+      <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
+    </div>
+  </nav>
+  <h1>Track a new factor from the day it starts.</h1>
+  <p class="lede">A factor is a feature measured across your universe and tested against returns. Its exposures come from what companies have written, so they are in place before a statistical model has enough returns to find the factor.</p>
+</header>
+
+<section class="part" id="factors">
+  <article class="feature" id="factor">
+    <div class="feature-top">
+      <div>
+        <span class="feature-key">From a feature to a factor</span>
+        <h2>Exposures first, returns second</h2>
+        <p class="feature-says">A statistical model needs months of returns to tell a new factor from noise. Stated already knows which companies a theme applies to, because their documents say so. You can measure the factor's return from the first day.</p>
+        <dl class="facts">
+          <dt>exposure</dt><dd>Any feature, ours or one you define</dd>
+          <dt>you bring</dt><dd>Your universe by date, and daily returns</dd>
+          <dt>baseline</dt><dd>Stated's risk model, or the residual returns of your own</dd>
+          <dt>you get</dt><dd>Daily factor returns, variance explained beyond the baseline, and overlap with the factors you have</dd>
+        </dl>
+      </div>
+      <div class="card" role="img" aria-label="Illustrative: once a theme starts moving stocks, a factor built from described exposures captures the shared movement within days, while a statistical factor estimated from returns alone takes most of a year to capture the same amount">
+          <div class="card-head"><span><b>grid_power_constrained</b>boolean</span><span>Illustrative</span></div>
+          <svg class="early" viewBox="0 0 560 250" aria-hidden="true">
+            <text x="24" y="18">Share of the shared movement captured</text>
+            <line class="axis" x1="24" y1="204" x2="540" y2="204"/>
+            <line class="gap" x1="120" y1="34" x2="120" y2="204"/>
+            <path class="moved" d="M24 200 L120 200 C250 198 360 130 540 78"/>
+            <path class="said" d="M24 200 L120 200 C128 120 140 66 190 60 S420 56 540 54"/>
+            <text x="112" y="186" text-anchor="end">Theme starts</text>
+            <text class="t-ac" x="200" y="46">From described exposures</text>
+            <text class="t-fg" x="532" y="150" text-anchor="end">From returns alone</text>
+            <text x="120" y="226" text-anchor="middle">0</text><text x="225" y="226" text-anchor="middle">3 months</text><text x="330" y="226" text-anchor="middle">6 months</text><text x="435" y="226" text-anchor="middle">9 months</text><text x="540" y="226" text-anchor="end">12 months</text>
+          </svg>
+          <dl class="stats">
+        <div><dt>Exposed</dt><dd>71 of 1,004</dd></div>
+        <div><dt>Variance added</dt><dd>+1.8%</dd></div>
+        <div><dt>Controls</dt><dd>3 of 3 pass</dd></div>
+      </dl>
+    </div>
+    </div>
+
+    <details open id="measured">
+      <summary>How a factor is measured</summary>
+      <div class="folded">
+        <ol class="steps">
+          <li><strong>Define the exposure as a feature.</strong> Its instructions and type are fixed before any value is read.</li>
+          <li><strong>Run it across the universe.</strong> Each value is read as of its date, and the companies are the universe's members on that date.</li>
+          <li><strong>Estimate its return.</strong> Each day's stock returns are regressed on the exposure, alongside the baseline's factors.</li>
+          <li><strong>Read the report.</strong> It gives the factor's coverage, its return series, the variance it explains beyond the baseline, and how much it overlaps with each existing factor.</li>
+        </ol>
+      </div>
+    </details>
+
+    <details id="controls">
+      <summary>Controls on every report</summary>
+      <div class="folded">
+        <p>A factor can look real for reasons that have nothing to do with what it describes. Every report runs three checks and shows their results beside the factor's own.</p>
+        <ul>
+          <li><strong>Shuffled within sector.</strong> The exposures are reassigned at random among companies in the same sector. If the shuffled version does as well, the factor is only a sector bet.</li>
+          <li><strong>Names removed.</strong> The feature is read a second time with company names taken out of the documents, to see how much of the reading came from recognizing the company.</li>
+          <li><strong>Half and half.</strong> The factor is fitted on half the companies and tested on the other half.</li>
+        </ul>
+        <p>A factor is also expected to hold in a later window before it is treated as real.</p>
+      </div>
+    </details>
+
+    <details id="register">
+      <summary>Every test is recorded</summary>
+      <div class="folded">
+        <p>Stated keeps a record of every factor you test, including the ones that fail. Test enough factors and some will look good by chance, so each report says how many were tried before it.</p>
+      </div>
+    </details>
+
+    <details id="goes">
+      <summary>Where a factor goes</summary>
+      <div class="folded">
+        <p>A factor is exported as a table of exposures with its daily returns, for your own models. It can also enter Stated's <a href="../risk-model/">risk model</a>, as a factor of its own or as a reason to trust the measured correlation between two companies.</p>
+      </div>
+    </details>
+  </article>
+</section>
+
+<section class="part" id="every">
+  <p class="label">Good to know</p>
+
+  <div class="sheet">
+    <div class="row" id="time">
+      <h3>Point in time</h3>
+      <div>
+        <p>Every exposure is a feature value, read as of its date from documents public by then. The universe is its members on each date, not today's list. A factor's history is what you could have computed on each day.</p>
+      </div>
+    </div>
+
+    <div class="row" id="hindsight">
+      <h3>Hindsight in the definition</h3>
+      <div>
+        <p>Values can be point in time while the choice of what to measure is not. A definition written after a theme played out will flatter its own history. Each definition records the date it was written, and a report marks the values dated before it, so you can weigh the two periods differently.</p>
+      </div>
+    </div>
+
+    <div class="row" id="predict">
+      <h3>No forecasts from the LLM</h3>
+      <div>
+        <p>The LLM describes each company and nothing more. It is never asked which stocks will move or how strongly two companies are related. Every size on a factor report is computed from returns.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="part own">
+  <p class="label">Risk model</p>
+  <p class="statement">The risk model reports the shared movement its named factors do not explain. That is where to look for the next factor.</p>
+  <div class="own-get">
+    <a class="btn btn-light" href="../risk-model/">See the risk model</a>
+    <a class="btn btn-line" href="../features/">See the features</a>
+  </div>
+</section>
+
+<footer class="footer">
+  <a class="brand" href="../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
+  <nav class="footer-links" aria-label="Footer">
+    <a href="../data/">Data</a>
+    <a href="../search/">Search</a>
+    <a href="../features/">Features</a>
+    <a href="./">Factors</a>
+    <a href="../risk-model/">Risk model</a>
+    <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
+    <a href="../task-design-lookahead-bias.pdf">Paper</a>
+    <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
+  </nav>
+  <span>Open source · MIT License</span>
+</footer>
+<script>
+// A link to a folded part opens it.
+function unfold() { var el = location.hash && document.getElementById(location.hash.slice(1)); if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView(); } }
+addEventListener("hashchange", unfold); unfold();
+</script>
+</body>
+</html>

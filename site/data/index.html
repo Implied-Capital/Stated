@@ -180,9 +180,10 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <a class="brand" href="../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
     <div class="nav-mid">
       <a href="./" aria-current="page">Data</a>
+      <a href="../search/">Search</a>
       <a href="../features/">Features</a>
-      <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
-      <a href="../task-design-lookahead-bias.pdf">Paper</a>
+      <a href="../factors/">Factors</a>
+      <a href="../risk-model/">Risk model</a>
     </div>
     <div class="nav-end">
       <a class="plain" href="https://github.com/Implied-Capital/Stated">GitHub</a>
@@ -405,7 +406,7 @@ print(row["company"], row["accepted"], len(row["text"]))</pre>
       <h3>Point in time</h3>
       <div>
         <p>Every document carries the moment it became public, in UTC. Decide what was known when from that, not from the date printed on the document. For SEC filings it is <code>accepted</code>, when the SEC took the filing and published it: a filing accepted after 5:30 pm in New York is given the next business day as its <code>filed</code> date, and a results press release accepted at 4:05 pm was public before the next day's open.</p>
-        <p>The companies are an index's members month by month, not today's list. A company that was acquired or dropped out years ago is here with everything it published, so a backtest built on this data does not quietly leave out the companies that did not survive.</p>
+        <p>The companies are an index's members month by month, not today's list. A company that was acquired or dropped out years ago is here with everything it published, so a backtest built on this data does not leave out companies that were later acquired or dropped.</p>
       </div>
     </div>
 
@@ -428,8 +429,8 @@ print(row["company"], row["accepted"], len(row["text"]))</pre>
 </section>
 
 <section class="part own">
-  <p class="label">From text to signals</p>
-  <p class="statement">Text is where it starts. Use the features we already read from it, or define your own.</p>
+  <p class="label">Features</p>
+  <p class="statement">We build features from these documents. Use ours, or define your own.</p>
   <div class="own-get">
     <a class="btn btn-light" href="../features/">See the features</a>
     <a class="btn btn-line" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
@@ -439,10 +440,13 @@ print(row["company"], row["accepted"], len(row["text"]))</pre>
 <footer class="footer">
   <a class="brand" href="../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
   <nav class="footer-links" aria-label="Footer">
-    <a href="../#how">How it works</a>
     <a href="./">Data</a>
+    <a href="../search/">Search</a>
     <a href="../features/">Features</a>
+    <a href="../factors/">Factors</a>
+    <a href="../risk-model/">Risk model</a>
     <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
+    <a href="../task-design-lookahead-bias.pdf">Paper</a>
     <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
   </nav>
   <span>Data · CC BY 4.0</span>

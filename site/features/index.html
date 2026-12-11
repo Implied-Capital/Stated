@@ -169,9 +169,10 @@ td:last-child, th:last-child { padding-right: 0; }
     <a class="brand" href="../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
     <div class="nav-mid">
       <a href="../data/">Data</a>
+      <a href="../search/">Search</a>
       <a href="./" aria-current="page">Features</a>
-      <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
-      <a href="../task-design-lookahead-bias.pdf">Paper</a>
+      <a href="../factors/">Factors</a>
+      <a href="../risk-model/">Risk model</a>
     </div>
     <div class="nav-end">
       <a class="plain" href="https://github.com/Implied-Capital/Stated">GitHub</a>
@@ -258,7 +259,7 @@ td:last-child, th:last-child { padding-right: 0; }
       <summary>Known limits</summary>
       <div class="folded">
         <ul>
-          <li>An LLM read the filings, and an LLM can misread. Every value comes with its passages so that any one can be checked, and the definition leaves the reader as little judgment as we could manage. Read twice independently, most values come out the same; the largest differences were in quarters with a large acquisition, where one reading removed it and the other did not.</li>
+          <li>The values are read by an LLM, which can make mistakes. Every value comes with its passages so that any one can be checked, and the definition leaves the reader as little judgment as we could manage. Read twice independently, most values come out the same; the largest differences were in quarters with a large acquisition, where one reading removed it and the other did not.</li>
           <li>The value is only as good as the disclosure. A company that says an acquisition added to revenue without saying how much gets <code>partly_adjusted</code>, and its value still contains the acquisition.</li>
           <li>Growth from a small base is large: a company that has just begun to earn revenue, or has absorbed a business many times its size without giving its contribution, can show growth of thousands of percent. The values are as read and are not capped.</li>
           <li>A results release that the <a href="../data/#sec-filings">filings set</a> does not hold, such as an exhibit filed as a scan, cannot be read. The value then arrives with the 10-Q or 10-K.</li>
@@ -361,7 +362,7 @@ print(row["evidence"][0]["quote"])</pre>
       <h3>Point in time</h3>
       <div>
         <p>Each value was read as of its <code>date</code>, from documents public by then and nothing later. A value appears on the day a document that changes it arrives, and stands until the next one. Use <code>available</code>, not <code>date</code>, to decide what was known when: a release accepted at 4:05 pm in New York carries that day's date and was not public during that day's session.</p>
-        <p>Values for past dates were read after the fact, by an LLM that may know of events after the dates it was reading for. That is lookahead bias, and the task is built to give it nowhere to go: it asks what the documents say, with each number tied to a quoted passage, and never for a forecast or a judgment. <a href="../task-design-lookahead-bias.pdf">Our paper</a> measures how much task design of this kind limits it.</p>
+        <p>Values for past dates were read after the fact, by an LLM that may know of events after the dates it was reading for. That is lookahead bias, and the task is designed to limit it: it asks what the documents say, with each number tied to a quoted passage, and never for a forecast or a judgment. <a href="../task-design-lookahead-bias.pdf">Our paper</a> measures how much task design of this kind limits it.</p>
         <p>The companies are the index's members month by month, not today's list, so a company that left the index during the period is here. <code>members.json</code> gives the months each company was a member, for keeping a backtest to the companies in the index on each day.</p>
       </div>
     </div>
@@ -380,18 +381,21 @@ print(row["evidence"][0]["quote"])</pre>
   <p class="label">Not here yet</p>
   <p class="statement">If the feature you need is not on this page, define it. Stated is open source and runs on the AI agents you already use.</p>
   <div class="own-get">
-    <a class="btn btn-light" href="../#how">How it works</a>
-    <a class="btn btn-line" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
+    <a class="btn btn-light" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
+    <a class="btn btn-line" href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Read the feature guide</a>
   </div>
 </section>
 
 <footer class="footer">
   <a class="brand" href="../" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
   <nav class="footer-links" aria-label="Footer">
-    <a href="../#how">How it works</a>
     <a href="../data/">Data</a>
+    <a href="../search/">Search</a>
     <a href="./">Features</a>
+    <a href="../factors/">Factors</a>
+    <a href="../risk-model/">Risk model</a>
     <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
+    <a href="../task-design-lookahead-bias.pdf">Paper</a>
     <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
   </nav>
   <span>Feature data · CC BY 4.0</span>
