@@ -163,8 +163,9 @@ def _check(key, instructions, type, units, min, max, categories, formula, author
         raise ValueError(f"a feature's type is one of {', '.join(TYPES)}")
     if units is not None and not isinstance(units, str):
         raise ValueError("units must be a string")
-    if (type == "category") != (categories is not None):
-        raise ValueError("a feature has categories exactly when its type is category")
+    if (type == "category" and categories is None) or (categories is not None and type not in ("category", "number")):
+        raise ValueError("a feature has categories when its type is category, or number for a set with one "
+                         "value to each category; a category feature always has them")
     if categories is not None and (not isinstance(categories, (list, tuple)) or not categories
                                    or any(not isinstance(c, str) or not c.strip() for c in categories)
                                    or len(set(categories)) != len(categories)):
@@ -179,6 +180,21 @@ def _check(key, instructions, type, units, min, max, categories, formula, author
         parse(formula)
 
 
+def fits(definition: FeatureDefinition, value: object) -> bool:
+    """Whether one value is null or of a definition's type, within its bounds."""
+    if value is None:
+        return True
+    if definition.type == "boolean":
+        return isinstance(value, bool)
+    if definition.type == "category":
+        return isinstance(value, str) and value in definition.categories
+    if definition.type == "date":
+        return _is_day(value)
+    return (_is_number(value) and (definition.type == "number" or (value == int(value) and value >= 0))
+            and (definition.min is None or value >= definition.min)
+            and (definition.max is None or value <= definition.max))
+
+
 def check_value(attributes: dict[str, object], definition: FeatureDefinition) -> None:
     """A value carries its definition's key, and a derived feature's value its formula; it is null, a value of
     its type, or a list of such values over periods. A value of a feature without a formula may carry one of its
@@ -188,23 +204,10 @@ def check_value(attributes: dict[str, object], definition: FeatureDefinition) ->
     if definition.formula is not None and attributes.get("formula") != definition.formula:
         raise ValueError(f"a value of feature {definition.id} carries its formula, {definition.formula!r}")
 
-    def fits(value: object) -> bool:
-        if value is None:
-            return True
-        if definition.type == "boolean":
-            return isinstance(value, bool)
-        if definition.type == "category":
-            return isinstance(value, str) and value in definition.categories
-        if definition.type == "date":
-            return _is_day(value)
-        return (_is_number(value) and (definition.type == "number" or (value == int(value) and value >= 0))
-                and (definition.min is None or value >= definition.min)
-                and (definition.max is None or value <= definition.max))
-
     if attributes.get("expires") is not None:
         _day(attributes["expires"], "expires")
     value = attributes.get("value")
-    if not all(fits(v) for v in (value if isinstance(value, list) else [value])):
+    if not all(fits(definition, v) for v in (value if isinstance(value, list) else [value])):
         expected = {"boolean": "true or false", "count": "a whole number, 0 or more", "number": "a number",
                     "category": f"one of {', '.join(map(repr, definition.categories or ()))}",
                     "date": "a date, like 2023-02-24"}[definition.type]

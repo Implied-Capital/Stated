@@ -92,6 +92,8 @@ The walk reads one consistent snapshot. Unbounded recursion and path finding are
 
 `relationships(entity_id, kind=None, limit=200)` returns the `Relationship`s standing for an Entity as of the cutoff, from both ends: those it is the subject of and those linked `with` it. A relationship is a Variable whose `set` attribute names a feature definition, with a `kind`, a `key` made of the kind and its other end, and a number or null as its `value`; the latest version of each key stands unless it is `retired`. The store refuses a second standing relationship of one key about a subject, and a `with` link from anything else. The [map design](map.md) gives the whole convention.
 
+A feature whose value is a set keeps one value about a subject, the set's head. A `number` definition with `categories` is a set over a closed list: each member is a relationship with `member`, one of the categories, and a value of the definition's type, and the head is their sum within 0.005. A `count` that has members equals how many stand. The store checks both when a head is written or patched. `member_table(feature, entity_id=None, start=None, end=None)` returns a `FeatureTable` of every version of every member, by subject, member and date.
+
 ## List records
 
 ```python

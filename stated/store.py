@@ -675,6 +675,12 @@ class RecordStore:
         from .relationships import standing
         return standing(self, entity_id, kind=kind, limit=limit)
 
+    def member_table(self, feature: str, *, entity_id: str | None = None, start: str | None = None,
+                     end: str | None = None) -> "FeatureTable":
+        """Every version of every member of a feature's set, one to a row, by subject, member and date."""
+        from .relationships import table
+        return table(self, feature, entity_id=entity_id, start=start, end=end)
+
     def attach_layer(self, path: str | Path) -> "LayerAttachment":
         """Attach a published layer file read-only, or bring an attached layer to the file's version."""
         from .layers import attach_layer
@@ -1304,6 +1310,8 @@ class RecordStore:
                     f"""INSERT INTO links (from_key, to_key, relation, explanation, author_id, updated_at,
                         as_of, id, created_by, layer_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, {_WRITABLE_LAYER})""",
                     (*values, self._stamp(), str(uuid4()), author_id))
+            from .relationships import check_head
+            check_head(self, version.id)  # A set's head, patched, still agrees with its members.
         return version
 
     def patch(self, record_id: str, *, author_id: str, text: str | None = None,
@@ -1819,10 +1827,11 @@ class RecordStore:
         """One standing value of a feature definition about a subject as of a date: a second is refused unless
         it `updates` the first, as a derived value computed again does. A session that sends its write twice, or names the same
         value twice in one write, would otherwise leave two unrelated readings of one date."""
-        from .relationships import check_link
+        from .relationships import check_head, check_link
         check_link(self, link)
         if link.relation != "about":
             return
+        check_head(self, link.from_id)
         row = self._db.execute(
             """SELECT o.id, o.as_of FROM records v
                JOIN records e ON e.id = ?

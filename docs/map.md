@@ -1,6 +1,6 @@
 # The map: relationships and features whose value is a set
 
-**This is a design, built in part.** It says how the map is stored and written, so that the code for it can be reviewed against one page. Built so far: a relationship with a record at its other end, its checks, and `stated relationships`. Not built: sets, a member on a closed list, `stated members`, the map layer and the single reading. The [feature guide](features.md) describes the rest of what exists.
+**This is a design, built in part.** It says how the map is stored and written, so that the code for it can be reviewed against one page. Built so far: relationships and their checks, sets with their heads and members, `stated relationships` and `stated members`. Not built: the Features view opening a head to its members, the skill text that teaches a session to write a set, the map layer and the single reading. The [feature guide](features.md) describes the rest of what exists.
 
 The map is what feature runs write and the other parts read: companies, what they sell and who they deal with, each relationship dated and tied to the passage it rests on. Two things are missing for it today. A link between two records holds a relation and an explanation, with no quantity, no end and no citation. And a feature writes one value for a subject and a date, where a company's business mix or its named customers are many values with one date.
 
@@ -49,16 +49,16 @@ Every relationship is written by a feature run, so each has a definition, a sche
 
 | Set | Definition | The head's value | A member |
 | --- | --- | --- | --- |
-| Shares over a closed list, such as revenue by business line | Type `number` from 0 to 1, with `categories` naming the list. Today only a `category` feature may carry categories; a number with categories will mean one value for each. | The share the members cover together, such as 0.97. Null when the company does not disclose the split. | `member` is one of the categories and `value` its share. |
+| Shares over a closed list, such as revenue by business line | Type `number` from 0 to 1, with `categories` naming the list. A number with categories means one value for each. | The share the members cover together, such as 0.97. Null when the company does not disclose the split. | `member` is one of the categories and `value` its share. |
 | Named parties, such as customers named in the annual report | Type `count`. | How many members stand. | Linked `with` the party, and a `value` only where the source gives one. |
 
 Keeping the head as the feature's one value means nothing else changes. A date is pending until the head has a value or a check. A session that finds nothing changed confirms the head, and every member stands. A session that finds a change writes a new head and, in the same commit, new versions of the members that changed and retirements of those that ended. The feature table shows the head as a column, and the app's Features view opens it to its members.
 
-A session writes members with the calls it already uses for a value. What Stated checks when it does:
+A session writes members with the calls it already uses for a value, the members first or in one commit with the head. What Stated checks when the head is written or patched, and when a member is:
 
 - a member's `member` is one of the definition's categories, and its `value` fits the definition's type and bounds;
 - no two standing members of one subject share a key;
-- the head of a shares feature equals the sum of the members standing at its date, within a small tolerance, and the sum is not above 1;
+- the head of a shares feature equals the sum of the members standing at its date, within 0.005, so it stays within the definition's bounds as they do; a null head has no standing members;
 - the head of a count feature that has members equals how many stand.
 
 **One thing is not checked.** A count feature has no mark saying its value is a set, so a session that writes a count of 3 and no members is accepted, as a plain count would be. The instructions tell the session to write each party, and a review lists heads with fewer members than their count. Closing this in the store takes one column on the definition, which is a change of format: it should ride with the next change the base needs for another reason, not be the reason for one.
@@ -68,7 +68,7 @@ A session writes members with the calls it already uses for a value. What Stated
 | Read | Returns |
 | --- | --- |
 | `stated relationships ENTITY_ID [--kind KIND]` | The relationships standing for a company as of the session's cutoff, from both ends: those it is the subject of, and those linked `with` it. Each with its kind, the other end, its value, the date of the version that stands and the passage. |
-| `stated members FEATURE --from DATE --out FILE.csv` | One row for each subject, member and date a member changed: the member's name or the other Entity's ID and CIK, its value, and the date it ended if it has. This is the table a factor or a risk model reads. |
+| `stated members FEATURE [--entity ID] [--from DATE] [--to DATE] --out FILE.csv` | One row for each subject, member and date a member was written, changed or ended: the subject and its CIK, the member's name or the other Entity with its CIK, the value and units, and `ended`, which is true on the row that retired it. This is the table a factor or a risk model reads. |
 
 Both apply the cutoff as every read does. A relationship that has since ended is still found at any date before the run that retired it, with the value it had then.
 
