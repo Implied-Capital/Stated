@@ -8,6 +8,7 @@ import time
 import unittest
 
 from stated import LayerWriter, RecordStore
+from stated.demo import prepare
 from stated.ui.server import make_server, prepare_workspace
 
 
@@ -51,6 +52,56 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/threads", {"question": "Why?"}),
                          (400, {"error": "this app was started without an agent to answer questions"}))
         self.assertEqual(self.call("PUT", "/api/threads", {"question": "Why?"})[0], 501)
+
+    def test_map_uses_only_the_latest_visible_ticker_label_and_preserves_ambiguity(self):
+        with RecordStore(self.db_path) as store:
+            other = store.create("Entity", text="Second company", author_id="loader").id
+            for day, company, ticker in [("2023-01-01", self.entity, "ONE"), ("2024-01-01", other, "ONE"),
+                                         ("2025-01-01", self.entity, "TWO")]:
+                report = store.ingest_source(description="Report", document_text=day, author_id="loader",
+                                             attributes={"published": day, "tickers": [ticker]})
+                with RecordStore(self.db_path, as_of=day) as dated:
+                    dated.create_link(report.id, company, "about", author_id="loader")
+        for year, tickers, expected in [(2022, "ONE", set()), (2023, "one", {self.entity}),
+                                        (2024, "ONE", {self.entity, other}), (2025, "ONE", {other}),
+                                        (2024, "TWO", set()), (2025, "TWO", {self.entity})]:
+            status, data = self.call("GET", f"/api/map?date={year}-06-01&q={tickers}")
+            self.assertEqual(status, 200)
+            self.assertFalse(data["attached"])
+            self.assertEqual({item["id"] for item in data["matches"]}, expected)
+        self.assertEqual(self.call("GET", "/api/map?id=" + self.entity)[0], 400)
+        self.assertEqual(self.call("GET", "/api/map?date=2025-13-01&q=ONE")[0], 400)
+
+    def test_browse_demo_at_two_dates_follow_a_customer_and_verify_its_source(self):
+        path = prepare(self.db_path.parent / "sample")
+        before = path.read_bytes()
+        server = make_server(path)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        def browse(params, day="2026-07-09"):
+            status, data = self.call("GET", f"/api/map?date={day}&{params}", port=server.server_address[1])
+            self.assertEqual(status, 200)
+            self.assertTrue(data["attached"])
+            return data
+
+        subject, = browse("q=Skyworks")["matches"]
+        for query in ("SWKS", "0000004127", "4127"):
+            self.assertEqual(browse("q=" + query)["matches"][0]["id"], subject["id"])
+        self.assertEqual(browse("id=" + subject["id"], "2025-10-27")["relationships"], [])
+        found = browse("id=" + subject["id"])
+        with RecordStore(path, as_of=found["date"], read_only=True) as reader:
+            standing = reader.relationships(subject["id"])
+            self.assertEqual([item["id"] for item in found["relationships"]], [record.id for record in standing])
+        customer, = [item for item in found["relationships"] if item["kind"] == "customer"]
+        self.assertEqual(customer["value"], 0.67)
+        quote, = customer["citations"]
+        self.assertIn("67%", quote["quote"])
+        self.assertEqual((quote["form"], quote["published"]), ("10-K", "2025-11-07T21:08:12Z"))
+        self.assertTrue(quote["url"].startswith("https://www.sec.gov/Archives/"))
+        self.assertEqual(browse("id=" + customer["other_id"])["relationships"], [customer])
+        self.assertEqual(path.read_bytes(), before)
 
     def test_a_question_is_answered_in_the_background_by_one_session(self):
         release = threading.Event()

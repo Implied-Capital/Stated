@@ -279,6 +279,106 @@ async function openFeature(feature) {
 }
 
 
+const mapState = { date: new Date().toISOString().slice(0, 10), query: "", history: [], result: null };
+
+function mapButton(label, action) {
+  const button = el("button", { type: "button", class: "link", text: label });
+  button.onclick = action;
+  return button;
+}
+
+async function loadMap(query, date, history) {
+  const params = new URLSearchParams({ date, q: query, id: history.at(-1) || "" });
+  const request = {};
+  Object.assign(mapState, { query, date, history, request, result: null });
+  render();
+  try {
+    const result = await api(`/api/map?${params}`);
+    if (mapState.request === request) mapState.result = result;
+  } catch (error) {
+    if (mapState.request === request) mapState.result = { error: error.message };
+  }
+  if (state.view === "map" && mapState.request === request) render();
+}
+
+function mapClaim(item, company) {
+  const incoming = item.subject_id !== company;
+  const other = incoming ? item.subject_id : item.other_id;
+  const name = incoming ? item.subject : item.other;
+  const link = other ? mapButton(name, () => loadMap(mapState.query, mapState.date, [...mapState.history, other]))
+    : el("span", { text: item.member || "Unresolved counterparty" });
+  const details = el("details", {}, [el("summary", { text: item.text })]);
+  if (!item.citations.length) details.append(el("p", { class: "muted", text: "No passage attached." }));
+  for (const citation of item.citations) {
+    const source = el("small", { text: [citation.form || citation.title, citation.published].filter(Boolean).join(" · ") });
+    if (/^https?:\/\//i.test(citation.url || "")) source.append(" · ", el("a", {
+      href: citation.url, target: "_blank", rel: "noopener noreferrer", text: "Original filing" }));
+    if (citation.quote && !citation.local) source.append(" · Saved excerpt only");
+    details.append(el("blockquote", {}, [
+      el("p", { text: citation.quote || "Source passage unavailable at this date." }), source]));
+  }
+  details.append(mapButton("Full feature history · all dates", () => openSeries(item.set, item.subject_id)));
+  const units = item.kind === "business_mix" || item.units === "share of revenue" ? "fraction" : item.units;
+  const value = item.value === null ? "No quantity given" : shown(item.value, units);
+  return el("article", { class: "claim" }, [el("div", { class: "claim-line" }, [link, value,
+    el("span", { class: "muted", text: item.kind.replaceAll("_", " ") + " · " + item.as_of })]), details]);
+}
+
+function renderMap() {
+  const { result, query, date, history } = mapState;
+  const node = el("div", { class: "features map" });
+  const search = el("input", { type: "search", placeholder: "Company, CIK or ticker", value: query,
+                               required: "", "aria-label": "Company, CIK or ticker" });
+  const cutoff = el("input", { type: "date", value: date, required: "", "aria-label": "As of" });
+  const form = el("form", {}, [search, el("label", {}, ["As of ", cutoff]), el("button", { text: "Search" })]);
+  form.onsubmit = (event) => { event.preventDefault(); loadMap(search.value.trim(), cutoff.value, []); };
+  cutoff.onchange = () => {
+    if (cutoff.validity.valid) loadMap(search.value.trim(), cutoff.value, search.value.trim() === query ? history : []);
+  };
+  node.append(form);
+  if (history.length) node.append(mapButton(history.length > 1 ? "Back to company" : "Back to results",
+    () => loadMap(query, date, history.slice(0, -1))));
+  const note = (text) => node.append(el("p", { class: "muted", text }));
+  if (!result) note("Reading the map…");
+  else if (result.error) note(result.error);
+  else {
+    if (!result.attached) note("No sealed map attached. Only relationships held in this workspace can appear.");
+    if (result.matches) {
+      node.append(el("h1", { text: "Company map" }));
+      if (!query) note("Search for a company to see its business lines and counterparties on the selected date.");
+      else if (!result.matches.length) note("No matching company at this date.");
+      for (const match of result.matches) {
+        const label = [match.name, match.cik, match.ticker && `${match.ticker} on ${match.filed.slice(0, 10)}`];
+        node.append(mapButton(label.filter(Boolean).join(" · "), () => loadMap(query, date, [match.id])));
+      }
+      if (result.more) note("Showing 50 results. Narrow the search with a name or CIK.");
+    } else {
+      node.append(el("h1", { text: result.name }));
+      note([result.cik && "CIK " + result.cik, "As of " + date].filter(Boolean).join(" · "));
+      for (const head of result.coverage) {
+        const value = head.value === null ? "Unknown" : inUnits(head.value, head.feature === "business_mix" ? "fraction" : head.units);
+        note(`${head.feature.replaceAll("_", " ")} · ${value} on ${head.date}`);
+      }
+      if (!result.relationships.length) note("No standing relationships at this date.");
+      for (const [title, test] of [["Business lines", (item) => item.kind === "business_mix"],
+        ["Outgoing", (item) => item.kind !== "business_mix" && item.subject_id === result.id],
+        ["Incoming", (item) => item.subject_id !== result.id]]) {
+        const group = result.relationships.filter(test);
+        if (group.length) node.append(el("h2", { text: title }), ...group.map((item) => mapClaim(item, result.id)));
+      }
+      if (result.more) note("Showing the first 200 relationships.");
+    }
+  }
+  return node;
+}
+
+function openMap() {
+  clearTimeout(state.timer);
+  state.view = "map";
+  if (mapState.result) render();
+  else loadMap(mapState.query, mapState.date, mapState.history);
+}
+
 // Ask. An answer document as the check resolved it: a title, a body whose [n] markers point at the sources
 // list, the blocks, and the sources, each opening to the record or document it names.
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -483,12 +583,14 @@ async function openAsk() {
 
 function render() {
   const asking = state.view === "ask" || state.view === "thread";
-  $("nav").replaceChildren(...[["Ask", openAsk, asking], ["Features", openFeatures, !asking]].map(([name, open, here]) => {
+  const mapping = state.view === "map";
+  $("nav").replaceChildren(...[["Ask", openAsk, asking], ["Map", openMap, mapping],
+    ["Features", openFeatures, !asking && !mapping]].map(([name, open, here]) => {
     const tab = el("button", { type: "button", text: name, ...(here ? { "aria-current": "page" } : {}) });
     tab.onclick = open;
     return tab;
   }));
-  $("view").replaceChildren(state.view === "feature" ? renderFeature(state.feature)
+  $("view").replaceChildren(mapping ? renderMap() : state.view === "feature" ? renderFeature(state.feature)
     : state.view === "series" ? renderSeries(state.series) : state.view === "ask" ? renderAsk(state.threads)
     : state.view === "thread" ? renderThread(state.thread) : renderFeatures(state.coverage));
   renderStatus();

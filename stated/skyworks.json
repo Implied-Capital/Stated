@@ -17,6 +17,7 @@
   },
   "documents": {
     "terms": {
+      "tickers": ["SWKS"],
       "accession": "0001104659-25-102806",
       "published": "2025-10-28T11:04:13Z",
       "form": "8-K",
@@ -28,6 +29,7 @@
       "excerpt": "At the effective time of the First Merger (the “Effective Time”), each share of Common Stock, par value $0.0001 per share, of Qorvo (“Qorvo Common Stock”) outstanding immediately prior to the Effective Time (subject to certain exceptions, including shares of Qorvo Common Stock owned by stockholders of Qorvo who have not voted in favor of the adoption of the Merger Agreement and have properly exercised appraisal rights in accordance with Section 262 of the General Corporation Law of the State of Delaware (the “DGCL”)) will be converted into the right to receive (i) 0.960 (the “Exchange Ratio”) shares of Skyworks Common Stock, without interest, and (ii) $32.50 in cash, without interest (the “Per Share Cash Amount”), subject to applicable withholding taxes (the foregoing clauses (i) and (ii), collectively, the “Merger Consideration”)."
     },
     "annual": {
+      "tickers": ["SWKS"],
       "accession": "0000004127-25-000085",
       "published": "2025-11-07T21:08:12Z",
       "form": "10-K",
@@ -39,6 +41,7 @@
       "excerpt": "During fiscal 2025, fiscal 2024, and fiscal 2023, Apple, through sales to multiple distributors, contract manufacturers, and direct sales for multiple applications including smartphones, tablets, desktop, and notebook computers, watches and other devices, in the aggregate accounted for 67%, 69%, and 66% of the Company’s net revenue, respectively."
     },
     "june": {
+      "tickers": ["SWKS"],
       "accession": "0001104659-26-073096",
       "published": "2026-06-12T01:45:30Z",
       "form": "8-K",
