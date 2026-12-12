@@ -831,14 +831,27 @@ function renderRisk() {
     const evidence = el("div", { class: "evidence" });
     const i = names.indexOf(a);
     const issuer = f.diagnostics.issuers?.[i];
-    node.append(el("h2", { text: a + " exposures" + (issuer ? " · Issuer " + issuer : "") }), trialTable(["Factor", "Group", "Loading", "Evidence or gap"],
-      f.factors.map((name, k) => {
-        const id = f.diagnostics.readings?.[name]?.[a];
-        return [name, f.blocks[k], fmt(f.exposures[i][k]), id ? mapButton("Reading", async () => {
-          await openRecord(evidence, id, [], date);
-          evidence.scrollIntoView({ block: "nearest" });
-        }) : f.diagnostics.missing?.[name]?.[a]];
-      })), evidence);
+    function reading(name, gap = "") {
+      const id = f.diagnostics.readings?.[name]?.[a];
+      if (!id) return gap;
+      return mapButton("Reading", async () => {
+        await openRecord(evidence, id, [], date);
+        evidence.scrollIntoView({ block: "nearest" });
+      });
+    }
+    const mix = f.diagnostics.business_mix?.[i], lines = f.settings?.business?.lines;
+    if (mix && lines) {
+      node.append(el("h2", { text: "Business mix used for " + a }));
+      const rows = lines.map((name, j) => [name, mix[j]]).filter(([, share]) => share > 0);
+      if (rows.length) {
+        rows.sort((left, right) => right[1] - left[1]);
+        node.append(trialTable(["Business line", "Model weight", "Latest disclosure"],
+          rows.map(([name, share]) => [name, pct(share), reading(name, "—")])));
+      } else note("No eligible business mix. The model uses the industry classification.");
+    }
+    node.append(el("h2", { text: a + " exposures" + (issuer ? " · Issuer " + issuer : "") }),
+      trialTable(["Factor", "Group", "Loading", "Evidence or gap"], f.factors.map((name, k) =>
+        [name, f.blocks[k], fmt(f.exposures[i][k]), reading(name, f.diagnostics.missing?.[name]?.[a])])), evidence);
     const move = data.moves?.attribution?.[a];
     if (move) {
       node.append(el("h2", { text: "Next close · " + pct(move.return) }));

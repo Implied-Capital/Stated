@@ -129,3 +129,26 @@ class RiskModelTests(unittest.TestCase):
         record = db.read(f.diagnostics["readings"]["Power"]["S00"])
         self.assertTrue(record.attributes["citations"])
         self.assertAlmostEqual(f.diagnostics["business_mix"][0][0], record.attributes["value"])
+
+    def test_default_business_mix_uses_cik_and_the_first_eligible_close(self):
+        path = Path(self.enterContext(TemporaryDirectory())) / "mix.sqlite"
+        db = self.enterContext(RecordStore(path))
+        issuer = db.create("Entity", text="Parent", attributes={"cik": "001"}, author_id="test")
+        example = runpy.run_path(str(EXAMPLES / "example.py"))
+        example["revenue"](db, path, [issuer], [25])
+        ids = np.array(["A", "B", "C"])
+        group = np.array(["industry"] * 3)
+        dates = np.array(["2024-12-30", "2024-12-31", "2025-01-02"], dtype="datetime64[D]")
+        panel = Panel(dates, ids, ids, np.array(["001", "001", "002"]), np.zeros((3, 3)),
+                      np.ones((3, 3), bool), np.ones((3, 3)), group, group, group)
+        closes = [str(d) + "T14:00:00Z" for d in dates]
+        mix = BusinessMix.from_store(db, panel, closes)
+        self.assertEqual([(t, j) for t, j, _ in mix.events], [(1, 0), (1, 1)])
+        self.assertFalse(mix.at(0).any())  # Publication exactly at the first close.
+        np.testing.assert_allclose(mix.at(2), [[.25, .75], [.25, .75], [0, 0]])
+        self.assertEqual(mix.evidence[0], mix.evidence[1])
+        with self.assertRaisesRegex(ValueError, "trading date"):
+            BusinessMix.from_store(db, panel, closes[::-1])
+        with RecordStore(path, as_of="2024-12-31", read_only=True) as cut:
+            with self.assertRaisesRegex(ValueError, "cutoff"):
+                BusinessMix.from_store(cut, panel, closes)

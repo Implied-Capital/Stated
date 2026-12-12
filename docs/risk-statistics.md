@@ -76,12 +76,19 @@ deviations on either side. Learning requires 50 valid returns by default.
 Optional inputs can be omitted. The complete example shows the column names
 and units. Keep dates and security order aligned across all inputs.
 
-- `BusinessMix.from_store(store, market, closes, lines)` takes a mapping of
-  line names to unscaled member [exposures](../stated/exposures.py) of one
-  feature. Supply a complete allocation. The first eligible reading establishes
-  the mix. Each subsequent complete disclosure gets half the weight. Reports
-  retain the latest contributing member IDs. Alternatively pass a
-  [BusinessMix](../stated/risk/business.py) with dated vectors. The model
+- `BusinessMix.from_store(store, market, closes)` reads all lines of the
+  `business_mix` feature, matching issuer CIKs to the panel's `company`
+  column. Keep leading zeros. Both share classes can use the same disclosure.
+  Use `lines=` to pass a mapping of line names to unscaled member
+  [exposures](../stated/exposures.py) for another identity field or feature.
+  Only allocations with a reported total of one and evidence available
+  before the close enter the model. Partial reports leave the prior mix
+  unchanged. The first eligible reading establishes the mix. Each subsequent
+  complete disclosure gets half the weight by default. Reports
+  retain the latest contributing member IDs. In **Risk**, the business
+  mix table shows the weights used by the model and links to that disclosure.
+  Blended weights can differ from the most recent reported shares.
+  Alternatively pass a [BusinessMix](../stated/risk/business.py) with dated vectors. The model
   combines the company's classification with industries inferred from the
   lines it sells. It also uses revenue overlap to estimate how closely
   companies move together. Missing records leave the original classification.
