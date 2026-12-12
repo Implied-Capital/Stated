@@ -161,7 +161,15 @@ Import releases in order, one observation per subject per availability day. A Ma
 
 ## Read a published release
 
-The [published features](https://statedlabs.com/features/) are also available without an agent. To inspect one company's history, download its JSON and the three small files that describe the release:
+The [base](base-layer.md) includes organic revenue growth, its basis and business mix. To see what Stated holds, open Features or run:
+
+```bash
+stated pull
+stated feature organic_revenue_growth
+stated members business_mix --out mix.csv
+```
+
+See [coverage and exclusions](capabilities.md#map-coverage). You can also inspect a company's original [published feature data](https://statedlabs.com/features/) independently. Download its JSON and the three small files that describe the release:
 
 ```bash
 mkdir -p organic_revenue_growth/companies
@@ -182,10 +190,10 @@ For the complete release, install the `published` extra, put `values.parquet` in
 
 ### Import the values with their evidence
 
-Start a dedicated map builder from the [catalog or full base](base-layer.md#start-from-it). With the files above, the following loads P&G's published history without an agent:
+For a manual comparison, start a separate research folder and use the files above to check P&G’s history. The last import skips identical readings already in the base.
 
 ```bash
-stated --db builder.sqlite init --catalog --layer map
+stated --db builder.sqlite init --catalog
 stated --db builder.sqlite import-release organic_revenue_growth --cik 0000080424 --dry-run
 stated --db builder.sqlite check-release organic_revenue_growth --cik 0000080424 --scope all
 stated --db builder.sqlite import-release organic_revenue_growth --cik 0000080424
@@ -197,7 +205,7 @@ The October 22 row in the December 10, 2026 release has value `0.04`, basis `com
 
 The dry run resolves CIKs and filings in the installed `base` layer and reports the total bytes of distinct cited texts, before caching or compression. A different filing CIK is flagged, not treated as proof that the two issuers are the same. With a catalog, import opens each needed filing through the configured service, which sees the filing IDs. A full local base needs no network. Omit `--cik` to load all companies; check the dry run first as this can require gigabytes of text.
 
-Import checks each quoted passage against the base's original Markdown bytes, not a file with an added metadata header. A quote without offsets must occur exactly once. Missing or ambiguous identities, unsupported quotes and conflicting values fail the import without partial graph writes. Repeating it adds no versions. These are supplied readings, not a schedule for new agent runs. Use the Features view or [export the map over its base](cli.md#commands) to share it.
+Import checks each quoted passage against the base's original Markdown bytes, not a file with an added metadata header. A quote without offsets must occur exactly once. Missing or ambiguous identities, unsupported quotes and conflicting values fail the import without partial graph writes. Repeating it adds no versions. These are supplied readings, not a schedule for new agent runs. Use the Features view to inspect them.
 
 ### Find evidence problems before a bulk import
 
@@ -215,7 +223,7 @@ It flags missing membership entries (`without_membership`) and filings under ano
 (`other_issuer_filings`). For each affected reading and document, `issuer_review` gives
 the published labels, catalog entity, filing CIK, accession, URL and passage count.
 A report and an exhibit can share an accession. Check which issuer the figures describe
-in each document before distributing the map. A shared filing alone cannot establish identity.
+in each document before distributing the base. A shared filing alone cannot establish identity.
 
 The `values` command shows the catalog name in `entity` and the release row's CIK,
 company name and tickers in `published_issuer`. Labels belong to the row. They do
@@ -223,19 +231,18 @@ not establish trading eligibility or change the base company's identity. Members
 the labels from the row that wrote them. Rebuild older prototype maps from the original
 release to include these fields.
 
-## Build and try a local map release
+## Build a base release
 
-The map is a local candidate. There is no public download for this package yet. To build one, use a fresh catalog with an empty `map` layer or a sealed local base. Allow space for a temporary copy of the input database and the output. A catalog downloads about 130 MB and takes about 600 MB on disk. Its service sees which filings you open and logs search questions. Run the dry checks above for each batch to estimate the filing text needed before you build. Across both full families that was about 3.8 GB before compression and deduplication in the December 10 release. A local full base needs no fetch.
+For maintainers, the builder takes a **sealed filings file** before any personal workspace or readings have been added. Use the original database from the filing publisher. A working research folder is refused. A catalog needs access to the text service during verification. A full base can verify the readings offline. Allow disk space for a private copy and the compressed files.
 
-Get the P&G files above and the equivalent files for Disney and Skyworks in `business_mix`. Use a separate clean catalog for the build if you already imported values.
+With the P&G input above and equivalent files for Disney and Skyworks, run
 
 ```bash
-stated --db clean.sqlite init --catalog --layer map
-python -m stated.map_release clean.sqlite candidate \
+python -m stated.base_release filings.sqlite candidate \
   organic_revenue_growth:0000080424 business_mix:0001744489 business_mix:0000004127 --skyworks
 ```
 
-Each argument adds an independent history in order. Omit the CIK to add a full family from Parquet. Batches cannot overlap or revise earlier readings. The builder makes a private copy, checks every citation and writes a new directory only on success. Keep the chain together. A rebuild can have different write stamps and version IDs. `BUILD.md` gives attribution and rebuild instructions. `versions.json` lists the base, coverage, byte sizes and SHA-256 checksums. `map.sqlite` is the latest full map. `map-1.sqlite` plus the ordered files in `changes/` reach the same readings.
+Omit the CIK for a whole family from Parquet. Histories cannot overlap. The builder verifies the evidence, applies the same update an existing reader would receive and seals one base. It writes the output directory only on success. A catalog input produces a compressed catalog and a full input produces `base.sqlite`. Both produce a compressed change for existing bases, a `release.json` with coverage and hashes, and `BUILD.md` with attribution and rebuild instructions.
 
 `--skyworks` appends the three curated customer and acquisition readings from the
 [offline example](../stated/skyworks.json). The builder checks the company IDs and CIKs,
@@ -250,38 +257,32 @@ to October 27, 2025 to see the earlier business mix without those later disclosu
 These examples cover one company's selected filings. They do not measure how
 often an agent would find the right customer or deal.
 
-For a new reader, **data only** takes the first command. To add the map, verify the full file against `latest.sha256` in the manifest, then attach it. In the app, open Features and select a company and a reading to inspect its evidence.
+### Rehearse an update
+
+Start from a local copy of the filing publisher’s directory. Copy the new catalog and `changes/` file into it, keeping their names. Add the `refresh` object from `release.json` to the matching filing day in the local `versions.json`. Keep the original version chain intact. Serve that public data directory locally on port 8765. Keep personal databases outside it.
 
 ```bash
-stated --db research.sqlite init --catalog
-stated --db research.sqlite attach-layer candidate/map.sqlite
-stated --db research.sqlite ui
+python -m http.server 8765 --bind 127.0.0.1 --directory public-base
 ```
 
-To rehearse an update, serve only the candidate with `python -m http.server 8765 --bind 127.0.0.1 --directory candidate`. In a separate data-only folder, attach `candidate/map-1.sqlite` instead of the latest file. Then update the base before the map. If a required company or filing is missing or differs, the affected change fails and can be retried once the compatible base is installed.
+In another terminal, compare a fresh catalog with a disposable copy of a folder holding the original filings. Check the personal records in that copy before and after. The second pull should have an empty `applied` list.
 
 ```bash
-stated --db trial.sqlite pull && stated --db trial.sqlite pull --from http://127.0.0.1:8765/
+python -c 'from stated.pull import start_from_catalog; start_from_catalog("fresh.sqlite", "http://127.0.0.1:8765/")'
+stated --db trial.sqlite pull --from http://127.0.0.1:8765/
+stated --db trial.sqlite pull --from http://127.0.0.1:8765/
 stated --db trial.sqlite layers
 ```
 
-## Not built yet
-
-Measuring residual lookahead, how a feature and the agents producing it behave before and after the agent model's training cutoff, is still being designed; the audits above are, for now, work you do on the exported table.
-
-Writing an imported feature's values from a table's rows takes your own script; see [Kinds of features](#kinds-of-features).
-
-Training the predictive model is outside Stated: the feature table is where it starts.
-
 ### Hold back unresolved issuer histories
 
-For a bulk map candidate, pass `--exclude FEATURE:CIK` once for each complete
+For a bulk base build, pass `--exclude FEATURE:CIK` once for each complete
 issuer history to withhold. For example, the December 10 business mix release
 has readings for CIK 0001364479 without a corresponding membership row. To
 omit that history from a local build, run
 
 ```sh
-python -m stated.map_release clean.sqlite selected-map business_mix --exclude business_mix:0001364479
+python -m stated.base_release filings.sqlite selected-base business_mix --exclude business_mix:0001364479
 ```
 
 Check the full exception report first. This example handles only the missing
@@ -292,9 +293,16 @@ retained row must still resolve to the base and pass its evidence checks.
 It rejects unknown exclusions, repeated exclusions and empty selections.
 It never cuts out a middle reading that other versions depend on.
 
-`versions.json` records the original SHA-256 hashes in `coverage.input_sha256`
+`release.json` records the original SHA-256 hashes in `coverage.input_sha256`
 and the omitted reading counts by CIK in `coverage.excluded_issuers`.
 Coverage counts describe only retained histories. `BUILD.md` reproduces
 the selection. Keep the original inputs, review reasons and supporting
 evidence with the private build notes. Publish denominators and gaps with
 any selected distribution.
+
+
+## Not built yet
+
+Measuring residual lookahead, how a feature and the agents producing it behave before and after the agent model's training cutoff, is still being designed. For now, run the audits above on the exported table.
+
+Training a predictive model is outside Stated. The feature table is where it starts.

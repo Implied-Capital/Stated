@@ -4,7 +4,7 @@
 
 Use a clean checkout of the intended commit. Record the commit, Python and linked SQLite versions, platform, release inputs and checksums in the release notes. Set the package version in `pyproject.toml` before building. Use a new version for every published build. During early development use a minor version for a breaking interface or file format and a patch version for compatible fixes. Describe incompatible prototype changes and the steps to recreate the workspace. Update [the changelog](../CHANGELOG.md).
 
-Keep software versions, data versions and database formats separate. Name the compatible base, catalog and map in the notes. Exercise both a fresh install and an upgrade with personal data on an isolated test fixture. Stop if an existing published file would become unreadable without a coordinated replacement.
+Keep software versions, data versions and database formats separate. Name the compatible base version and catalog in the notes. Exercise both a fresh install and an upgrade with personal data on an isolated test fixture. Stop if an existing published file would become unreadable without a coordinated replacement.
 
 ## Test the exact artifacts
 
@@ -30,7 +30,7 @@ uv pip install --python "$work/candidate/bin/python" --no-deps "$work"/dist/*.wh
 )
 ```
 
-Expect two relationships in the bundled example. Verify Apple against the annual disclosure and Qorvo against the agreement and later status excerpt. Check October 27, 2025 separately. Neither example relationship should appear. Repeat the [map update rehearsal](features.md#build-and-try-a-local-map-release) for a data release. Log download sizes, timings, failures, source availability and any untested claims separately from deterministic CI results.
+Expect two relationships in the bundled example. Verify Apple against the annual disclosure and Qorvo against the agreement and later status excerpt. Check October 27, 2025 separately. Neither example relationship should appear. Repeat the [base update rehearsal](features.md#build-a-base-release) for a data release. Log download sizes, timings, failures, source availability and any untested claims separately from deterministic CI results.
 
 ## Before publishing
 
@@ -53,4 +53,4 @@ uv pip install --python "$work/rollback/bin/python" --no-deps "$previous"
 "$work/rollback/bin/stated" --db "$restored" --read-only layers
 ```
 
-Install any required extras from the previous release's environment. Verify known values, cited text and personal links before resuming work. A pull only moves forward. Reattaching an older map cannot restore the rest of a database. Leave a failed rollout paused until the replacement has passed the same tests, and release any correction under a new version.
+Install any required extras from the previous release's environment. Verify known values, cited text and personal links before resuming work. A pull only moves forward. Leave a failed rollout paused until the replacement has passed the same tests, and release any correction under a new version.

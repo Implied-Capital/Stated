@@ -10,7 +10,7 @@ and the full document base are separate.
 | [Data](base-layer.md) | Download a catalog, use a local base or import dated tables | Disk space and a network connection for downloads, your own tables for market data | Coverage varies by filing type and date. A catalog alone has no full filing text. |
 | [Search](base-layer.md) | Find dated passages, verify source bytes and run a local service | Hosted access or local files and the relevant models for local retrieval | The hosted service logs searches. Additional scoring can send passages to configured providers. |
 | [Ask](../README.md#ask-a-question) | Ask a question locally with a read-only harness or replay a checked response | Your signed-in harness for live answers | Checks quoted text and values. Interpretation and model hindsight need scrutiny. |
-| [Features](features.md) | Define, schedule, run, derive, review and export. Attach a local map. | Dated sources, a harness for live agent readings, optional PyArrow for Parquet | Current graph contents are filtered by date. Historical edits are not reconstructed. |
+| [Features](features.md) | Define, schedule, run, derive, review and export. Read the base’s published values and relationships. | Dated sources, a harness for live agent readings, optional PyArrow for Parquet | Current graph contents are filtered by date. Historical edits are not reconstructed. |
 | [Factors](factors.md) | Estimate daily exposure returns, inspect controls, shuffled and split samples, save a local trial | NumPy, membership, tradability, calendar, returns and controls or residual returns | No vendor feeds. Independent rereading requires additional readings. |
 | [Risk](risk-statistics.md) | Forecast one and 21 sessions, inspect pairs and attribution, compare saved models | NumPy, SciPy, pandas and dated market inputs. Optional business mix, earnings, options and deals. | No evidence here of outperformance in actual markets. The model estimates risk only. |
 
@@ -32,30 +32,24 @@ exclude installation unless stated. A live answer or reading can cost money.
 
 ## Map coverage
 
-The [local map rehearsal](features.md#build-and-try-a-local-map-release)
-combines the following families. The December 10, 2026 release files were
-used to count available rows. The counts describe those inputs, with unknown
-values included. They do not imply that all issuers have been verified.
+The December 10, 2026 [base release](../stated/base.json) includes these readings.
+Counts include unknown values. The data comes from Stated’s [published features](https://statedlabs.com/features/)
+and three curated readings of Skyworks filings.
 
 | Family | Available sample | Verification |
 | --- | --- | --- |
-| Organic revenue growth | 5,592 readings for 1,051 issuers | P&G's October 22 value of 4% became available at 20:10:33 UTC, after a 20:00 close. |
-| Business mix | 6,506 readings for 1,495 issuers and 12,235 member rows | Compare Disney's fiscal 2025 allocation with the published members. Skyworks has a separate inferred classification. |
+| Organic revenue growth | 5,540 readings for 1,041 issuers | P&G's October 22 value of 4% became available at 20:10:33 UTC, after a 20:00 close. |
+| Business mix | 6,490 readings for 1,490 issuers and 12,219 member rows | Compare Disney's fiscal 2025 allocation with the published members. Skyworks has a separate inferred classification. |
 | Customer concentration | One bundled Skyworks reading | Apple accounted for 67% of fiscal 2025 revenue, directly and indirectly. |
 | Proposed acquisitions | Two bundled observations of one proposal | Qorvo terms include $32.50 cash and 0.960 Skyworks shares, subject to the agreement. The later observation still describes a proposal. |
 
-The rehearsal built a sealed local map with 23 readings across five issuers
-and 21 supporting documents. A fresh attachment and three updates produced
-the same contents while preserving a personal formula. The full economy-wide
-map is not included. See the [additional sample](map.md#additional-disclosure-sample)
-for six other issuers, including anonymous customers and resolved deals.
-
-Before using an entire published family, check the inputs against the
-matching catalog. In the December growth data, nine passages without source
-offsets could not be recovered uniquely and exactly. Cross-issuer filings
-and missing membership also require reconciliation. A ticker match is
-insufficient. Keep uncertain rows out of analyses and retain the exceptions.
-Do not treat a partial import as complete.
+The original files contain 5,592 growth readings and 6,506 business mix readings.
+We left out 52 growth and 16 business mix readings across 13 issuers because
+of unresolved quotations, cross-issuer citations or missing membership.
+Each exclusion covers a whole issuer history for that feature. The
+[release manifest](../stated/base.json) lists the omissions and source hashes.
+The [additional disclosure sample](map.md#additional-disclosure-sample)
+tests six other issuers separately.
 
 ## How to interpret the factor and risk examples
 
@@ -84,7 +78,7 @@ verified passage was about one second on each runner. The example database
 was 208,896 bytes. This excludes setting up Python and building the wheel.
 
 The live service checks are separate. A December 10 catalog held 396,604
-document records. The catalog download was about 130 MB. The full base was
+document records. The combined catalog download is about 158 MB. The full base was
 about 11 GB compressed and needs about 34 GB unpacked. Plan for additional
 space while unpacking. The rehearsal checked the catalog and selected full
 documents. It did not install that entire base on the test machine.

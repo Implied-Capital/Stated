@@ -1,6 +1,7 @@
 from contextlib import redirect_stdout
 from datetime import date, datetime
 from hashlib import sha256
+import gzip
 import io
 import json
 from pathlib import Path
@@ -13,8 +14,8 @@ from stated import LayerWriter, RecordStore
 from stated.cli import main
 from stated.demo import EXAMPLE
 from stated.features import derive
-from stated.map_release import build
-from stated.pull import pull
+from stated.base_release import build
+from stated.pull import BASE, _listing, pull, start_from_catalog
 from stated.releases import read_release
 from stated.ui.server import App
 
@@ -137,7 +138,7 @@ class ReleaseTests(unittest.TestCase):
             read_release(self.folder, cik=PG)
 
 
-class MapReleaseTests(unittest.TestCase):
+class BaseReleaseTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch.dict("os.environ", {"STATED_SERVICE": "0", "STATED_FETCH": ""}))
@@ -234,30 +235,28 @@ class MapReleaseTests(unittest.TestCase):
             build(self.base, self.output, self.batches, exclude=[selection])
         self.assertFalse(self.output.exists())
         manifest = build(self.base, self.output, [(directory, None)], exclude=[selection])
-        coverage = manifest["versions"][0]["coverage"]
+        coverage = manifest["coverage"][0]
         self.assertEqual(coverage["excluded_issuers"], {"0000000001": 1})
         self.assertEqual(coverage["input_sha256"]["values.parquet"], digest)
         self.assertEqual((coverage["values"], coverage["members"]), (1, 3))
         self.assertIn("--exclude " + selection, (self.output / "BUILD.md").read_text())
-        reader = self.reader("reader.sqlite")
-        reader.attach_layer(self.output / "map.sqlite")
+        reader = self.enterContext(RecordStore(self.output / "base.sqlite", read_only=True))
+        self.assertEqual([item.name for item in reader.layers()], ["base"])
         self.assertEqual(len(reader.feature_values(MIX).values), 1)
         self.assertEqual(sha256(path.read_bytes()).hexdigest(), digest)
 
     def test_map_with_curated_disclosures_over_original_sources(self):
         example = self.skyworks()
         manifest = build(self.base, self.output, self.batches, skyworks=True)
-        last = manifest["versions"][-1]
-        self.assertEqual(last["coverage"]["reading_dates"]["proposed_acquisitions"], ["2025-10-28", "2026-06-12"])
-        self.assertEqual(last["coverage"]["sha256"], sha256(self.example.read_bytes()).hexdigest())
+        last = manifest["coverage"][-1]
+        self.assertEqual(last["reading_dates"]["proposed_acquisitions"], ["2025-10-28", "2026-06-12"])
+        self.assertEqual(last["sha256"], sha256(self.example.read_bytes()).hexdigest())
         self.assertIn("--skyworks", (self.output / "BUILD.md").read_text())
-        fresh = self.reader("fresh.sqlite")
-        fresh.attach_layer(self.output / "map.sqlite")
+        fresh = self.enterContext(RecordStore(self.output / "base.sqlite", read_only=True))
         reader = self.reader("reader.sqlite")
-        reader.attach_layer(self.output / "map-1.sqlite")
-        result = pull(reader, "https://local.test/",
-                      open_url=lambda request, timeout: (self.output / request.selector.lstrip("/")).open("rb"))
-        self.assertEqual(len(result.applied), 2)
+        self.publish(manifest)
+        result = pull(reader, "https://local.test/", open_url=self.fetch)
+        self.assertEqual(len(result.applied), 1)
         for feature in (GROWTH, MIX, *example["features"]):
             self.assertEqual(reader.feature_values(feature), fresh.feature_values(feature))
         company = example["companies"][example["subject"]][0]
@@ -289,39 +288,113 @@ class MapReleaseTests(unittest.TestCase):
             build(self.base, self.output, self.batches, skyworks=True)
         self.assertFalse(self.output.exists())
 
-    def test_incremental_and_fresh_map_agree_over_a_catalog_and_keep_a_personal_formula(self):
-        manifest = build(self.base, self.output, self.batches)
+    def publish(self, manifest, later=False):
+        entries = [{"version": "1", "refresh": manifest["refresh"]}]
+        if later:
+            path = self.output / "next.sqlite"
+            writer = LayerWriter(path, name="base", version="2", author_id="test")
+            writer.entity(str(uuid5(NAMESPACE_URL, "another")), "Additional issuer")
+            writer.seal()
+            entries.append({"version": "2", "follows": "1", "file": path.name, "sha256": sha256(path.read_bytes()).hexdigest()})
+        (self.output / "versions.json").write_text(json.dumps({"layer": "base", "versions": entries}))
+
+    def fetch(self, request, timeout):
+        return (self.output / request.selector.lstrip("/")).open("rb")
+
+    def test_fresh_catalog_and_upgraded_folders_share_one_base_and_keep_personal_work(self):
+        with RecordStore(self.base, read_only=True) as store:
+            texts = {row.id: store.read_source_text(row.id) for row in store.list_records(kind="Source").records}
+
+        def read(_, source, *, start_byte, end_byte):
+            return texts[source].encode()[start_byte:end_byte].decode()
+
+        with patch.object(RecordStore, "read_source_text", read):
+            manifest = build(self.catalog, self.output, self.batches)
         self.assertIn(f"{GROWTH}:{PG} {MIX}:{DISNEY}", (self.output / "BUILD.md").read_text())
-        first, second = manifest["versions"]
-        self.assertEqual(second["follows"], first["version"])
-        self.assertEqual(second["coverage"]["members"], 3)
-        self.assertEqual(manifest["base"]["references"], 4)
-        self.assertEqual(first["records"] + second["records"], manifest["latest"]["records"])
-        for item in (first, second, manifest["latest"]):
-            body = (self.output / item["file"]).read_bytes()
-            self.assertEqual((len(body), sha256(body).hexdigest()), (item["bytes"], item["sha256"]))
+        self.assertEqual(manifest["coverage"][1]["members"], 3)
+        self.assertEqual(manifest["references"], 4)
+        address = "https://local.test/"
+        path = self.folder / "new.sqlite"
+        refresh = manifest["refresh"]
+        for field, message in (("catalog_sha256", "hash"), ("anchor", "lacks the listed")):
+            self.publish({"refresh": refresh | {field: "0" * 64}})
+            with self.assertRaisesRegex(ValueError, message):
+                start_from_catalog(path, address, open_url=self.fetch)
+            self.assertFalse(path.exists())
+        self.publish(manifest, later=True)
+        result = start_from_catalog(path, address, open_url=self.fetch)
+        self.assertEqual([step.version for step in result.applied], ["2"])
+        fresh = self.enterContext(RecordStore(path))
+        self.assertEqual([(item.name, item.writable) for item in fresh.layers()], [("workspace", True), ("base", False)])
+        self.assertEqual(fresh.read(str(uuid5(NAMESPACE_URL, "another"))).layer, "base")
         reader = self.reader("reader.sqlite")
-        reader.attach_layer(self.output / first["file"])
+        mine = reader.create("Entity", text="Personal", author_id="user")
+        result = pull(reader, address, open_url=self.fetch)
+        self.assertEqual([step.version for step in result.applied], ["1", "2"])
+        self.assertEqual(result.applied[0].records["added"], manifest["records_added"])
+        self.assertEqual(reader.read(mine.id), mine)
+        self.assertEqual(pull(reader, address, open_url=self.fetch).applied, [])
+        for feature in (GROWTH, MIX, GROWTH + "_basis"):
+            self.assertEqual(reader.read_feature(feature), fresh.read_feature(feature))
+            self.assertEqual(reader.feature_values(feature), fresh.feature_values(feature))
         reader.define_feature(author_id="user", key="percent", type="number", instructions="Growth in percent.",
                               formula=GROWTH + " * 100")
         with RecordStore(self.folder / "reader.sqlite", as_of=growth()["date"]) as dated:
             derive(dated, str(uuid5(NAMESPACE_URL, PG)), author_id="user")
-        mine, = reader.feature_values("percent").values
-        self.assertEqual(mine["value"], 4)
+        value, = reader.feature_values("percent").values
+        self.assertEqual(value["value"], 4)
+        with RecordStore(self.catalog, read_only=True) as source:
+            self.assertFalse(source.list_features())
+
+    def test_default_catalog_pin_requires_the_exact_public_filing_chain(self):
+        release = json.loads(Path(EXAMPLE).with_name("base.json").read_bytes())
+        version = release["version"]
+        day = {"version": version, "file": "day.gz", "follows": "start", "sha256": release["filing_sha256"]}
 
         def fetch(request, timeout):
-            return (self.output / request.selector.lstrip("/")).open("rb")
+            return io.BytesIO(json.dumps({"layer": "base", "versions": [{"version": "start"}, day]}).encode())
 
-        result = pull(reader, "https://local.test/", open_url=fetch)
-        self.assertEqual(result.version, second["version"])
-        self.assertEqual(result.applied[0].records["added"], second["records"])
-        self.assertEqual(pull(reader, "https://local.test/", open_url=fetch).applied, [])
-        self.assertEqual(reader.feature_values("percent").values, (mine,))
-        fresh = self.reader("fresh.sqlite")
-        fresh.attach_layer(self.output / manifest["latest"]["file"])
-        for feature in (GROWTH, MIX, GROWTH + "_basis"):
-            self.assertEqual(reader.read_feature(feature), fresh.read_feature(feature))
-            self.assertEqual(reader.feature_values(feature), fresh.feature_values(feature))
+        self.assertNotIn("refresh", _listing("https://local.test/", fetch)[2][-1])
+        update = _listing(BASE, fetch)[2][-1]["refresh"]
+        self.assertEqual(update["version"], version)
+        self.assertIn(update["catalog_sha256"], update["catalog"])
+        self.assertIn(update["sha256"], update["file"])
+        day["sha256"] = "0" * 64
+        self.assertNotIn("refresh", _listing(BASE, fetch)[2][-1])
+
+    def test_pull_after_newer_filing_day_preserves_full_documents_and_version(self):
+        manifest = build(self.base, self.output, self.batches)
+        self.publish(manifest, later=True)
+        with RecordStore(self.base) as store:
+            store.start_own_layer()
+            store.apply_layer_changes(self.output / "next.sqlite", follows="1")
+            result = pull(store, "https://local.test/", open_url=self.fetch)
+            self.assertEqual((result.was, result.version, result.applied[0].version), ("2", "2", "2"))
+            self.assertEqual(store.layers()[1].version, "2")
+            self.assertTrue(store.feature_values(MIX).values)
+            for doc in store.list_records(kind="Source").records:
+                self.assertTrue(store.read_source_text(doc.id))
+            self.assertEqual(pull(store, "https://local.test/", open_url=self.fetch).applied, [])
+
+    def test_refuse_conflicts_bad_anchor_and_replacing_the_base_with_an_update(self):
+        manifest = build(self.base, self.output, self.batches)
+        self.publish(manifest)
+        reader = self.reader("reader.sqlite")
+        reader.define_feature(author_id="user", key=MIX, type="number", instructions="Personal.")
+        with self.assertRaisesRegex(ValueError, "conflicting feature key"):
+            pull(reader, "https://local.test/", open_url=self.fetch)
+        self.assertEqual([row.key for row in reader.list_features()], [MIX])
+        self.assertEqual(reader.read_feature(MIX).instructions, "Personal.")
+        self.assertFalse(reader.list_records(kind="Variable").records)
+        change = self.folder / "update.sqlite"
+        change.write_bytes(gzip.decompress((self.output / manifest["refresh"]["file"]).read_bytes()))
+        with self.assertRaisesRegex(ValueError, "use pull"):
+            reader.attach_layer(change)
+        manifest["refresh"]["anchor"] = "missing"
+        self.publish(manifest)
+        with self.assertRaisesRegex(ValueError, "lacks the listed"):
+            pull(reader, "https://local.test/", open_url=self.fetch)
+        self.assertEqual(len(reader.list_records(kind="Source").records), 2)
 
     def test_failed_build_leaves_no_release_and_an_existing_release_is_preserved(self):
         with self.assertRaisesRegex(ValueError, "overlaps"):
@@ -330,7 +403,7 @@ class MapReleaseTests(unittest.TestCase):
         with RecordStore(self.folder / "mine.sqlite", layer="map") as store:
             store.attach_layer(self.base)
             store.create("Entity", text="Personal", author_id="user")
-        with self.assertRaisesRegex(ValueError, "clean catalog"):
+        with self.assertRaisesRegex(ValueError, "published layer file"):
             build(self.folder / "mine.sqlite", self.output, self.batches)
         self.assertFalse(self.output.exists())
         self.output.mkdir()

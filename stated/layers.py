@@ -286,6 +286,8 @@ def attach_layer(store, path: str | Path) -> LayerAttachment:
     if snapshot.digest() != manifest["content_sha256"]:
         raise ValueError(f"{path} does not match its manifest hash; the file is altered or corrupt")
     name, version = manifest["name"], manifest["version"]
+    if any(target == name for target, *_ in snapshot.dependencies):
+        raise ValueError(f"{path} is a change to {name}, use pull to apply it")
 
     db = store._db
     with db:
@@ -433,7 +435,7 @@ def _review(db: sqlite3.Connection, own_key: int, changed: list[str]) -> dict[st
     return review
 
 
-def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
+def apply_changes(store, path: str | Path, *, follows: str, anchor: str | None = None) -> LayerAttachment:
     """Bring an attached layer forward by a change file, a document at a time.
 
     A change file is a published layer file that holds only what is new or changed since the version it
@@ -463,6 +465,14 @@ def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
                 raise ValueError(f"this workspace has no attached layer named {name!r} to bring forward")
             if layer["version"] != follows:
                 raise ValueError(f"{path} follows version {follows} of {name}, and this workspace holds {layer['version']}")
+            if anchor is not None:
+                # Filling in readings for a past filing day must never roll back
+                # the current day or overwrite newer data.
+                if name != "base" or not published.execute(
+                        "SELECT 1 FROM records WHERE layer_key = ? AND id = ? AND kind = 'Variable'",
+                        (manifest["layer_key"], anchor)).fetchone():
+                    raise ValueError(f"{path} lacks the listed base reading {anchor}")
+                version = follows
             resolve(db, references(published, manifest["layer_key"]))
             _install_definitions(db, _definitions(published, manifest["layer_key"]))
             key = layer["layer_key"]
@@ -478,6 +488,8 @@ def apply_changes(store, path: str | Path, *, follows: str) -> LayerAttachment:
             try:
                 records, changed = _add_records(db, published, key, path, manifest["layer_key"], catalog=bool(layer["catalog"]))
                 links = _add_links(db, published, key, manifest["layer_key"])
+                if anchor is not None and (changed or links["updated"]):
+                    raise ValueError(f"{path} would overwrite existing base records or links")
                 chained = sha256(f"{layer['content_sha256']}\n{manifest['content_sha256']}".encode()).hexdigest()
                 db.execute("UPDATE layers SET version = ?, content_sha256 = ?, exported_at = ? WHERE layer_key = ?",
                            (version, chained, datetime.now(UTC).isoformat(), key))

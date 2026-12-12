@@ -1,4 +1,4 @@
-"""Build a local release from independent published issuer histories over a clean base."""
+"""Build one sealed base and its update from filings and published issuer histories."""
 
 import argparse
 from contextlib import closing
@@ -12,42 +12,15 @@ import sqlite3
 from tempfile import TemporaryDirectory
 
 from . import demo
-from .layers import _seal, _snapshot
+from .layers import _open_published, _seal, _snapshot, apply_changes, digest
 from .release_import import _import
 from .releases import _cik, read_release
 from .store import RecordStore
 
 
-def _addition(snapshot, previous):
-    """Each batch adds complete series. Its own links only reach this batch or the base."""
-    records = [row for row in snapshot.records if row["id"] not in previous]
-    identities = {row["id"] for row in records}
-    links = [row for row in snapshot.links if row["from_id"] in identities]
-    targets = {row["to_id"] for row in links} - identities
-    if not records or targets & previous:
-        raise ValueError("each batch must supply separate, complete issuer histories")
-    definitions = set()
-    for row in records:
-        attrs = json.loads(row["attributes"])
-        definitions.add(attrs.get("feature") or attrs["set"])
-        targets.update(item["source_id"] for item in attrs["citations"])
-    return replace(snapshot, records=records, links=links,
-                   definitions=[row for row in snapshot.definitions if row["id"] in definitions],
-                   dependencies=[row for row in snapshot.dependencies if row[1] in targets])
-
-
-def _file(folder, path, exported):
-    with path.open("rb") as source:
-        digest = file_digest(source, "sha256").hexdigest()
-    return {"version": exported.version, "file": path.relative_to(folder).as_posix(),
-            "sha256": digest, "bytes": path.stat().st_size, "content_sha256": exported.content_sha256,
-            "records": exported.records, "links": exported.links}
-
-
 def _instructions(manifest):
     batches, exclusions = [], []
-    for entry in manifest["versions"]:
-        coverage = entry["coverage"]
+    for coverage in manifest["coverage"]:
         if coverage.get("curated"):
             batches.append("--skyworks")
             continue
@@ -56,12 +29,12 @@ def _instructions(manifest):
         for cik in coverage.get("excluded_issuers", {}):
             exclusions.append(f"--exclude {coverage['feature']}:{cik}")
     batches.extend(exclusions)
-    return f"""# Local map candidate
+    return f"""# Stated base
 
 {manifest["attribution"]}
 
-The build used base version {manifest['base']['version']}. See versions.json for input URLs,
-coverage, byte counts and SHA-256 hashes. Keep the matching releases locally under their
+The build used base version {manifest['version']}. See release.json for input URLs,
+coverage and SHA-256 hashes. Keep the matching releases locally under their
 feature names, including release.json, definition.json, members.json and the selected
 companies/<CIK>.json files or values.parquet for a whole family.
 Compare input_sha256 before rebuilding. An --exclude option omits that
@@ -72,13 +45,7 @@ Its customer and deal readings are curated examples for one company.
 Rebuild with a clean copy of the corresponding base and a new output directory.
 Database write times and file hashes can differ between builds.
 
-    python -m stated.map_release base.sqlite rebuilt {' '.join(batches)}
-
-To read, update the base first. Verify map.sqlite against latest.sha256 in versions.json.
-The map holds cited excerpts. Reading the full text requires the base or its service.
-
-    stated --db research.sqlite attach-layer map.sqlite
-    stated --db research.sqlite layers
+    python -m stated.base_release base.sqlite rebuilt {' '.join(batches)}
 """
 
 
@@ -160,64 +127,84 @@ def _load(store, batches, skyworks, exclude):
         yield _skyworks(store)
 
 
-def _assemble(store, folder, batches, skyworks, exclude):
-    own, base = store.layers()
-    key = store._db.execute("SELECT layer_key FROM layers WHERE writable").fetchone()[0]
-    versions, previous = [], set()
-    (folder / "changes").mkdir()
-    for number, coverage in enumerate(_load(store, batches, skyworks, exclude), start=1):
-        snapshot = _snapshot(store._db, key, exporting=True, base_layer=base.name)
-        version = snapshot.digest()
-        if not versions:
-            path = folder / "map-1.sqlite"
-            exported = _seal(snapshot, own.name, version, path)
-            entry = _file(folder, path, exported)
-        else:
-            change = folder / "changes" / f"map-{number}.sqlite"
-            exported = _seal(_addition(snapshot, previous), own.name, version, change)
-            path = change.with_suffix(".sqlite.gz")
-            with change.open("rb") as source, gzip.open(path, "wb") as packed:
-                shutil.copyfileobj(source, packed)
-            change.unlink()
-            entry = _file(folder, path, exported) | {"follows": versions[-1]["version"]}
-        entry["coverage"] = coverage
-        versions.append(entry)
-        previous = {row["id"] for row in snapshot.records}
-    if not versions:
-        raise ValueError("supply at least one batch")
-    latest = folder / "map.sqlite"
-    full = store.export_layer(latest, version=version, base_layer=base.name)
-    manifest = {"layer": own.name, "versions": versions, "latest": _file(folder, latest, full),
-                "base": {"name": base.name, "version": base.version, "content_sha256": base.content_sha256,
-                         "references": len(snapshot.dependencies)},
-                "attribution": "Stated feature values and accounts, selected and converted to Stated layers. "
+def _pack(source, folder, prefix):
+    path = folder / "packed.gz"
+    with source.open("rb") as file, gzip.open(path, "wb", compresslevel=4) as packed:
+        shutil.copyfileobj(file, packed, 1 << 20)
+    with path.open("rb") as file:
+        checksum = file_digest(file, "sha256").hexdigest()
+    name = f"{prefix}-{checksum}.sqlite.gz"
+    path.rename(folder / name)
+    return name, checksum
+
+
+def _finish(path, folder, snapshot, coverage):
+    """Use exactly the reader's update path, then seal the resulting base for new readers."""
+    if not snapshot.records or any(row["kind"] != "Variable" for row in snapshot.records):
+        raise ValueError("supply at least one batch of feature values")
+    with RecordStore(path) as store:
+        store.start_own_layer()
+        own, base = store.layers()
+        if base.name != "base" or not own.writable or store._db.execute("SELECT 1 FROM features").fetchone():
+            raise ValueError("start with a sealed filings base")
+        anchor = snapshot.records[-1]["id"]
+        change = path.with_name("change.sqlite")
+        _seal(snapshot, "base", base.version, change)
+        file, checksum = _pack(change, folder, "changes/base")
+        apply_changes(store, change, follows=base.version, anchor=anchor)
+        change.unlink()
+        db = store._db
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM layers WHERE writable")
+            key, = db.execute("SELECT layer_key FROM layers").fetchone()
+            content = digest(db, key)
+            db.execute("UPDATE layers SET content_sha256 = ?", (content,))
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    refresh = {"version": base.version, "file": file, "sha256": checksum, "anchor": anchor}
+    if base.catalog:
+        refresh["catalog"], refresh["catalog_sha256"] = _pack(path, folder, "catalog")
+    else:
+        path.rename(folder / "base.sqlite")
+    manifest = {"layer": "base", "version": base.version, "content_sha256": content,
+                "input_sha256": base.content_sha256, "refresh": refresh, "coverage": coverage,
+                "records_added": len(snapshot.records), "links_added": len(snapshot.links),
+                "references": len(snapshot.dependencies),
+                "attribution": "Stated feature values and accounts, selected and converted to base records. "
                                "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ "
                                "Quoted filing excerpts link to the original documents."}
-    (folder / "versions.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    (folder / "release.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (folder / "BUILD.md").write_text(_instructions(manifest), encoding="utf-8")
     return manifest
 
 
 def build(base, destination, batches, *, skyworks=False, exclude=()):
-    """Stage privately. Never modify the input or publish an incomplete directory."""
+    """Build from a sealed input only. Never copy a personal workspace into a release."""
     destination = Path(destination)
     if destination.exists():
         raise ValueError(f"{destination} already exists")
     with TemporaryDirectory(dir=destination.parent) as temporary:
         work = Path(temporary)
-        builder = work / "builder.sqlite"
-        with RecordStore(base, read_only=True) as source, closing(sqlite3.connect(builder)) as target:
-            source._db.backup(target)
+        path = work / "base.sqlite"
         folder = work / "release"
-        folder.mkdir()
-        with RecordStore(builder) as store:
-            store.start_own_layer("map")
-            layers = store.layers()
-            if (len(layers) != 2 or layers[0].name != "map" or layers[1].name != "base"
-                    or store._db.execute("SELECT 1 FROM records JOIN layers USING (layer_key) WHERE writable LIMIT 1").fetchone()
-                    or store._db.execute("SELECT 1 FROM features LIMIT 1").fetchone()):
-                raise ValueError("start with a sealed base or a clean catalog with an empty map layer")
-            manifest = _assemble(store, folder, batches, skyworks, exclude)
+        (folder / "changes").mkdir(parents=True)
+        source, layer = _open_published(base)
+        with closing(source):
+            source.execute("BEGIN")
+            if (layer["name"] != "base" or source.execute("SELECT count(*) FROM layers").fetchone()[0] != 1
+                    or source.execute("SELECT 1 FROM features").fetchone()):
+                raise ValueError("start with a sealed filings base")
+            with closing(sqlite3.connect(path)) as target:
+                source.backup(target)
+            with RecordStore(path) as store:
+                store.start_own_layer()
+                coverage = list(_load(store, batches, skyworks, exclude))
+                key, = store._db.execute("SELECT layer_key FROM layers WHERE writable").fetchone()
+                snapshot = _snapshot(store._db, key, exporting=True, base_layer="base")
+            path.unlink()
+            with closing(sqlite3.connect(path)) as target:
+                source.backup(target)
+        manifest = _finish(path, folder, snapshot, coverage)
         folder.rename(destination)
     return manifest
 

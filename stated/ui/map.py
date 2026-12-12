@@ -99,8 +99,7 @@ def _disclosure(store, relationship):
 
 def browse(path, date, query="", identity=""):
     with RecordStore(path, as_of=_day(date, "date"), read_only=True) as store:
-        attached = any(layer.name == "map" and not layer.writable for layer in store.layers())
-        result = {"date": date, "attached": attached}
+        result = {"date": date}
         if not identity:
             found = _companies(store, query)
             return result | {"matches": found[:50], "more": len(found) > 50}

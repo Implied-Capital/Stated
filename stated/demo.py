@@ -51,8 +51,8 @@ def _base(path, example, version):
         writer.source(identity, f"Skyworks {attrs['form']} excerpt, filed {attrs['published']}", text,
                       about=[subject], attributes=attrs)
         citations[key] = {"source_id": identity, "quote": text}
+    _readings(writer._store, example, citations)
     writer.seal()
-    return citations
 
 
 def _readings(builder, example, citations):
@@ -69,14 +69,6 @@ def _readings(builder, example, citations):
         record_disclosure(dated, row["feature"], subject, author_id=AUTHOR, text=row["text"], changes=[change])
 
 
-def _map(work, example, citations, version):
-    path = work / "builder.sqlite"
-    with RecordStore(path, layer="map") as builder:
-        builder.attach_layer(work / "base.sqlite")
-        _readings(builder, example, citations)
-        builder.export_layer(work / "map.sqlite", version=version, base_layer="base")
-
-
 def prepare(folder: Path) -> Path:
     """Keep the example separate from the configured workspace, including on repeat runs."""
     data = EXAMPLE.read_bytes()
@@ -87,16 +79,14 @@ def prepare(folder: Path) -> Path:
     if path.exists():
         with RecordStore(path, read_only=True) as existing:
             if [(layer.name, layer.version) for layer in existing.layers()] != [
-                    ("demo", ""), ("base", version), ("map", version)]:
+                    ("demo", ""), ("base", version)]:
                 raise ValueError(f"{path} is not this example. Choose another --folder.")
         return path
     with TemporaryDirectory(dir=folder) as directory:
         work = Path(directory)
         example = json.loads(data)
-        citations = _base(work / "base.sqlite", example, version)
-        _map(work, example, citations, version)
-        with RecordStore(work / path.name, layer="demo") as reader:
-            reader.attach_layer(work / "base.sqlite")
-            reader.attach_layer(work / "map.sqlite")
+        _base(work / path.name, example, version)
+        with RecordStore(work / path.name) as reader:
+            reader.start_own_layer("demo")
         os.link(work / path.name, path)
     return path
