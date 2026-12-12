@@ -2,7 +2,8 @@
    It fills every <div class="rm" data-src="risk-map/">. Nothing here is invented or estimated in the page: it
    draws the files of a map, and beside each date's map the optional risk-DATE.json that risk_ledger.py writes,
    which says how each company's forecast variance divides, and the optional days.json and days/N.json, which
-   hold each company day by day. data-rows sets how many rows the lists show. */
+   hold each company day by day. data-rows sets how many rows the lists show, and data-company-links="off"
+   leaves a selected company's own list of links out of the panel. */
 (function () {
   "use strict";
   var PARTS = ["industry", "style", "mix", "deal", "unnamed"];
@@ -33,7 +34,7 @@
   Array.prototype.forEach.call(document.querySelectorAll(".rm"), start);
 
   function start(root) {
-    var src = root.getAttribute("data-src") || "risk-map/", rows = +root.getAttribute("data-rows") || 10;
+    var src = root.getAttribute("data-src") || "risk-map/", rows = +root.getAttribute("data-rows") || 10, lists = root.getAttribute("data-company-links") !== "off";
     root.innerHTML =
       '<div class="rm-stage"><canvas role="img" aria-label="A map of about a thousand companies. Each sits near the companies its stock is forecast to move with, and lines join the most strongly tied, colored by what accounts for the tie."></canvas>' +
       '<div class="rm-hud"><b></b><span></span><div></div></div><div class="rm-tip" hidden></div></div>' +
@@ -237,7 +238,7 @@
               '<span class="rm-num">' + l.strength.toFixed(2) + "</span>" + bar(l.parts) + "</button></li>";
           }).join("") + "</ul>";
         panel.innerHTML = h;
-        Array.prototype.forEach.call(panel.querySelectorAll("[data-a]"), function (b) { b.onclick = function () { select(+b.dataset.a); openPair(+b.dataset.b); }; });
+        Array.prototype.forEach.call(panel.querySelectorAll("[data-a]"), function (b) { b.onclick = function () { select(+b.dataset.a); if (lists) openPair(+b.dataset.b); }; });
         return;
       }
       var c = C[S.sel], i = m.at[S.sel];
@@ -251,7 +252,7 @@
           "Peers and own is what is left to the company and the companies it is linked to." +
           (sh[5] ? " It reports results that day: the jump expected on them is " + sh[5] + "% of its forecast variance, counted in peers and own." : "") +
           (Math.min.apply(null, sh) < 0 ? " A part below zero is forecast to move against the rest of the return." : "") + "</p>";
-        h += "<h4>Strongest links</h4>" + key + '<ul class="rm-rows">' + m.adj[i].slice(0, rows).map(function (l) {
+        if (lists) h += "<h4>Strongest links</h4>" + key + '<ul class="rm-rows">' + m.adj[i].slice(0, rows).map(function (l) {
             var o = m.nodes[l.i === i ? l.j : l.i].c, open = S.pair && S.pair.b === o;
             return '<li><button type="button" class="rm-row" data-other="' + o + '" aria-expanded="' + !!open + '"><span class="rm-who"><b>' + esc(C[o][0]) + "</b>" + esc(C[o][1]) + "</span>" +
               '<span class="rm-num">' + l.strength.toFixed(2) + "</span>" + bar(l.parts) + "</button>" + (open ? '<div class="rm-ev">' + evidence(l) + "</div>" : "") + "</li>";
