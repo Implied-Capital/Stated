@@ -60,7 +60,7 @@ To work on Stated itself, clone the repository anywhere but `~/Stated`, which th
 
 ## Data
 
-Stated holds documents as text, each with the time it became public, so a reader at any date sees only what had been published by then. It starts from a published [base layer](docs/base-layer.md) of companies, their filings and what agents have read from them. New filings arrive each filing day. Feature coverage has its own dates. A research folder starts from the base's catalog and reads text from Stated's service as it is wanted; the full base is also one file to download.
+Stated holds documents as text, each with the time it became public, so a reader at any date sees only what had been published by then. It starts from a published [base layer](docs/base-layer.md) of companies, their filings and what agents have read from them. New filings arrive each filing day. The same `stated pull` command picks up new growth and business mix readings when they are ready. A research folder starts from the base's catalog and reads text from Stated's service as it is wanted; the full base is also one file to download.
 
 ```bash
 stated list --kind Entity --where 'cik="0000320193"'     # a company, by its SEC number

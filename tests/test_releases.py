@@ -14,6 +14,7 @@ from stated import LayerWriter, RecordStore
 from stated.cli import main
 from stated.demo import EXAMPLE
 from stated.features import derive
+from stated.base_daily import build_update
 from stated.base_release import build
 from stated.pull import BASE, _listing, pull, start_from_catalog
 from stated.releases import read_release
@@ -395,6 +396,87 @@ class BaseReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "lacks the listed"):
             pull(reader, "https://local.test/", open_url=self.fetch)
         self.assertEqual(len(reader.list_records(kind="Source").records), 2)
+
+    def daily_inputs(self):
+        manifest = build(self.base, self.output, self.batches)
+        seed = self.output / "release.json"
+        self.enterContext(patch("stated.base_daily.SEED", seed))
+        path = self.output / "base.sqlite"
+        with RecordStore(path) as store:
+            store.start_own_layer()
+            store._db.execute("UPDATE layers SET version = '2026.12.31' WHERE name = 'base'")
+        rows = {GROWTH: [growth()], MIX: [mix()]}
+        for key in rows:
+            directory = self.folder / key
+            (directory / "values.parquet").write_bytes(b"test")
+            meta = directory / "release.json"
+            meta.write_text(json.dumps(json.loads(meta.read_bytes()) | {"through": "2026-12-31"}))
+
+        def parquet(file):
+            return rows[file.parent.name]
+
+        self.enterContext(patch("stated.releases._parquet", parquet))
+        return manifest, rows, path
+
+    def daily(self, rows, path):
+        for key, items in rows.items():
+            meta = self.folder / key / "release.json"
+            meta.write_text(json.dumps(json.loads(meta.read_bytes()) | {"values": len(items)}))
+        return build_update(path, self.folder, self.output, version="2026.12.31")
+
+    def test_daily_readings_arrive_after_filings_with_history_members_and_personal_work_intact(self):
+        manifest, rows, path = self.daily_inputs()
+        self.assertIsNone(self.daily(rows, path))
+        rows[GROWTH].append(growth() | {"date": "2026-12-11", "value": 0.06, "basis": "assembled"})
+        rows[MIX].append(mix() | {"date": "2026-12-31", "members": mix()["members"][:2], "value": 0.73})
+        update = self.daily(rows, path)
+        self.assertEqual(update["records_added"], 4)  # Growth, basis, one retirement and the new mix total.
+        self.assertEqual([c["new_readings"] for c in update["coverage"]], [1, 1])
+        self.assertIsNone(self.daily(rows, path))
+        self.publish(manifest)
+        reader = self.reader("user.sqlite")
+        address = "https://local.test/"
+        pull(reader, address, open_url=self.fetch)
+        mine = reader.create("Entity", text="Personal", author_id="me")
+        reader._db.execute("UPDATE layers SET version = '2026.12.31' WHERE name = 'base'")
+        (self.output / "versions.json").write_text(json.dumps({
+            "layer": "base", "versions": [{"version": "2026.12.31", "refresh": update}]}))
+        pulled = pull(reader, address, open_url=self.fetch)
+        self.assertEqual(pulled.version, pulled.was)
+        self.assertEqual(pulled.applied[0].records["added"], 4)
+        self.assertEqual(reader.read(mine.id), mine)
+        self.assertEqual(pull(reader, address, open_url=self.fetch).applied, [])
+        self.assertEqual([x["value"] for x in reader.feature_values(GROWTH).values], [0.04, 0.06])
+        self.assertEqual([x["value"] for x in reader.feature_values(GROWTH + "_basis").values],
+                         ["company_reported", "assembled"])
+        company = str(uuid5(NAMESPACE_URL, DISNEY))
+        self.assertEqual(len(reader.relationships(company)), 2)
+        with RecordStore(self.folder / "user.sqlite", as_of="2026-12-10", read_only=True) as earlier:
+            self.assertEqual(len(earlier.relationships(company)), 3)
+            self.assertEqual([x["value"] for x in earlier.feature_values(GROWTH).values], [0.04])
+
+    def test_daily_rejects_partial_inputs_bad_quotes_and_rewrites(self):
+        _, rows, path = self.daily_inputs()
+        meta = self.folder / MIX / "release.json"
+        original = meta.read_bytes()
+        meta.write_text(json.dumps(json.loads(original) | {"through": "2026-12-30"}))
+        with self.assertRaisesRegex(ValueError, "stable business_mix"):
+            self.daily(rows, path)
+        meta.write_bytes(original)
+        later = growth() | {"date": "2026-12-11"}
+        rows[GROWTH] = [later]
+        with self.assertRaisesRegex(ValueError, "omits previously"):
+            self.daily(rows, path)
+        rows[GROWTH] = [growth() | {"value": 0.05}, later]
+        with self.assertRaisesRegex(ValueError, "overwrite"):
+            self.daily(rows, path)
+        rows[GROWTH] = [growth(), later]
+        later["evidence"][0]["start_byte"] += 1
+        later["evidence"][0]["end_byte"] += 1
+        with self.assertRaisesRegex(ValueError, "byte|quote"):
+            self.daily(rows, path)
+        with RecordStore(path, read_only=True) as reader:
+            self.assertEqual([v["value"] for v in reader.feature_values(GROWTH).values], [0.04])
 
     def test_failed_build_leaves_no_release_and_an_existing_release_is_preserved(self):
         with self.assertRaisesRegex(ValueError, "overlaps"):

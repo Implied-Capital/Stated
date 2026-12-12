@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added daily growth and business mix updates to the base, including support for readings published after the day’s filings.
+
 - Added package checks on Linux and macOS, offline diagnostics and a cited Skyworks example with `stated demo`.
 - Added local Map browsing by date, name, CIK and filing ticker, with links to counterparties and evidence.
 - Included dated growth, business mix and selected Skyworks disclosures in the base. New catalogs include their definitions, citations and relationships. Existing bases receive them through `stated pull`.
