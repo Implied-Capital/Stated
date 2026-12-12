@@ -10,13 +10,13 @@ The icons sit beside it. `favicon.svg` and `favicon.ico` (16, 32 and 48 px) use 
 
 The homepage links `task-design-lookahead-bias.pdf` from the section on backtests. Keep `describe-dont-predict.pdf` for previously shared links.
 
-`robots.txt` links to `sitemap.xml`. The sitemap lists the homepage and the five sections Data, Search, Features, Factors and Risk model. The last two are previews.
+`robots.txt` links to `sitemap.xml`. The sitemap lists the homepage and the five sections Data, Search, Features, Factors and Risk model.
 
 The Skyworks card links the product description and customer concentration to the November 2025 annual filing. The October 2025 announcement supplies the deal terms and the June 2026 filing supplies its last cited status. The stored 75/25 allocation and the published single-line classification are estimates. Use `stated demo` to check the customer and deal offline. The other homepage cards and the guidance slider are illustrative.
 
 `search/index.html` is the Search page, at `/search/`: the open search API of the base layer's service. Its example is a real question asked of the service as of two dates, with one sentence from each passage shown; redo it from the service if the example is changed.
 
-The Factors and Risk pages describe previews. The cards use invented figures. The risk map on the home and Risk pages shows a stored run with 31 dates from July 1, 2019 through November 27, 2026. The original market inputs and model state are outside this checkout. The existing snapshots are preserved for inspection. None of those 31 forecasts can be reproduced from the public code alone.
+The Factors and Risk pages describe the local tools. Their example cards use invented figures. The risk map on the home and Risk pages shows a stored run with 31 dates from July 1, 2019 through November 27, 2026. The original market inputs and model state are outside this checkout. The existing snapshots are preserved for inspection. None of those 31 forecasts can be reproduced from the public code alone.
 
 ### Build a separate example
 
