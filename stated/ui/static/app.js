@@ -301,6 +301,15 @@ async function loadMap(query, date, history) {
   if (state.view === "map" && mapState.request === request) render();
 }
 
+function mapPassage(citation) {
+  const source = el("small", { text: [citation.form || citation.title, citation.published].filter(Boolean).join(" · ") });
+  if (/^https?:\/\//i.test(citation.url || "")) source.append(" · ", el("a", {
+    href: citation.url, target: "_blank", rel: "noopener noreferrer", text: "Original filing" }));
+  if (citation.quote && !citation.local) source.append(" · Saved excerpt only");
+  return el("blockquote", {}, [
+    el("p", { text: citation.quote || "Source passage unavailable at this date." }), source]);
+}
+
 function mapClaim(item, company) {
   const incoming = item.subject_id !== company;
   const other = incoming ? item.subject_id : item.other_id;
@@ -309,14 +318,7 @@ function mapClaim(item, company) {
     : el("span", { text: item.member || "Unresolved counterparty" });
   const details = el("details", {}, [el("summary", { text: item.text })]);
   if (!item.citations.length) details.append(el("p", { class: "muted", text: "No passage attached." }));
-  for (const citation of item.citations) {
-    const source = el("small", { text: [citation.form || citation.title, citation.published].filter(Boolean).join(" · ") });
-    if (/^https?:\/\//i.test(citation.url || "")) source.append(" · ", el("a", {
-      href: citation.url, target: "_blank", rel: "noopener noreferrer", text: "Original filing" }));
-    if (citation.quote && !citation.local) source.append(" · Saved excerpt only");
-    details.append(el("blockquote", {}, [
-      el("p", { text: citation.quote || "Source passage unavailable at this date." }), source]));
-  }
+  for (const citation of item.citations) details.append(mapPassage(citation));
   details.append(mapButton("Full feature history · all dates", () => openSeries(item.set, item.subject_id)));
   const units = item.kind === "business_mix" || item.units === "share of revenue" ? "fraction" : item.units;
   const value = item.value === null ? "No quantity given" : shown(item.value, units);
@@ -367,6 +369,12 @@ function renderMap() {
         if (group.length) node.append(el("h2", { text: title }), ...group.map((item) => mapClaim(item, result.id)));
       }
       if (result.more) note("Showing the first 200 relationships.");
+      if (result.excerpts.length) {
+        node.append(el("h2", { text: "Source excerpts" }));
+        for (const excerpt of result.excerpts) {
+          node.append(el("details", {}, [el("summary", { text: excerpt.title }), mapPassage(excerpt)]));
+        }
+      }
     }
   }
   return node;

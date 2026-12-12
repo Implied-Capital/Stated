@@ -90,8 +90,21 @@ class ServerTests(unittest.TestCase):
         for query in ("SWKS", "0000004127", "4127"):
             self.assertEqual(browse("q=" + query)["matches"][0]["id"], subject["id"])
         self.assertEqual(browse("id=" + subject["id"], "2025-10-27")["relationships"], [])
+        self.assertEqual(browse("id=" + subject["id"], "2025-11-06")["excerpts"], [])
         found = browse("id=" + subject["id"])
+        products, = found["excerpts"]
+        self.assertEqual(products["source"], "783e84fe-539b-5003-a7a4-6f6e9c58bd2e")
+        self.assertEqual(products["form"], "10-K")
+        self.assertEqual(products["published"], "2025-11-07T21:08:12Z")
+        self.assertIn("analog and mixed-signal semiconductor products", products["quote"])
+        self.assertNotIn("%", products["quote"])
+        self.assertEqual(browse("id=" + subject["id"], "2025-11-07")["excerpts"], [products])
         with RecordStore(path, as_of=found["date"], read_only=True) as reader:
+            self.assertEqual(reader.read_source_text(products["source"]), products["quote"])
+            source = reader.read(products["source"])
+            self.assertEqual(source.attributes["url"], products["url"])
+            self.assertEqual(source.attributes["original_start_byte"], 12390)
+            self.assertEqual(source.attributes["original_end_byte"], 12815)
             standing = reader.relationships(subject["id"])
             self.assertEqual([item["id"] for item in found["relationships"]], [record.id for record in standing])
         customer, = [item for item in found["relationships"] if item["kind"] == "customer"]
@@ -101,6 +114,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual((quote["form"], quote["published"]), ("10-K", "2025-11-07T21:08:12Z"))
         self.assertTrue(quote["url"].startswith("https://www.sec.gov/Archives/"))
         self.assertEqual(browse("id=" + customer["other_id"])["relationships"], [customer])
+        self.assertEqual(browse("id=" + customer["other_id"])["excerpts"], [])
         self.assertEqual(path.read_bytes(), before)
 
     def test_a_question_is_answered_in_the_background_by_one_session(self):

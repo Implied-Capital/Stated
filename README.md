@@ -33,7 +33,7 @@ stated demo
 
 `stated demo` opens a separate example in `~/Stated-demo`. It reuses that folder on subsequent runs. No downloads, model calls, credentials or skill installation are needed after installing Stated. Open **customer_concentration**, select **Skyworks Solutions**, then open **Apple** under **Members standing**. Check the 67% figure against the 10-K excerpt. It includes direct and indirect sales in fiscal 2025. Open **proposed_acquisitions** to inspect Qorvo and the terms of the proposed deal.
 
-In **Map**, search for Skyworks, select the company and set **As of** to July 9, 2026. Open the customer claim to see the excerpt, or follow Apple to see the same relationship from the other side. Use **Back to company** and change the date to October 27, 2025. The proposed transaction should disappear. The link to full feature history leaves the dated view.
+In **Map**, search for Skyworks, select the company and set **As of** to July 9, 2026. Expand **Products** under **Source excerpts** to read how Skyworks describes its semiconductors. Open the customer claim to see the excerpt, or follow Apple to see the same relationship from the other side. Use **Back to company** and change the date to October 27, 2025. The proposed transaction and the later annual report should disappear. The link to full feature history leaves the dated view.
 
 To compare dates without opening a browser, run the following commands.
 
@@ -43,9 +43,12 @@ db="$HOME/Stated-demo/skyworks.sqlite"
 skyworks=8eea5931-b8a1-5b0d-9709-8fa56333e45a
 stated --db "$db" --as-of 2025-10-27 relationships "$skyworks"
 stated --db "$db" --as-of 2026-07-09 relationships "$skyworks"
+stated --db "$db" --as-of 2026-07-09 source-text 783e84fe-539b-5003-a7a4-6f6e9c58bd2e
 ```
 
-The first read has no relationships in this sample. The second shows Apple and Qorvo. The [October 28 filing](https://www.sec.gov/Archives/edgar/data/4127/000110465925102806/tm2529220d2_8k.htm) gives the terms. The [June 12 filing](https://www.sec.gov/Archives/edgar/data/4127/000110465926073096/tm2613769d1_8k.htm) still describes the merger as proposed. That is the last evidence in the example. These curated readings cover three filing excerpts and omit inferred revenue splits. Each excerpt has its own offsets and retains the original Markdown byte range and hash. The excerpts come from Skyworks filings via [Stated's base](https://statedlabs.com/data/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for the compilation).
+The first read has no relationships in this sample. The second shows Apple and Qorvo. The [October 28 filing](https://www.sec.gov/Archives/edgar/data/4127/000110465925102806/tm2529220d2_8k.htm) gives the terms. The [June 12 filing](https://www.sec.gov/Archives/edgar/data/4127/000110465926073096/tm2613769d1_8k.htm) still describes the merger as proposed. That is the last evidence in the example.
+
+The last command prints the product description in Item 1 of the [November 7 annual report](https://www.sec.gov/Archives/edgar/data/4127/000000412725000085/swks-20251003.htm). The passage gives no revenue split. Each of the five excerpts from these three filings retains its original Markdown byte range and document hash. They come from [Stated's base](https://statedlabs.com/data/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for the compilation). If a previous demo version occupies the default folder, run `stated demo --folder ~/Stated-demo-2` and use that folder for the commands above.
 
 ### Start your research folder
 

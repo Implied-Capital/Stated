@@ -40,6 +40,19 @@
       "original_end_byte": 4871,
       "excerpt": "At the effective time of the First Merger (the “Effective Time”), each share of Common Stock, par value $0.0001 per share, of Qorvo (“Qorvo Common Stock”) outstanding immediately prior to the Effective Time (subject to certain exceptions, including shares of Qorvo Common Stock owned by stockholders of Qorvo who have not voted in favor of the adoption of the Merger Agreement and have properly exercised appraisal rights in accordance with Section 262 of the General Corporation Law of the State of Delaware (the “DGCL”)) will be converted into the right to receive (i) 0.960 (the “Exchange Ratio”) shares of Skyworks Common Stock, without interest, and (ii) $32.50 in cash, without interest (the “Per Share Cash Amount”), subject to applicable withholding taxes (the foregoing clauses (i) and (ii), collectively, the “Merger Consideration”)."
     },
+    "products": {
+      "tickers": ["SWKS"],
+      "excerpt_title": "Products · Item 1, Business",
+      "accession": "0000004127-25-000085",
+      "published": "2025-11-07T21:08:12Z",
+      "form": "10-K",
+      "url": "https://www.sec.gov/Archives/edgar/data/4127/000000412725000085/swks-20251003.htm",
+      "original_id": "19eedf72-f524-5204-a396-a4b64becc785",
+      "original_sha256": "0cb09e451bbe7bd2840e09ce5510d545913d4cf49b4b557bbd8aaedef269fb29",
+      "original_start_byte": 12390,
+      "original_end_byte": 12815,
+      "excerpt": "Skyworks Solutions, Inc., together with its consolidated subsidiaries (“Skyworks” or the “Company”), is a leading developer, manufacturer and provider of analog and mixed-signal semiconductor products and solutions for numerous applications, including aerospace, automotive, broadband, cellular infrastructure, connected home, defense, entertainment and gaming, industrial, medical, smartphone, tablet, and wearables."
+    },
     "annual": {
       "tickers": ["SWKS"],
       "accession": "0000004127-25-000085",

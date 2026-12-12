@@ -64,6 +64,26 @@ def _evidence(store, citation):
             "form": attrs.get("form"), "published": attrs.get("published"), "url": attrs.get("url")}
 
 
+def _excerpts(store, identity):
+    """Short, titled, local passages filed about this company, independent of any feature."""
+    rows = store._db.execute(
+        f"""SELECT f.id, f.attributes, c.text_utf8
+            FROM links a JOIN records f ON a.from_key = f.record_key
+            JOIN source_content c ON c.source_key = f.record_key
+            WHERE a.relation = 'about' AND a.to_key = ? AND f.kind = 'Source'
+              AND json_type(f.attributes, '$.excerpt_title') = 'text'
+              AND length(c.text_utf8) <= 4096 AND {store._seen('a', link=True)}
+            ORDER BY json_extract(f.attributes, '$.published') DESC, f.id LIMIT 20""",
+        (store._record_key(identity),))
+    excerpts = []
+    for source, encoded, passage in rows:
+        attrs = json.loads(encoded)
+        excerpts.append({"source": source, "title": attrs["excerpt_title"], "quote": passage.decode(),
+                         "published": attrs.get("published"), "form": attrs.get("form"),
+                         "url": attrs.get("url"), "local": True})
+    return excerpts
+
+
 def browse(path, date, query="", identity=""):
     with RecordStore(path, as_of=_day(date, "date"), read_only=True) as store:
         attached = any(layer.name == "map" and not layer.writable for layer in store.layers())
@@ -87,4 +107,5 @@ def browse(path, date, query="", identity=""):
                     coverage.append({"feature": definition.key, "date": head.as_of, "value": head.attributes["value"],
                                      "units": definition.units})
         return result | {"id": entity.id, "name": entity.text, "cik": entity.attributes.get("cik"),
-                         "relationships": items, "coverage": coverage, "more": len(rows) > 200}
+                         "relationships": items, "coverage": coverage, "more": len(rows) > 200,
+                         "excerpts": _excerpts(store, entity.id)}

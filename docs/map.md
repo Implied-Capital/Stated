@@ -6,6 +6,8 @@ Search by company name, CIK or ticker. Tickers are labels on the latest visible 
 
 The selected date limits the evidence shown. A reading can be older than that date, and a missing relationship does not establish its absence. In the demo the last cited status for Qorvo is June 12, 2026. The example omits the homepage's 75/25 business split. The stored risk run and published business mix give different allocations, and the filing describes products without disclosing that breakdown.
 
+**Source excerpts** shows short passages independently of feature readings. In the demo, open Products to read Item 1 of the November 7, 2025 annual report. A loader can include a passage as a local Source of up to 4,096 UTF-8 bytes with an `excerpt_title` attribute and an `about` link to the company. The view shows the latest 20 eligible passages. Both the Source and its link must be visible at the cutoff.
+
 ## Try the two disclosure definitions
 
 The offline demo holds three curated readings for one issuer, each with a verified passage. It has no ongoing feed. If you have an older demo, use `stated demo --folder ~/Stated-demo-2` to keep both versions.
