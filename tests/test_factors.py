@@ -183,3 +183,43 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(trial["failed_days"], 3)
         self.assertEqual(trial["error"], "no estimable days")
         self.assertEqual(len(json.loads((report / "diagnostics.json").read_text())), 3)
+
+    def test_risk_panel_uses_dated_industry_and_style_inputs(self):
+        from stated.risk.panel import panel
+        options = self.inputs | {"returns": self.outcomes(time="21:00:00")}
+        assignments = {"industry_a": self.control, "industry_b": self.series("other", [1-i for i in self.sector])}
+        styles = {"size": self.weight}
+        dataset = panel(self.db, industries=assignments, styles=styles, **options)
+        self.assertEqual(dataset.blocks, ("market", "industry", "industry", "style"))
+        self.assertEqual(dataset.factors, ("market", "industry:industry_a", "industry:industry_b", "style:size"))
+        first, second = dataset.sessions[:2]
+        self.assertEqual((len(first.securities), len(second.securities)), (20, 19))
+        self.assertEqual(second.diagnostics["excluded"], {"S0": "not_tradable"})
+        np.testing.assert_array_equal(first.exposures[:, 1:3].sum(axis=1), np.ones(20))
+        self.assertAlmostEqual(first.exposures[:, 3].mean(), 0)
+        self.assertAlmostEqual(first.exposures[:, 3].std(), 1)
+        reader = first.diagnostics["readings"]["industry:industry_a"]["S1"]
+        self.assertEqual(self.db.read(reader).attributes["value"], 1)
+        forecasts = list(dataset.forecasts())
+        self.assertEqual(forecasts[2].diagnostics["returns_used"], 20)
+        self.assertEqual(forecasts[4].diagnostics["returns_used"], 18)
+        self.assertEqual(len(forecasts), 8)
+        # The last close still has a forecast despite having only three new returns.
+        self.assertEqual(forecasts[-1].diagnostics["missing_or_late"], 17)
+        inputs = options | {"returns": self.outcomes(shock=0.1, time="21:00:00"), "membership": self.members(exits=True)}
+        later = panel(self.db, industries=assignments, styles=styles, **inputs)
+        self.assertEqual(next(later.forecasts()).export(), forecasts[0].export())
+
+    def test_risk_panel_reports_unknown_industries_and_excludes_late_prices(self):
+        from stated.risk.panel import panel
+        missing = replace(self.control, identity="no_match")
+        dataset = panel(self.db, industries={"unknown": missing}, styles={"size": missing}, **self.inputs)
+        forecasts = list(dataset.forecasts())
+        self.assertEqual(forecasts[-1].diagnostics["updates"], 0)
+        self.assertEqual(len(forecasts[0].diagnostics["unclassified"]), 20)
+        self.assertEqual(forecasts[0].diagnostics["missing"]["style:size"]["S2"], "unmatched_identity")
+        np.testing.assert_array_equal(forecasts[0].exposures[:, 1:], np.zeros((20, 2)))
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            panel(self.db, industries={"first": self.control, "second": self.control}, styles={}, **self.inputs)
+        with self.assertRaisesRegex(ValueError, "outside"):
+            panel(self.db, industries={"invalid": self.weight}, styles={}, **self.inputs)

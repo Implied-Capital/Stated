@@ -86,3 +86,46 @@ With fewer than 20 known peers, a new security starts at 2% daily
 volatility. Otherwise it starts from the median variance among known
 members. Log variances revert toward their long-run levels over the
 forecast path. These are initial settings for evaluation.
+
+## Supply a conventional panel
+
+Use the [trading closes and security mappings](examples/tables/README.md#select-securities-before-a-close)
+and [dated features](factors.md#measure-exposure-before-the-close) for each
+industry and style. This example uses the example table's two sector labels
+as coarse industries. All inputs can come from user tables without a map.
+
+```python
+from stated.exposures import ExposureSpec
+from stated.risk.panel import panel
+
+groups = {
+    "industrial": ExposureSpec("sector", identity="issuer_id", category="industrial", reference="consumer"),
+    "consumer": ExposureSpec("sector", identity="issuer_id", category="consumer", reference="industrial"),
+}
+size = ExposureSpec("size_z", identity="security_id", by="security_id")
+inputs = panel(db, calendar=calendar_id, membership=membership_id,
+               tradability=tradability_id, returns=returns_id, convention="total_simple_usd",
+               industries=groups, styles={"size": size})
+for forecast in inputs.forecasts():
+    print(forecast.close, forecast.horizon, forecast.diagnostics["updates"])
+```
+
+The market column is one. Industries take dated indicators or fractions
+of revenue. For the latter use a separate business mix member per line,
+as in the [wireless example](factors.md). A total over 100.5% fails the
+check. Unallocated share stays unallocated. Any retained classifications
+are fixed by the declarations in `industries`, including the order.
+To compare the two approaches, build a second panel with the same
+calendar, membership, flags, returns and styles.
+
+Styles are centered and divided by the population standard deviation
+across covered listings at that close. A constant style gives zero loading.
+For a missing style or industry the model omits that loading, recording
+the affected listing and reason in `diagnostics["missing"]`. The export
+also gives excluded listings, unclassified securities, issuer mapping
+and the IDs of feature readings used. Effects on risk are estimated from
+past observations. An unclassified listing still has market and specific risk.
+
+Use the same convention for every session. Verify `updates` before evaluating
+the model. The small table example uses a retrospective returns release,
+so those prices cannot train the earlier forecasts.
