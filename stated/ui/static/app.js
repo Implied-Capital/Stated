@@ -712,18 +712,34 @@ function renderFactors() {
         " test · mean squared error " + split.baseline_error.toPrecision(3) + " → " + split.augmented_error.toPrecision(3))]);
     }
     node.append(trialTable(["Validation", "Result"], outcomes));
+    const paired = checks.reread;
+    if (paired.original_used != null) {
+      note(paired.matched + " of " + paired.original_used + " original observations matched · " +
+        paired.absent + " absent · " + paired.unknown + " without an exposure.");
+    }
+    if (paired.original && paired.reread) {
+      node.append(trialTable(["Matched sample", "Factor return", "Added R²", "Failure"],
+        [["Original", paired.original], ["Independent reread", paired.reread]].map(([label, fit]) =>
+          [label, percent(fit.factor_return), percent(fit.incremental_r2), fit.failure])));
+    }
   }
   node.append(el("details", { class: "earlier" }, [el("summary", { text: "Controls, missing inputs and validation" }),
     el("pre", { class: "scroll", text: JSON.stringify(day, null, 2) })]));
   const evidence = el("div", { class: "evidence" });
-  node.append(evidence, trialTable(["Security", "Exposure", "Available UTC", "Weight", "Return", "Reading"],
+  const headers = ["Security", "Exposure", "Available UTC", "Weight", "Return", "Reading"];
+  if (report.reread) headers.push("Reread", "Evidence");
+  node.append(evidence, trialTable(headers,
     trials.rows.map(row => [row.security_id, row.exposure ? Number(row.exposure).toPrecision(5) : row.reason,
       row.available || null, row.weight || null,
       row.return ? percent(Number(row.return)) : null,
       row.reading_id ? mapButton(row.reading_date, async () => {
         await openRecord(evidence, row.member_id || row.reading_id, [], day.decision_date);
         evidence.scrollIntoView({ block: "nearest" });
-      }) : null])));
+      }) : null, ...(report.reread ? [row.reread_exposure || row.reread_reason || null,
+        row.reread_id ? mapButton("Reread", async () => {
+          await openRecord(evidence, row.reread_id, [], day.decision_date);
+          evidence.scrollIntoView({ block: "nearest" });
+        }) : null] : [])])));
   return node;
 }
 

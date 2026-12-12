@@ -267,3 +267,16 @@ and a fresh harness request with tools disabled. Estimate one request for
 each new document and feature due, plus up to one answer retry. Provider
 charges or plan usage depend on the harness. Compare the new definition
 on the same names and dates with `reread`. Report missing and failed fits.
+
+The matched comparison starts from observations used by the original
+estimate. `absent` counts listings with no row in the other sample.
+`unknown` counts rows present without a numeric exposure. Along with
+`matched`, they sum to `original_used`. For example, if 20 observations
+were used, one listing was missing and one had an unknown reading, both
+fits use the same 18 observations. Never replace those gaps with zero.
+The Factors view shows both fitted returns, incremental R² and failures.
+Open either reading for the supporting evidence. The CSV holds separate
+columns for the second exposure, reason, record ID and availability time.
+The comparison cannot establish that the definitions were designed or
+read independently. Keep the masking rules and selection criteria alongside
+the experiment.
