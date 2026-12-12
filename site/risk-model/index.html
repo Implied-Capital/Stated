@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Forecast volatility and covariance with Stated, inspect the parts of a stock’s return and explore 31 snapshots from a stored research run.">
+<meta name="description" content="Forecast volatility and covariance with Stated. See a stock’s return split into six pieces on five real days, how the forecast sizes held up, and 31 snapshots of a map from a stored research run.">
 <title>Risk model · Stated</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -196,17 +196,54 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
 .stats div:first-child { border-left: 0; }
 .stats dt { font: 11.5px var(--mono); color: var(--faint); }
 .stats dd { margin: 4px 0 0; font: 500 1.0625rem var(--mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.split { list-style: none; margin: 0; padding: 6px 20px; }
-.split li { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 4em; gap: 2px 14px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--win-rule); }
+/* One stock on one day (the #days card): the return in six pieces, each a bar from zero over a band that is the
+   size the forecast expected of it, then how the stock's forecast variance divided the evening before. */
+.days { min-height: 560px; }
+.days .tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 20px 0; }
+.days .tabs button { appearance: none; border: 0; cursor: pointer; padding: 6px 12px; border-radius: 999px; background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--win-rule); font: 0.8125rem var(--sans); }
+.days .tabs button:hover { color: var(--fg); }
+.days .tabs button[aria-pressed="true"] { background: var(--fg); color: var(--bg); box-shadow: none; }
+.days .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.days .who { padding: 18px 20px 0; font-size: 1.0625rem; color: var(--fg); }
+.days .who b { font: 500 12.5px var(--mono); color: var(--accent); margin-right: 10px; }
+.days .who span { color: var(--muted); }
+.days .says { margin: 6px 0 0; padding: 0 20px 16px; font-size: 0.9375rem; }
+.days blockquote { margin: -6px 20px 16px; padding-left: 12px; border-left: 2px solid var(--win-rule); color: var(--muted); font-size: 0.8125rem; line-height: 1.5; }
+.days .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.split { list-style: none; margin: 0; padding: 6px 20px; border-top: 1px solid var(--win-rule); }
+.split li { display: grid; grid-template-columns: 88px minmax(0, 1fr) 58px 58px; gap: 2px 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--win-rule); }
 .split li:last-child { border-bottom: 0; }
+.split li.cols { padding: 8px 0 6px; font: 11.5px var(--mono); color: var(--faint); }
+.split li.cols span { text-align: right; }
 .split .k { font-size: 0.9375rem; }
 .split .bar { position: relative; height: 8px; }
-.split .bar::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; border-left: 1px solid var(--win-rule); }
-.split .bar i { position: absolute; top: 0; bottom: 0; right: 50%; width: calc(var(--w) * 50%); border-radius: 4px 0 0 4px; background: var(--down-ink); opacity: 0.75; }
+.split .bar::before { content: ""; position: absolute; left: 50%; top: -5px; bottom: -5px; border-left: 1px solid var(--faint); }
+.split .bar u { position: absolute; top: -4px; bottom: -4px; left: calc(50% - var(--e) * 50%); width: calc(var(--e) * 100%); border-radius: 3px; background: var(--band); }
+.split .bar i { position: absolute; top: 0; bottom: 0; right: 50%; width: calc(var(--w) * 50%); min-width: 1px; border-radius: 4px 0 0 4px; background: var(--down-ink); }
 .split .bar i.up { right: auto; left: 50%; border-radius: 0 4px 4px 0; background: var(--accent); }
-.split .n { text-align: right; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
-.split .why { grid-column: 2 / -1; font: 11.5px var(--mono); color: var(--faint); }
-.split li.none .k { color: var(--accent); }
+.split .n, .split .e { text-align: right; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
+.split .e { color: var(--faint); }
+.split .why { grid-column: 1 / -1; font: 11.5px var(--mono); color: var(--faint); }
+.days .divide { padding: 16px 20px 18px; border-top: 1px solid var(--win-rule); }
+.days .divide h4 { margin: 0 0 12px; font-size: 0.875rem; font-weight: 500; }
+@media (max-width: 520px) {
+  .split li { grid-template-columns: 68px minmax(0, 1fr) 50px 54px; gap: 2px 8px; }
+  .split .k { font-size: 0.875rem; }
+  .split .n, .split .e { font-size: 11.5px; }
+}
+/* Whether the sizes were right (#sized): each ratio as a number and as a bar from one. */
+.sized table { table-layout: fixed; }
+.sized th:first-child { width: 7.4em; }
+.sized th:nth-child(2) { width: 3.8em; }
+.sized th:last-child { white-space: normal; }
+.sized td:nth-child(2) { font: 0.875rem var(--mono); font-variant-numeric: tabular-nums; color: var(--fg); }
+.sized td:last-child { vertical-align: middle; }
+.sized .dev { position: relative; height: 8px; }
+.sized .dev::before { content: ""; position: absolute; left: 50%; top: -5px; bottom: -5px; border-left: 1px solid var(--faint); }
+.sized .dev i { position: absolute; top: 0; bottom: 0; left: 50%; width: calc(var(--w) * 50%); min-width: 1px; border-radius: 0 4px 4px 0; background: var(--muted); }
+.sized .dev i.under { left: auto; right: 50%; border-radius: 4px 0 0 4px; }
+.sized .ends { display: flex; justify-content: space-between; gap: 8px; font: 11.5px var(--mono); color: var(--faint); }
+@media (max-width: 620px) { .sized .ends span:nth-child(2) { display: none; } }
 .feature-top .facts { margin-top: 32px; }
 .steps { margin: 14px 0 0; padding-left: 1.3em; }
 .steps li { padding-left: 4px; }
@@ -230,7 +267,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     </div>
   </nav>
   <h1>Risk model</h1>
-  <p class="lede">Forecast volatility and how stocks move together over one or 21 trading days. Then see how the model accounts for each stock’s return. The example card uses invented figures. The interactive map shows a separate research run.</p>
+  <p class="lede">Forecast volatility and how stocks move together over one or 21 trading days. Then see how the model accounts for each stock’s return. The example days, the check of forecast sizes and the interactive map all come from one stored research run.</p>
 </header>
 
 <section class="part" id="model">
@@ -239,7 +276,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <div>
         <span class="feature-key">One stock, one day</span>
         <h2>Every return, split into six pieces</h2>
-        <p class="feature-says">See how much of a stock’s daily move the model attributes to the market, industry, style, peers, the company itself and other shared movement. Compare each piece with the variance forecast at the previous close.</p>
+        <p class="feature-says">See how much of a stock’s daily move the model attributes to the market, industry, style, peers, the company itself and other shared movement. Compare each piece with the variance forecast at the previous close. The five days shown are real ones from the stored research run, each chosen to show a different thing the split can say.</p>
         <dl class="facts">
           <dt>forecasts</dt><dd>The covariance of every stock in your universe</dd>
           <dt>horizons</dt><dd>The next trading day and the next 21</dd>
@@ -247,18 +284,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
           <dt>you bring</dt><dd>Your universe by date, and daily returns</dd>
         </dl>
       </div>
-      <div class="card" role="img" aria-label="Illustrative: one stock's return on one day, minus 4.2 percent, split into market, industry, style, peers, own and unnamed pieces that add up to the return">
-      <div class="card-head"><span><b>OSTV</b>2024-08-06 · return −4.2%</span><span>Illustrative</span></div>
-      <ul class="split">
-        <li><span class="k">Market</span><span class="bar"><i style="--w:.3"></i></span><span class="n">−0.6</span></li>
-        <li><span class="k">Industry</span><span class="bar"><i style="--w:.45"></i></span><span class="n">−0.9</span><span class="why">Industrial machinery</span></li>
-        <li><span class="k">Style</span><span class="bar"><i class="up" style="--w:.1"></i></span><span class="n">+0.2</span></li>
-        <li><span class="k">Peers</span><span class="bar"><i style="--w:.7"></i></span><span class="n">−1.4</span><span class="why">Halden Energy, 14% of revenue, cut its capital budget</span></li>
-        <li><span class="k">Own</span><span class="bar"><i style="--w:.65"></i></span><span class="n">−1.3</span><span class="why">Results day: forecast variance 6× a normal day</span></li>
-        <li class="none"><span class="k">Unnamed</span><span class="bar"><i style="--w:.1"></i></span><span class="n">−0.2</span><span class="why">Not explained by anything above</span></li>
-      </ul>
-      <div class="card-foot">Six pieces, each with the variance forecast the evening before. They add up to the return.</div>
-    </div>
+      <div class="card days rk" id="days" aria-live="polite"></div>
     </div>
 
     <details open id="map">
@@ -287,14 +313,16 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
             <tr><td>Unnamed</td><td>Movement shared with other stocks that none of the above explains.</td></tr>
           </tbody>
         </table></div>
-        <p>The six contributions should sum to the observed return. They describe statistical relationships and cannot establish what caused the move.</p>
+        <p>The six contributions should sum to the observed return. They describe statistical relationships and cannot establish what caused the move. On the example days, a caption names another company only where the stored run records the fact: that the company reported results that day, how its stock moved, and the link or pending deal between the two.</p>
       </div>
     </details>
 
-    <details id="scored">
+    <details open id="scored">
       <summary>How the forecast is scored</summary>
       <div class="folded">
-        <p>Stated saves forecasts before scoring them against later returns. Compare two models on the same dates, securities and portfolios. The snapshots below show forecasts only. They do not establish better performance.</p>
+        <p>Stated saves forecasts before scoring them against later returns. Compare two models on the same dates, securities and portfolios.</p>
+        <h3>Whether the sizes were right</h3>
+        <div id="sized" class="sized"></div>
       </div>
     </details>
 
@@ -321,6 +349,18 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <h3>Point in time</h3>
       <div>
         <p>The model uses returns through the forecast close and only evidence available by that close. A filing released after the close must wait for a later forecast.</p>
+      </div>
+    </div>
+
+    <div class="row" id="divides">
+      <h3>How risk divides</h3>
+      <div>
+        <p>Select a company on the map to see how its forecast variance divides between the market, its industry, style, unnamed shared movement, and what is left to the company and the companies it is linked to. Three things help in reading the bar.</p>
+        <ul>
+          <li><strong>It is the forecast for one day.</strong> The bar divides the variance forecast for the next trading day after the map’s date, the same kind of forecast the example days are set against. If the company reports results that day, the jump expected on them is counted in peers and own, and the panel says how large it is.</li>
+          <li><strong>A share can be below zero.</strong> A part’s share is its covariance with the stock’s whole return. A part that is forecast to move against the rest of the return takes away from the total, so its share is negative. It is drawn hatched, to the left of the line that marks zero, and the shares still add up to 100%.</li>
+          <li><strong>Peers and own are one share before the day.</strong> The forecast holds a company’s specific risk whole, including what it shares with linked companies. Only when returns arrive does the split give peers what the linked companies’ returns explain and leave as own what no other stock’s return explains. So this share is larger than the own piece of a return, and it is a different figure from the 21-day one the map’s links are drawn from.</li>
+        </ul>
       </div>
     </div>
 
@@ -369,5 +409,60 @@ function unfold() { var el = location.hash && document.getElementById(location.h
 addEventListener("hashchange", unfold); unfold();
 </script>
 <script src="../risk-map.js" defer></script>
+<script>
+// The example days and the check of forecast sizes. Every number is read from ledger.json, which risk_ledger.py
+// writes from the stored research run. Nothing is computed here beyond formatting.
+addEventListener("DOMContentLoaded", function () {
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var NAMES = ["Market", "Industry", "Style", "Unnamed", "Peers", "Own"], KEYS = ["market", "industry", "style", "unnamed", "peers", "own"];
+  var ORDER = [0, 1, 2, 4, 5, 3]; // as the six pieces are listed below: the named ones, then what is left
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var day = function (d) { return MONTHS[+d.slice(5, 7) - 1] + " " + +d.slice(8, 10) + ", " + d.slice(0, 4); };
+  var signed = function (v) { return (v < 0 ? "−" : "+") + (Math.abs(v) / 100).toFixed(2); };
+  var size = function (v) { return "±" + (v / 100).toFixed(2); };
+  var days = document.getElementById("days"), sized = document.getElementById("sized");
+
+  function showDay(all, n) {
+    var d = all[n], top = Math.max.apply(null, d.pieces.map(Math.abs).concat(d.sd));
+    days.innerHTML = '<div class="tabs" role="group" aria-label="Example days">' + all.map(function (x, k) {
+        return '<button type="button" aria-pressed="' + (k === n) + '" data-n="' + k + '">' + esc(x.tab) + "</button>"; }).join("") + "</div>" +
+      '<div class="who"><b>' + esc(d.ticker) + "</b>" + esc(d.name) + " <span>· " + day(d.date) + "</span></div>" +
+      '<p class="says">' + esc(d.says) + "</p>" + (d.quote ? "<blockquote>" + esc(d.quote) + "</blockquote>" : "") +
+      '<dl class="stats"><div><dt>return</dt><dd>' + signed(d.ret) + "%</dd></div><div><dt>size the forecast expected</dt><dd>" + size(d.total_sd) + "%</dd></div></dl>" +
+      '<ul class="split"><li class="cols"><span></span><span></span><span>piece</span><span>expected</span></li>' + ORDER.map(function (p) {
+        var v = d.pieces[p], why = d.why[KEYS[p]];
+        return '<li><span class="k">' + NAMES[p] + '</span><span class="bar"><u style="--e:' + (d.sd[p] / top).toFixed(4) + '"></u><i' + (v > 0 ? ' class="up"' : "") + ' style="--w:' + (Math.abs(v) / top).toFixed(4) + '"></i></span>' +
+          '<span class="n">' + signed(v) + '</span><span class="e">' + size(d.sd[p]) + "</span>" + (why ? '<span class="why">' + esc(why) + "</span>" : "") + "</li>";
+      }).join("") + "</ul>" +
+      '<div class="divide"><h4>How its forecast variance divided the evening before</h4>' + window.RiskParts.bar(d.risk.slice(0, 5), d.risk[5]) + "</div>" +
+      '<div class="card-foot">In percent. The six pieces add up to the return. Expected is one standard deviation of the piece, forecast the evening before; the band behind each bar shows it.</div>';
+    Array.prototype.forEach.call(days.querySelectorAll(".tabs button"), function (b) {
+      b.onclick = function () { showDay(all, +b.dataset.n); days.querySelector('[aria-pressed="true"]').focus(); };
+    });
+  }
+
+  function showSized(z) {
+    var rows = ORDER.map(function (p) { return KEYS[p]; }).concat("whole"), far = KEYS.slice().sort(function (a, b) { return Math.abs(z.ratio[b] - 100) - Math.abs(z.ratio[a] - 100); });
+    var two = function (v) { return (v / 100).toFixed(2); }, tenth = function (v) { return (v / 10).toFixed(1) + "%"; };
+    sized.innerHTML = "<p>For every stock and day, the stored run fixed a variance for each piece the evening before. Dividing what the pieces then did by what was forecast gives one number for each: one means the piece was as large as forecast, more than one that it moved more. These are the figures from " +
+      day(z.from) + " to " + day(z.to) + ", the years after the ones the run’s settings were chosen on.</p>" +
+      '<div class="table"><table><thead><tr><th>Piece</th><th>Ratio</th><th><div class="ends"><span>0.80</span><span>realized ÷ forecast variance</span><span>1.20</span></div></th></tr></thead><tbody>' +
+      rows.map(function (k) {
+        var v = z.ratio[k], w = Math.min(1, Math.abs(v - 100) / 20);
+        return "<tr><td>" + (k === "whole" ? "Whole return" : NAMES[KEYS.indexOf(k)]) + "</td><td>" + two(v) + '</td><td><div class="dev"><i' + (v < 100 ? ' class="under"' : "") + ' style="--w:' + w.toFixed(3) + '"></i></div></td></tr>';
+      }).join("") + "</tbody></table></div>" +
+      "<p>The two furthest from one are " + far[0] + " at " + two(z.ratio[far[0]]) + " and " + far[1] + " at " + two(z.ratio[far[1]]) + ". A stock’s own piece fell beyond two standard deviations on " + tenth(z.beyond) +
+      " of days, where a normal distribution gives " + tenth(z.normal) + ".</p>" +
+      "<p>This checks the sizes of one run’s forecasts. It does not compare the run with another model, and the map’s snapshots below show forecasts only.</p>";
+  }
+
+  fetch("ledger.json").then(function (r) { if (!r.ok) throw new Error("ledger.json"); return r.json(); }).then(function (data) {
+    showDay(data.days, 0); showSized(data.sized);
+  }).catch(function () {
+    days.innerHTML = '<p class="says" style="padding-top:20px">The example days could not be loaded. Reload the page to try again.</p>';
+    sized.innerHTML = "<p>The figures could not be loaded. Reload the page to try again.</p>";
+  });
+});
+</script>
 </body>
 </html>

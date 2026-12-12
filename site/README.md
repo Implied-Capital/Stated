@@ -16,7 +16,25 @@ The Skyworks card links the product description and customer concentration to th
 
 `search/index.html` is the Search page, at `/search/`: the open search API of the base layer's service. Its example is a real question asked of the service as of two dates, with one sentence from each passage shown; redo it from the service if the example is changed.
 
-The Factors and Risk pages describe the local tools. Their example cards use invented figures. The risk map on the home and Risk pages shows a stored run with 31 dates from July 1, 2019 through November 27, 2026. The original market inputs and model state are outside this checkout. The existing snapshots are preserved for inspection. None of those 31 forecasts can be reproduced from the public code alone.
+The Factors and Risk pages describe the local tools. The Factors page's example cards use invented figures, and so does the card on the home page that splits one stock's return. The risk map on the home and Risk pages shows a stored run with 31 dates from July 1, 2019 through November 27, 2026. The original market inputs and model state are outside this checkout. The existing snapshots are preserved for inspection. None of those 31 forecasts can be reproduced from the public code alone.
+
+On the Risk model page, three more things are real, and all three come from the same stored run as the map. Everything else on the page is description.
+
+- **The example days** in the card at the top: one stock's return on one day in six pieces that add up to it, the size the forecast expected of each piece, and how the stock's forecast variance divided the evening before. There are five, each chosen to show a different thing: JPMorgan Chase on April 9, 2025 (the market), U.S. Bancorp on March 13, 2023 (the industry), Tesla on October 24, 2024 (its own results), Dollar Tree on June 1, 2023 (a peer's results) and Discover on January 22, 2025 (a pending deal). A caption names another company only where the run records the fact.
+- **Whether the sizes were right**, under "How the forecast is scored": realized over forecast variance for each piece and for the whole return, and how often a stock's own piece fell beyond two standard deviations, from January 3, 2023 through November 30, 2026. Those are the years after the ones the run's settings were chosen on. All seven ratios are shown, including the two furthest from one.
+- **How a company's risk divides**, in the map's panel when a company is selected, on both pages that carry the map: its variance forecast for the next trading day, divided between the market, industry, style, unnamed shared movement, and what is left to the company and its peers. The row "How risk divides" on the Risk model page says how to read it.
+
+### The figures from the stored run
+
+`risk_ledger.py` writes all three, and its docstring says what each file holds. The risk model that made the run is private and is not part of this repository. The script imports that model's own reader when it runs, so it needs a checkout of the model and that checkout's Python:
+
+```sh
+RISK_MODEL/.venv/bin/python site/risk_ledger.py RISK_MODEL
+```
+
+It writes `risk-model/ledger.json` (the example days and the check of sizes) and one `risk-map/risk-DATE.json` beside each date of the map. It first checks that the site's map has the same dates and companies as the run, that each day's six pieces add up to the stock's return, and that what a caption says of another company is what the run records. To change an example day, edit `DAYS` in the script and run it again. Keep the run's forecast for every stock and day out of this repository: only the days in `DAYS` and the shares on the map's own dates are published.
+
+Three choices are built into the shares, and the page states them. The bar divides a one-day forecast, so when a company reports results on that day the jump expected on them is counted in the last share, and the panel says how large it is. A share can be below zero, because a part's share is its covariance with the whole return; it is drawn hatched, to the left of zero. And the last share is "peers and own" together, since the forecast holds a company's specific risk whole before the day. That is why the panel no longer shows the map's own figure for the share of risk specific to a company beside it: the two are different quantities, and a map without the shares still shows the map's figure.
 
 ### Build a separate example
 
@@ -31,4 +49,4 @@ diff -r simulated-market/risk-map local-map
 
 The last command should give no output. Both exports use the same generator in Stated. No external ledger or agent is required. Choose a fresh directory outside the website. Keep private reports, source material and generated files out of version control.
 
-The browser reads `index.json` for dates and company labels. A date file holds nodes with company index, two positions in thousandths, capitalization in billions, annual volatility in thousandths and own variance share in hundredths. Links use local node indices, then five contributions and overlap in hundredths, then a shared line count. A deal names two node indices, buyer, target and excerpt. Each of 16 `mix-NN.json` shards uses company index modulo 16 and groups dated lines with whole percentages and excerpts. The [example notes](../docs/examples/risk/#local-map-files) describe how the new model computes these fields.
+The browser reads `index.json` for dates and company labels. A date file holds nodes with company index, two positions in thousandths, capitalization in billions, annual volatility in thousandths and own variance share in hundredths. Links use local node indices, then five contributions and overlap in hundredths, then a shared line count. A deal names two node indices, buyer, target and excerpt. Each of 16 `mix-NN.json` shards uses company index modulo 16 and groups dated lines with whole percentages and excerpts. An optional `risk-DATE.json` beside a date file names the trading day its forecast is for and holds, for each node in the date file's order, five whole percentages that add up to 100 (market, industry, style, unnamed, peers and own), with the jump expected on results as a sixth when the company reports that day. The local exporter does not write it. The [example notes](../docs/examples/risk/#local-map-files) describe how the new model computes these fields.

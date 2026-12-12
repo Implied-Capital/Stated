@@ -1,6 +1,7 @@
 /* The risk map: which companies the risk model's forecast ties together on a date, and what names each tie.
-   It fills every <div class="rm" data-src="risk-map/">. The files it reads are written by risk_map.py; nothing
-   here is invented or estimated in the page. data-rows sets how many rows the lists show. */
+   It fills every <div class="rm" data-src="risk-map/">. Nothing here is invented or estimated in the page: it
+   draws the files of a map, and beside each date's map the optional risk-DATE.json that risk_ledger.py writes,
+   which says how each company's forecast variance divides. data-rows sets how many rows the lists show. */
 (function () {
   "use strict";
   var PARTS = ["industry", "style", "mix", "deal", "unnamed"];
@@ -9,6 +10,24 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var pretty = function (s) { s = String(s).replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
   var day = function (d) { return MONTHS[+d.slice(5, 7) - 1] + " " + +d.slice(8, 10) + ", " + d.slice(0, 4); };
+
+  // How a stock's forecast variance divides, as one bar with every part's number in a key under it. `five` are
+  // whole percentages in the order of RISK. The last is what is left to the company and the companies it is
+  // linked to. `results`, when given, is the jump expected on a scheduled release, drawn as a part of its own.
+  // A part below zero is hatched and sits to the left of the line that marks zero.
+  var RISK = [["market", "Market"], ["industry", "Industry"], ["style", "Style"], ["unnamed", "Unnamed"], ["own", "Peers and own"]];
+  var pct = function (v) { return (v < 0 ? "−" : "") + Math.abs(v) + "%"; };
+  function riskBar(five, results) {
+    var parts = RISK.map(function (p, n) { return { color: p[0], name: p[1], v: five[n], cls: five[n] < 0 ? "neg" : "" }; });
+    if (results) parts.push({ color: "own", name: "Results", v: results, cls: "results" });
+    var paint = function (p) { return 'class="' + p.cls + '" style="background-color:var(--rm-' + p.color + ')'; };
+    var seg = function (p) { return "<i " + paint(p) + ";flex:" + Math.abs(p.v) + ' 1 0" title="' + p.name + " " + pct(p.v) + '"></i>'; };
+    var below = parts.filter(function (p) { return p.v < 0; }), above = parts.filter(function (p) { return p.v > 0; });
+    var said = parts.map(function (p) { return p.name + " " + pct(p.v); }).join(", ");
+    return '<div class="rk"><div class="rk-bar" role="img" aria-label="' + said + '">' + below.map(seg).join("") + (below.length ? '<i class="zero"></i>' : "") + above.map(seg).join("") +
+      '</div><div class="rk-key">' + parts.map(function (p) { return "<span><i " + paint(p) + '"></i>' + p.name + " <b>" + pct(p.v) + "</b></span>"; }).join("") + "</div></div>";
+  }
+  window.RiskParts = { bar: riskBar };
 
   Array.prototype.forEach.call(document.querySelectorAll(".rm"), start);
 
@@ -29,8 +48,11 @@
 
     function loadMap(date) {
       if (S.maps[date]) return Promise.resolve(S.maps[date]);
-      return getJSON(date + ".json").then(function (m) {
-        m.nodes = m.nodes.map(function (a) { return { c: a[0], x: a[1] / 1000, y: a[2] / 1000, cap: a[3], vol: a[4] / 1000, own: a[5] / 100 }; });
+      // A map without the file of shares is still a map: its panel then shows the one figure the map itself carries.
+      return Promise.all([getJSON(date + ".json"), getJSON("risk-" + date + ".json").catch(function () { return null; })]).then(function (got) {
+        var m = got[0], risk = got[1];
+        m.day = risk && risk.day;
+        m.nodes = m.nodes.map(function (a, n) { return { c: a[0], x: a[1] / 1000, y: a[2] / 1000, cap: a[3], vol: a[4] / 1000, own: a[5] / 100, share: risk && risk.shares[n] }; });
         m.at = {}; m.nodes.forEach(function (n, i) { m.at[n.c] = i; });
         m.adj = m.nodes.map(function () { return []; }); m.key = {};
         m.links = m.links.map(function (a) {
@@ -219,10 +241,14 @@
       h = '<button type="button" class="rm-back">← Whole map</button><h3>' + esc(c[1]) + '</h3><div class="rm-sub">' + esc(c[0]) + " · " + esc(pretty(c[3])) + "</div>";
       if (i == null) h += "<p>Not among the companies the model covered on " + day(m.date) + ".</p>";
       else {
-        var n = m.nodes[i];
+        var n = m.nodes[i], sh = n.share;
         h += '<div class="rm-tiles"><div><b>' + Math.round(n.vol * 100) + "%</b>forecast annual volatility</div>" +
-          "<div><b>" + Math.round(n.own * 100) + "%</b>of its risk is specific to it</div></div>" +
-          "<h4>Strongest links</h4>" + key + '<ul class="rm-rows">' + m.adj[i].slice(0, rows).map(function (l) {
+          (sh ? "" : "<div><b>" + Math.round(n.own * 100) + "%</b>of its risk is specific to it</div>") + "</div>";
+        if (sh) h += "<h4>How its risk divides</h4>" + riskBar(sh) + "<p>The variance forecast for " + day(m.day) + ", the next trading day. " +
+          "Peers and own is what is left to the company and the companies it is linked to." +
+          (sh[5] ? " It reports results that day: the jump expected on them is " + sh[5] + "% of its forecast variance, counted in peers and own." : "") +
+          (Math.min.apply(null, sh) < 0 ? " A part below zero is forecast to move against the rest of the return." : "") + "</p>";
+        h += "<h4>Strongest links</h4>" + key + '<ul class="rm-rows">' + m.adj[i].slice(0, rows).map(function (l) {
             var o = m.nodes[l.i === i ? l.j : l.i].c, open = S.pair && S.pair.b === o;
             return '<li><button type="button" class="rm-row" data-other="' + o + '" aria-expanded="' + !!open + '"><span class="rm-who"><b>' + esc(C[o][0]) + "</b>" + esc(C[o][1]) + "</span>" +
               '<span class="rm-num">' + l.strength.toFixed(2) + "</span>" + bar(l.parts) + "</button>" + (open ? '<div class="rm-ev">' + evidence(l) + "</div>" : "") + "</li>";

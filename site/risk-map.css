@@ -1,15 +1,18 @@
 /* The risk map (risk-map.js). It takes the page's own colors and adds one for each thing that can name a link. */
+.rm, .rk { --rm-market: #3D6FD8; --rm-industry: #8B8F9B; --rm-style: #2F9E8D; --rm-unnamed: #E2861A; --rm-own: #33353D; }
 .rm {
-  --rm-industry: #8B8F9B; --rm-style: #2F9E8D; --rm-mix: #6D3DF2; --rm-deal: #C2389E; --rm-unnamed: #E2861A;
+  --rm-mix: #6D3DF2; --rm-deal: #C2389E;
   --rm-win: var(--win, var(--bg)); --rm-win-rule: var(--win-rule, var(--rule)); --rm-node: #B9BAC2;
   max-width: 1400px; margin: 0 auto; border-radius: 28px; overflow: hidden; background: var(--band);
   display: grid; grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: clamp(560px, 54vw, 780px) auto;
   font-family: var(--sans); color: var(--fg);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .rm { --rm-industry: #9A9EAA; --rm-style: #55C2B0; --rm-mix: #A98BFF; --rm-deal: #E66BC4; --rm-unnamed: #F2A444; --rm-node: #55565E; }
+  :root:not([data-theme="light"]) .rm, :root:not([data-theme="light"]) .rk { --rm-market: #4C84F5; --rm-industry: #9A9EAA; --rm-style: #55C2B0; --rm-unnamed: #F2A444; --rm-own: #F2F2F4; }
+  :root:not([data-theme="light"]) .rm { --rm-mix: #A98BFF; --rm-deal: #E66BC4; --rm-node: #55565E; }
 }
-:root[data-theme="dark"] .rm { --rm-industry: #9A9EAA; --rm-style: #55C2B0; --rm-mix: #A98BFF; --rm-deal: #E66BC4; --rm-unnamed: #F2A444; --rm-node: #55565E; }
+:root[data-theme="dark"] .rm, :root[data-theme="dark"] .rk { --rm-market: #4C84F5; --rm-industry: #9A9EAA; --rm-style: #55C2B0; --rm-unnamed: #F2A444; --rm-own: #F2F2F4; }
+:root[data-theme="dark"] .rm { --rm-mix: #A98BFF; --rm-deal: #E66BC4; --rm-node: #55565E; }
 @media (max-width: 1020px) { .rm { grid-template-columns: minmax(0, 1fr); grid-template-rows: 520px auto auto; } .rm-panel { max-height: 520px; } }
 
 .rm-stage { position: relative; min-width: 0; }
@@ -33,6 +36,8 @@
 .rm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .rm-tiles div { padding: 12px 14px; border-radius: 12px; background: var(--band); color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
 .rm-tiles b { display: block; margin-bottom: 2px; font-size: 1.5rem; font-weight: 400; letter-spacing: -0.03em; color: var(--fg); font-variant-numeric: tabular-nums; }
+.rm-tiles div:only-child { grid-column: 1 / -1; }
+.rm-panel .rk { margin-top: 10px; }
 .rm-rows { margin: 10px 0 0; padding: 0; list-style: none; }
 .rm-rows > li { border-top: 1px solid var(--rm-win-rule); }
 .rm-row { appearance: none; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 2.6rem 84px; gap: 10px; align-items: center; padding: 9px 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; text-align: left; }
@@ -66,3 +71,18 @@
 .rm-find { width: 13rem; padding: 0 14px; border: 0; font-weight: 400; background: var(--rm-win); color: var(--fg); box-shadow: inset 0 0 0 1px var(--rm-win-rule); }
 .rm-find::placeholder { color: var(--faint); }
 .rm button:focus-visible, .rm input:focus-visible { outline: 2px solid var(--rm-mix); outline-offset: 2px; }
+
+/* How a stock's forecast variance divides (RiskParts.bar in risk-map.js): one bar, a part to each color, with every
+   part's number in the key under it. A part below zero is drawn hatched, to the left of the line that marks zero. */
+.rk-bar { display: flex; align-items: center; gap: 2px; height: 12px; }
+.rk-bar i { display: block; height: 100%; min-width: 2px; border-radius: 2px; }
+.rk-bar i:first-child { border-radius: 4px 2px 2px 4px; }
+.rk-bar i:last-child { border-radius: 2px 4px 4px 2px; }
+.rk-bar i.neg { background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--rm-win, var(--win, var(--bg))) 2px 4px); }
+.rk-bar i.zero { flex: none; width: 1px; min-width: 1px; height: 20px; border-radius: 0; background: var(--fg); }
+.rk-bar i.results { background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--rm-win, var(--win, var(--bg))) 3px 4.5px); }
+.rk-key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 0.8125rem; color: var(--muted); }
+.rk-key span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rk-key i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.rk-key i.neg, .rk-key i.results { background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--rm-win, var(--win, var(--bg))) 2px 3px); }
+.rk-key b { font-weight: 500; color: var(--fg); font-variant-numeric: tabular-nums; }
