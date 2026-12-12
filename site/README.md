@@ -16,6 +16,19 @@ The Skyworks card links the product description and customer concentration to th
 
 `search/index.html` is the Search page, at `/search/`: the open search API of the base layer's service. Its example is a real question asked of the service as of two dates, with one sentence from each passage shown; redo it from the service if the example is changed.
 
-`factors/index.html` and `risk-model/index.html` are the Factors and Risk model pages. Both describe parts that are planned, written as they are meant to work; their cards are illustrations with invented figures. The risk map on the Risk model page is the exception.
+The Factors and Risk pages describe previews. The cards use invented figures. The risk map on the home and Risk pages shows a stored run with 31 dates from July 1, 2019 through November 27, 2026. The original market inputs and model state are outside this checkout. The existing snapshots are preserved for inspection. None of those 31 forecasts can be reproduced from the public code alone.
 
-`risk-map.js` and `risk-map.css` draw the risk map on the home page and the Risk model page: which companies a risk model's forecast ties together on each of 31 dates from 2019, and what accounts for each tie. Unlike the cards, it is real: `risk_map.py` writes the files in `risk-map/` from a stored run of the risk model, and its docstring says what each file holds. The numbers are that run's forecasts as of each date, and the quoted sentences come from the companies' annual reports.
+### Build a separate example
+
+The [offline example](../docs/examples/risk/) creates a new comparison and a small map from entirely invented data. From a fresh checkout with the supported Python and SQLite versions, run
+
+```sh
+python -m pip install '.[risk]'
+python docs/examples/risk/example.py simulated-market
+python site/risk_map.py simulated-market/research.sqlite.risk/* simulated-market/display.json local-map
+diff -r simulated-market/risk-map local-map
+```
+
+The last command should give no output. Both exports use the same generator in Stated. No external ledger or agent is required. Choose a fresh directory outside the website. Keep private reports, source material and generated files out of version control.
+
+The browser reads `index.json` for dates and company labels. A date file holds nodes with company index, two positions in thousandths, capitalization in billions, annual volatility in thousandths and own variance share in hundredths. Links use local node indices, then five contributions and overlap in hundredths, then a shared line count. A deal names two node indices, buyer, target and excerpt. Each of 16 `mix-NN.json` shards uses company index modulo 16 and groups dated lines with whole percentages and excerpts. The [example notes](../docs/examples/risk/#local-map-files) describe how the new model computes these fields.
