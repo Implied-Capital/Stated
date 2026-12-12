@@ -15,13 +15,18 @@ choosing what to show, adding up and rounding: every number is one the run store
     risk-map/risk-DATE.json     for each company on the map of DATE, in the order of that map's nodes: how the
                                 variance forecast for the next trading day divides between the market, industry,
                                 style, unnamed shared movement, and the company and its peers
+    risk-map/days.json          the trading days of the run, which the files below number from zero
+    risk-map/days/N.json        company N of the map's index, day by day: its return, the standard deviation the
+                                forecast gave it the evening before, its scheduled release days, the days it fell
+                                outside two standard deviations, and its largest own moves (see `history`)
 
 Whole numbers throughout. Returns, pieces and expected sizes are in hundredths of a percent, variance ratios in
 hundredths, shares in percent. Pieces are rounded so that they still add up to the rounded return, and shares
 so that they add up to 100. A share can be below zero: it is that part's covariance with the whole return.
 
-The run's forecast for every stock and day stays out of this repository. Only the days named in DAYS and the
-shares on the map's own dates are written.
+What is written of each day is the forecast's size for the whole return, as one standard deviation. The six
+pieces and their forecast sizes are written only for the days named in DAYS and, for the own piece, for each
+company's largest own moves. The model's code, settings and parameters stay out of this repository.
 """
 
 from __future__ import annotations
@@ -163,6 +168,38 @@ def shares(book, date: str) -> dict:
     return {"date": date, "day": str(L.dates[row]), "shares": out}
 
 
+WINDOW, MOVES = 253, 5  # the trading days the page shows up to a map's date, and the own moves it lists
+
+
+def history(book, c: int, ends: list[int]) -> dict | None:
+    """One company, day by day: its return and the standard deviation the forecast gave it the evening before.
+
+    Days are numbered as in days.json. `runs` are stretches of consecutive days: the first day, then the returns
+    and the standard deviations. `release` lists the days of a scheduled release and `out` the days the return
+    fell outside two standard deviations. `moves` holds every day that is among the MOVES largest own pieces,
+    against the size expected of them, in the WINDOW days up to one of the map's dates (`ends`): the day, the
+    return, the own piece and the standard deviation the forecast gave the own piece."""
+    L, col, days = book.ledger, book.col[c], book.days
+    v, total = L.value[days, col].astype(float), L.total[days, col].astype(float)
+    have = np.nonzero(np.isfinite(v[:, 0]) & np.isfinite(total))[0]
+    if not len(have):
+        return None
+    ret, sd = v[have].sum(axis=1), np.sqrt(total[have])
+    bp = lambda x: [int(n) for n in np.round(np.asarray(x) * 1e4)]
+    runs, cuts = [], np.nonzero(np.diff(have) != 1)[0] + 1
+    for part in np.split(np.arange(len(have)), cuts):
+        runs.append([int(have[part[0]]), bp(ret[part]), bp(sd[part])])
+    own, own_sd = v[have, 5], np.sqrt(L.var[days, col][have, 5].astype(float))
+    size = np.abs(own) / own_sd
+    top: set[int] = set()
+    for end in ends:
+        inside = np.nonzero((have > end - WINDOW) & (have <= end) & np.isfinite(size))[0]
+        top.update(int(n) for n in inside[np.argsort(-size[inside])[:MOVES]])
+    moves = [[int(have[n]), *bp([ret[n], own[n], own_sd[n]])] for n in sorted(top)]
+    return {"runs": runs, "release": [int(n) for n in have[book.release[days, col][have]]],
+            "out": [int(n) for n in have[np.abs(ret) > 2 * sd]], "moves": moves}
+
+
 def write(path: Path, value) -> int:
     text = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
     path.write_text(text + "\n", encoding="utf-8")
@@ -197,6 +234,20 @@ def main(args: list[str]) -> None:
         print(date, "for", out["day"], len(have), "of", len(out["shares"]), "companies,", sum(len(s) == 6 for s in have),
               "due to report,", sum(min(s) < 0 for s in have), "with a share below zero")
     print(f"{len(days)} days, {len(meta['maps'])} dates of shares, {total / 1e3:.0f} kB")
+
+    # Each company day by day. A map's date is a day of the run or, for the first map, the day before its first.
+    dates = meta["dates"]
+    ends = [int(np.searchsorted(np.array(dates), date, side="right")) - 1 for date in meta["maps"]]
+    folder = SITE / "risk-map" / "days"
+    folder.mkdir(exist_ok=True)
+    for old in folder.glob("*.json"):
+        old.unlink()
+    total, count = write(SITE / "risk-map" / "days.json", {"dates": dates, "window": WINDOW, "moves": MOVES}), 0
+    for c in range(len(meta["companies"])):
+        out = history(book, c, ends)
+        if out is not None:
+            total, count = total + write(folder / f"{c}.json", out), count + 1
+    print(f"{count} companies day by day over {len(dates)} days, {total / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":
