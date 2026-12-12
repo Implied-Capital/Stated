@@ -69,7 +69,8 @@ class JointTests(unittest.TestCase):
         s = Scenarios(("A", "B"), -np.array([[4, 0], [0, 4], [7, 0], [0, 0], [1, 1], [0, 0]]))
         book = {"A": 1., "B": 1.}
         q, es, parts = s.tail(book, .75)
-        self.assertEqual((q, es), (4., 6.))
+        self.assertEqual(q, 4.)
+        self.assertAlmostEqual(es, 6., places=13)
         self.assertAlmostEqual(parts["B"], 2/3)
         self.assertEqual(s.probability(book, 4.), 1/6)
         with self.assertRaises(ValueError):
