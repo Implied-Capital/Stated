@@ -100,7 +100,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                  start: str | None = None, end: str | None = None, author_id: str | None = None,
                  max_sessions: int | None = None, session_minutes: float = 20, skip_unchanged: bool = True,
                  forms=(), items=(), on_result=lambda result: None, reading: str = "session",
-                 questions=()) -> FeatureRun:
+                 questions=(), redactions=None) -> FeatureRun:
     """Run the pending dates of `features` over `subject_ids` from `start` to `end`, as pending_work reads
     them, with up to `workers` subjects at a time and at most `max_sessions` agent sessions. At each of a
     subject's dates, in order, a feature that has a value and no new document about the subject since it
@@ -114,6 +114,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     subject's newest counted document, and Stated writes what it answers (single_reading.py). The excerpt is
     what a search of the document for each of `questions` returns, or for the start of the instructions."""
     forms, items = _names(forms, "forms"), _names(items, "items")
+    if redactions is not None and reading != "single":
+        raise ValueError("redactions require a single reading with tools off")
     if reading not in ("session", "single"):
         raise ValueError("reading is session or single")
     questions = _names(questions, "questions")
@@ -131,6 +133,13 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         features = [features]
     db_path = Path(db_path).resolve()
     subject_ids = list(subject_ids)
+    if redactions is not None:
+        if any(subject not in redactions for subject in subject_ids):
+            raise ValueError("supply redactions for every subject")
+        redactions = {key: tuple(redactions[key]) if isinstance(redactions[key], (tuple, list)) else None
+                      for key in subject_ids}
+        if any(names is None for names in redactions.values()):
+            raise ValueError("supply a list of issuer aliases")
     with RecordStore(db_path) as db:
         definitions = list({d.id: d for d in (db.read_feature(f) for f in features)}.values())
         if not definitions:
@@ -168,7 +177,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                 break
             if reading == "single":
                 result = _single(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
-                                 session_minutes, forms, items, questions)
+                                 session_minutes, forms, items, questions, redactions)
             else:
                 result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                   session_minutes)
@@ -235,7 +244,7 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
 
 
 def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
-            minutes: float, forms, items, questions=()) -> SessionResult:
+            minutes: float, forms, items, questions=(), redactions=None) -> SessionResult:
     """One request with no tools for each feature due, over an excerpt of the subject's newest counted
     document, and what it answers written by Stated; done when each has a value or a check on the date."""
     from . import single_reading
@@ -254,7 +263,13 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                     if single_reading._is_set(definition) else None
             if not passages:
                 raise ValueError(f"no passage of {document.id} could be read")
-            prompt = single_reading.prompt(definition, subject, day, document, passages, standing)
+            blind = None
+            if redactions is not None:
+                from .redactions import BlindReading
+                blind = BlindReading(subject, redactions[subject_id], passages)
+                prompt = blind.prompt(definition, day, document)
+            else:
+                prompt = single_reading.prompt(definition, subject, day, document, passages, standing)
             for second in (False, True):
                 while True:
                     try:
@@ -266,6 +281,8 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                                else RETRY_MINUTES * 60)
                 try:
                     answer = single_reading.parse(definition, reply)
+                    if blind:
+                        answer = blind.restore(answer)
                     with RecordStore(db_path, as_of=day) as db:
                         notes.append(single_reading.write(db, definition, subject_id, document.id, passages, answer,
                                                           author))
@@ -274,7 +291,11 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                     if second:
                         raise
                     # An answer that cannot be written is sent back once, with the reason.
-                    prompt = single_reading.again(prompt, reply, error)
+                    if blind:
+                        # Never echo a restored quote or a graph identifier into the retry.
+                        prompt = single_reading.again(prompt, "", "invalid answer or citation")
+                    else:
+                        prompt = single_reading.again(prompt, reply, error)
         except (HarnessError, ValueError, KeyError, RuntimeError, OSError) as error:
             notes.append(f"{definition.key}: nothing written: {error}")
     with RecordStore(db_path, as_of=day) as db:
