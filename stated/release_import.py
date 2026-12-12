@@ -18,15 +18,17 @@ def _definition(item):
 
 
 def _passages(row):
-    yield from row["evidence"]
+    for index, entry in enumerate(row["evidence"]):
+        yield None, index, entry
     for line in row.get("members", []):
-        yield from line["evidence"]
+        for index, entry in enumerate(line["evidence"]):
+            yield line["member"], index, entry
 
 
 def _bind(db, release):
     """Resolve issuers independently of filings. Some releases cite a predecessor's filing."""
     issuers = {row["cik"] for row in release.rows}
-    urls = {entry["source"] for row in release.rows for entry in _passages(row)}
+    urls = {entry["source"] for row in release.rows for _, _, entry in _passages(row)}
     subjects, sources, problems = {}, {}, set()
     for kind, field, wanted, matches in (("Entity", "cik", issuers, subjects), ("Source", "url", urls, sources)):
         for identity, attributes in db.execute(
@@ -43,7 +45,7 @@ def _bind(db, release):
         problems.add(f"missing issuer CIK {cik}")
     other_issuers = set()
     for row in release.rows:
-        for entry in _passages(row):
+        for _, _, entry in _passages(row):
             url = entry["source"]
             if url not in sources:
                 problems.add(f"missing filing {entry['accession']} {url}")
@@ -74,6 +76,38 @@ def _citations(store, sources, entries):
             citation = {"source_id": source, "quote": quote, "start_byte": start, "end_byte": end}
         citations.append(citation)
     return citations
+
+
+def _selected(release, sources, scope):
+    for row in release.rows:
+        for member, index, entry in _passages(row):
+            source, attrs = sources[entry["source"]]
+            if scope == "all" or entry["start_byte"] is None or attrs.get("cik") != row["cik"]:
+                yield row, member, index, entry, source
+
+
+def check_release(store, directory, *, scope, cik=None):
+    """Check every selected passage at its reading date, collecting errors without loading values."""
+    if store.as_of or scope not in ("exceptions", "all"):
+        raise ValueError("check a release without a cutoff and choose scope 'exceptions' or 'all'")
+    release = read_release(directory, cik=cik)
+    _, sources, others = _bind(store._db, release)
+    dated = copy(store)
+    checked, missing_offsets = 0, 0
+    failures, filings = [], set()
+    for row, member, index, entry, source in _selected(release, sources, scope):
+        dated.as_of = row["date"]
+        checked += 1
+        missing_offsets += entry["start_byte"] is None
+        filings.add(source)
+        try:
+            _citations(dated, sources, [entry])
+        except (ValueError, KeyError) as error:
+            failures.append({"cik": row["cik"], "date": row["date"], "member": member, "index": index,
+                             "source_id": source, "accession": entry["accession"], "error": str(error)})
+    return release.summary() | {"scope": scope, "checked": checked, "missing_offsets": missing_offsets,
+                                "filings_checked": len(filings), "other_issuer_filings": others,
+                                "failures": failures, "evidence_ok": not failures}
 
 
 def _variables(release, row, standing):
@@ -169,7 +203,9 @@ def import_release(store, directory, *, cik=None, dry_run=False):
     summary = release.summary() | {"filings": len(sources), "other_issuer_filings": others,
                                    "text_bytes": sum(store.source_fingerprint(source)[1] for source, attrs in sources.values())}
     if dry_run:
-        return summary
+        exceptions = {source for *_, source in _selected(release, sources, "exceptions")}
+        return summary | {"exception_filings": len(exceptions),
+                          "exception_text_bytes": sum(store.source_fingerprint(source)[1] for source in exceptions)}
     dated = copy(store)
     prepared = list(_prepare(dated, release, subjects, sources))
     with store._db:

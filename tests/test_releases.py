@@ -222,7 +222,7 @@ class ImportReleaseTests(unittest.TestCase):
         self.path = self.folder / "builder.sqlite"
         self.db = self.enterContext(RecordStore(self.path, layer="map"))
 
-    def base(self, row, *, duplicates=False, text=None):
+    def base(self, row, *, duplicates=False, text=None, filing_cik=None):
         with RecordStore(self.folder / "source.sqlite", layer="base") as base:
             self.company = base.create("Entity", text="Issuer", attributes={"cik": row["cik"]}, author_id="test").id
             if duplicates:
@@ -234,10 +234,57 @@ class ImportReleaseTests(unittest.TestCase):
                     body[item["start_byte"]:item["end_byte"]] = item["quote"].encode()
                 text = body.decode()
             self.source = base.ingest_source(description="Results", document_text=text, author_id="test",
-                attributes={"cik": row["cik"], "published": entry["accepted"], "accession": entry["accession"],
+                attributes={"cik": filing_cik or row["cik"], "published": entry["accepted"], "accession": entry["accession"],
                             "document": entry["document"], "form": entry["form"], "url": entry["source"]}).id
             base.export_layer(self.folder / "base.sqlite", version="1")
         self.db.attach_layer(self.folder / "base.sqlite")
+
+    def test_collect_all_passage_errors_without_importing_or_guessing(self):
+        row = growth()
+        original, = row["evidence"]
+        row["evidence"] = [original | {"quote": quote, "start_byte": None, "end_byte": None}
+                           for quote in ("cost", "€", "missing")]
+        row["evidence"].append(original | {"quote": "bad", "start_byte": 0, "end_byte": 3})
+        self.base(row, text="cost € or €")
+        fixture(self.folder, GROWTH, [row])
+        dry = self.db.import_release(self.folder, cik=PG, dry_run=True)
+        self.assertEqual((dry["exception_filings"], dry["exception_text_bytes"]), (1, len("cost € or €".encode())))
+        output = io.StringIO()
+        before = self.path.read_bytes()
+        with redirect_stdout(output):
+            self.assertEqual(main(["--db", str(self.path), "check-release", str(self.folder),
+                                   "--scope", "exceptions", "--cik", PG]), 1)
+        result = json.loads(output.getvalue())
+        self.assertFalse(result["evidence_ok"])
+        self.assertEqual((result["checked"], result["missing_offsets"]), (3, 3))
+        duplicate, absent = result["failures"]
+        self.assertEqual((duplicate["cik"], duplicate["index"], duplicate["source_id"]), (PG, 1, self.source))
+        self.assertIn("start_byte 5, 12", duplicate["error"])
+        self.assertIn("quote not found", absent["error"])
+        report = self.db.check_release(self.folder, cik=PG, scope="all")
+        self.assertEqual(report["checked"], 4)
+        self.assertEqual([item["index"] for item in report["failures"]], [1, 2, 3])
+        self.assertIn("quote mismatch", report["failures"][-1]["error"])
+        self.assertIsNone(self.db.as_of)
+        self.assertEqual(self.db.list_features(), ())
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_cross_issuer_passages_are_checked_on_members_and_heads(self):
+        row = mix()
+        self.base(row, filing_cik=PG)
+        fixture(self.folder, MIX, [row])
+        result = self.db.check_release(self.folder, scope="exceptions", cik=DISNEY)
+        self.assertEqual((result["checked"], result["filings_checked"], result["missing_offsets"]), (6, 1, 0))
+        self.assertTrue(result["evidence_ok"])
+        self.assertEqual(result["other_issuer_filings"], [(DISNEY, row["evidence"][0]["accession"])])
+        line = row["members"][1]
+        line["evidence"] = [line["evidence"][0] | {"start_byte": None, "end_byte": None, "quote": "invented"}]
+        fixture(self.folder, MIX, [row])
+        failure, = self.db.check_release(self.folder, scope="exceptions", cik=DISNEY)["failures"]
+        self.assertEqual(failure["member"], line["member"])
+        with RecordStore(self.path, as_of=row["date"], read_only=True) as earlier:
+            with self.assertRaisesRegex(ValueError, "without a cutoff"):
+                earlier.check_release(self.folder, scope="all", cik=DISNEY)
 
     def test_growth_cli_replay_and_inspection(self):
         row = growth()
@@ -248,6 +295,11 @@ class ImportReleaseTests(unittest.TestCase):
         with redirect_stdout(output), patch("stated.store.RecordStore.read_source_text", side_effect=AssertionError):
             self.assertEqual(main(command + ["--dry-run"]), 0)
         self.assertEqual(json.loads(output.getvalue())["filings"], 1)
+        with patch("stated.store.RecordStore.read_source_text", side_effect=AssertionError):
+            self.assertEqual(self.db.check_release(self.folder, scope="exceptions", cik=PG)["checked"], 0)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["--db", str(self.path), "check-release", str(self.folder),
+                                   "--scope", "all", "--cik", PG]), 0)
         self.assertEqual(self.db.list_features(), ())
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(command), 0)

@@ -245,6 +245,10 @@ def _parser():
     release = command("import-release", "import_release", "Load a published feature folder over the installed base.", "directory")
     release.add_argument("--cik", help="Read one ten-digit CIK from companies/ instead of the whole Parquet file.")
     release.add_argument("--dry-run", action="store_true", help="Check identities and estimate text volume without reading filings or writing values.")
+    verify = command("check-release", "check_release", "Verify published passages without importing them.", "directory")
+    verify.add_argument("--cik", help="Read one company's JSON by ten-digit CIK.")
+    verify.add_argument("--scope", required=True, choices=["exceptions", "all"],
+                        help="Check missing offsets and cross-issuer citations, or every passage. May fetch filing text.")
     ui = command("ui", "ui", "Run the local app for this workspace until interrupted.")
     ui.add_argument("--port", type=int, default=8765)
     ui.add_argument("--harness", default="claude-code", choices=["claude-code", "codex"],
@@ -614,7 +618,7 @@ def main(argv=None):
         if options.pop("catalog", False):
             from .pull import start_from_catalog
             started = start_from_catalog(path, layer=own)
-        with RecordStore(path, layer=own, as_of=as_of, read_only=read_only) as db:
+        with RecordStore(path, layer=own, as_of=as_of, read_only=read_only or method == "check_release") as db:
             # Positional IDs may be unique prefixes of 8+ characters, like the short IDs in reports.
             for name in ("record_id", "source_id", "from_id", "to_id", "link_id", "model_id", "keep_id", "duplicate_id",
                          "entity_id", "about"):
@@ -641,6 +645,8 @@ def main(argv=None):
                 if method in ("feature_table", "member_table"):
                     result = _write_table(result, out)
         print(json.dumps(_shape(method, result), default=asdict, allow_nan=False))
+        if method == "check_release" and not result["evidence_ok"]:
+            return 1
         return 0
     except (OSError, ValueError, TypeError, KeyError, RuntimeError, sqlite3.Error) as error:
         message = f"Not found: {error.args[0]}" if isinstance(error, KeyError) and error.args else str(error)
