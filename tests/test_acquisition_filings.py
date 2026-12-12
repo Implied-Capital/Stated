@@ -61,6 +61,34 @@ class FilingTests(unittest.TestCase):
             self.assertEqual(value["value"], "multiple")
             self.assertEqual(len(db.read(value["id"]).attributes["events"]), 2)
 
+    def test_map_exposes_only_events_available_by_the_cutoff(self):
+        from stated.ui.map import browse
+
+        self.publish(self.row)
+        self.assertEqual(browse(self.path, "2026-01-01", identity=self.company)["acquisitions"], [])
+        result = browse(self.path, "2026-01-02", identity=self.company)
+        event, = result["acquisitions"]
+        self.assertEqual((event["role"], event["cash_per_share"]), ("target", 52))
+        self.assertIn("$52.00", event["citations"][0]["quote"])
+        self.assertFalse(result["relationships"])
+
+    def test_risk_reads_target_events_from_their_latest_input(self):
+        try:
+            from stated.risk.acquisitions import readings
+        except ModuleNotFoundError as error:
+            if error.name in ("pandas", "numpy", "scipy"):
+                self.skipTest("requires the risk extra")
+            raise
+
+        self.publish(self.row)
+        with RecordStore(self.path, read_only=True, as_of="2026-01-01") as db:
+            self.assertTrue(readings(db).empty)
+        with RecordStore(self.path, read_only=True, as_of="2026-01-02") as db:
+            event, = readings(db).itertuples()
+            self.assertEqual(event.accepted.isoformat(), "2026-01-02T16:00:00-05:00")
+            self.assertEqual(event.cash_per_share, 52)
+            self.assertEqual(db.read(event.record_id).attributes["value"], "agreement")
+
     def test_invalid_input_never_reaches_base(self):
         for change in [dict(quote_terms="The buyer offered $52.00."), dict(cash_per_share=45),
                        dict(first_published="2025-12-01T00:00:00Z"), dict(event="rumor"),

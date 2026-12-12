@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+- Added cited acquisition filings to the base, Map and risk inputs, including events reported by targets.
+
 - Added dated examples to Map for Skyworks, Cirrus Logic, NVIDIA and Microsoft. Customer percentages retain the filing’s approximation qualifier.
 
 - Expanded the base with nine dated readings from six more companies, including unnamed customers and three deals followed through closing or termination.

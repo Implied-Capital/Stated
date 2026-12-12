@@ -95,7 +95,7 @@ A session opened at a cutoff sees a filing from the day the SEC accepted it, and
 - **Complete financial statements as data.** Financial statements are in the filings as Markdown tables. For a fundamentals history, use XBRL data or a fundamentals vendor, loaded with `stated ingest-table`.
 - **Other issuers.** No companies that file only foreign forms (20-F, 40-F, 6-K), no private companies, and no subjects other than companies, such as markets, products or deals.
 - **Other documents.** No amended filings, exhibits other than exhibit 99, registration statements, insider trades, institutional holdings, earnings call transcripts, news or research. Images and charts in a filing are left out, as are exhibits filed as scans.
-- **Complete relationship coverage.** A missing link can mean the company or date was never covered. Customer and deal readings cover [selected filings](map.md#additional-disclosure-sample) from seven companies. Upgrade Stated and run `stated pull` to add them to an existing base.
+- **Complete relationship coverage.** A missing link can mean the company or date was never covered. Customer and pending deal counts cover [selected filings](map.md#additional-disclosure-sample) from seven companies. The broader [acquisition filings](map.md#acquisition-filings) include reports by buyers and targets with quoted evidence. Upgrade Stated and run `stated pull` to add them to an existing base.
 
 The dataset's [known limits](https://statedlabs.com/data/#sec-filings) apply to the text and the labels here as they do there.
 

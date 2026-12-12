@@ -33,6 +33,36 @@ def same_company(a: str | None, b: str | None) -> bool:
         return short[0] == long[0]
     return short[:2] == long[:2] or sum(w in long for w in short) >= len(short) - (len(short) > 2)
 
+
+def readings(store):
+    """Read all cited acquisition events visible in a Stated folder, on their evidence clock."""
+    from ..acquisition_filings import KEY
+
+    fields = ("key", "cik", "accepted", "event", "role", "acquirer", "target", "cash_per_share",
+              "exchange_ratio", "stock_value_per_share", "choice", "other", "close_by", "record_id")
+    rows, after = [], None
+    while True:
+        page = store.feature_values(KEY, after=after)
+        for value in page.values:
+            record = store.read(value["id"])
+            for event in record.attributes.get("events", ()):
+                if event["event"] == "none":
+                    continue
+                evidence = [value["evidence"][i] for i in event["evidence"]]
+                accepted = max(c["source"]["published"] for c in evidence)
+                if (accepted != event["accepted"] or accepted[:10] != record.as_of
+                        or any(event["cik"] not in [c["source"]["cik"], *c["source"].get("other_ciks", [])]
+                               for c in evidence)):
+                    raise ValueError(f"acquisition evidence mismatch on {record.id}")
+                rows.append(event | {"record_id": record.id})
+        if not page.has_more:
+            break
+        after = page.values[-1]["id"]
+    frame = pd.DataFrame(rows, columns=fields)
+    frame["accepted"] = pd.to_datetime(frame["accepted"], utc=True).dt.tz_convert(EASTERN)
+    return frame.sort_values("accepted", kind="stable").reset_index(drop=True)
+
+
 def first_close(dates: np.ndarray, accepted: pd.Timestamp) -> int:
     """Row of the first close at or after `accepted` (Eastern)."""
     if accepted.tzinfo is not None:
