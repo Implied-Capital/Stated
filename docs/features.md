@@ -232,10 +232,23 @@ Get the P&G files above and the equivalent files for Disney and Skyworks in `bus
 ```bash
 stated --db clean.sqlite init --catalog --layer map
 python -m stated.map_release clean.sqlite candidate \
-  organic_revenue_growth:0000080424 business_mix:0001744489 business_mix:0000004127
+  organic_revenue_growth:0000080424 business_mix:0001744489 business_mix:0000004127 --skyworks
 ```
 
 Each argument adds an independent history in order. Omit the CIK to add a full family from Parquet. Batches cannot overlap or revise earlier readings. The builder makes a private copy, checks every citation and writes a new directory only on success. Keep the chain together. A rebuild can have different write stamps and version IDs. `BUILD.md` gives attribution and rebuild instructions. `versions.json` lists the base, coverage, byte sizes and SHA-256 checksums. `map.sqlite` is the latest full map. `map-1.sqlite` plus the ordered files in `changes/` reach the same readings.
+
+`--skyworks` appends the three curated customer and acquisition readings from the
+[offline example](../stated/skyworks.json). The builder checks the company IDs and CIKs,
+three filing identities and hashes, and five excerpts at their original byte offsets.
+The customer and deal point to the original base documents. The manifest records the
+example file hash and reading dates. Omit the flag to load only published features.
+
+In Map, open Skyworks on July 9, 2026. The published business mix estimates 100%
+wireless. The annual filing describes products without disclosing that allocation.
+The Apple share and Qorvo proposal come from the curated readings. Change the date
+to October 27, 2025 to see the earlier business mix without those later disclosures.
+These examples cover one company's selected filings. They do not measure how
+often an agent would find the right customer or deal.
 
 For a new reader, **data only** takes the first command. To add the map, verify the full file against `latest.sha256` in the manifest, then attach it. In the app, open Features and select a company and a reading to inspect its evidence.
 

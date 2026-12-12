@@ -1,5 +1,6 @@
 """Replay a small set of dated readings over the filing excerpts packaged with Stated."""
 
+from copy import copy
 from hashlib import sha256
 import json
 import os
@@ -54,19 +55,25 @@ def _base(path, example, version):
     return citations
 
 
+def _readings(builder, example, citations):
+    """Replay in a private build database, with either excerpt or original filing locators."""
+    subject = example["companies"][example["subject"]][0]
+    for key, template in example["features"].items():
+        define_disclosure(builder, key, author_id=AUTHOR, start=template["start"])
+    dated = copy(builder)
+    for row in example["readings"]:
+        published = max(example["documents"][name]["published"] for name in row["evidence"])
+        dated.as_of = published[:10]
+        change = {"other_id": example["companies"][row["other"]][0], "attributes": row["attributes"],
+                  "text": row["text"], "citations": [citations[name] for name in row["evidence"]]}
+        record_disclosure(dated, row["feature"], subject, author_id=AUTHOR, text=row["text"], changes=[change])
+
+
 def _map(work, example, citations, version):
     path = work / "builder.sqlite"
-    subject = example["companies"][example["subject"]][0]
     with RecordStore(path, layer="map") as builder:
         builder.attach_layer(work / "base.sqlite")
-        for key, template in example["features"].items():
-            define_disclosure(builder, key, author_id=AUTHOR, start=template["start"])
-        for row in example["readings"]:
-            published = max(example["documents"][name]["published"] for name in row["evidence"])
-            change = {"other_id": example["companies"][row["other"]][0], "attributes": row["attributes"],
-                      "text": row["text"], "citations": [citations[name] for name in row["evidence"]]}
-            with RecordStore(path, as_of=published[:10]) as dated:
-                record_disclosure(dated, row["feature"], subject, author_id=AUTHOR, text=row["text"], changes=[change])
+        _readings(builder, example, citations)
         builder.export_layer(work / "map.sqlite", version=version, base_layer="base")
 
 
