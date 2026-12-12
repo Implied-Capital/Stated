@@ -132,6 +132,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(path[8:])
         if path == "/api/status":
             return self._json(self.app.status())
+        if path == "/api/risk":
+            from .risk import reports
+            params = parse_qs(urlparse(self.path).query)
+            try:
+                return self._json(reports(self.app.db_path, params.get("trial", [None])[0],
+                                          params.get("date", [None])[0], params.get("horizon", [None])[0]))
+            except (KeyError, FileNotFoundError):
+                return self._error(HTTPStatus.NOT_FOUND, "No matching risk report.")
+            except (ValueError, OSError, TypeError):
+                return self._error(HTTPStatus.BAD_REQUEST, "Invalid risk report or selection.")
         if path == "/api/factors":
             from .factors import reports
             params = parse_qs(urlparse(self.path).query)
