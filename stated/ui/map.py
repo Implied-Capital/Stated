@@ -18,8 +18,11 @@ def _companies(store, query):
     for identity, text, code in store._db.execute(
             f"""SELECT e.id, e.text, json_extract(e.attributes, '$.cik') FROM records e
                 WHERE e.kind = 'Entity' AND {store._seen('e')}
-                  AND (instr(lower(e.text), lower(?)) OR json_extract(e.attributes, '$.cik') = ?)
-                ORDER BY e.text, e.id LIMIT 51""", (query, cik)):
+                  AND (instr(lower(e.text), lower(?)) OR json_extract(e.attributes, '$.cik') = ?
+                       OR (json_type(e.attributes, '$.aliases') = 'array' AND EXISTS (
+                           SELECT 1 FROM json_each(e.attributes, '$.aliases') alias
+                           WHERE alias.type = 'text' AND instr(lower(alias.value), lower(?)))))
+                ORDER BY e.text, e.id LIMIT 51""", (query, cik, query)):
         matches[identity] = {"id": identity, "name": text, "cik": code}
     if ticker:
         candidates = store._db.execute(

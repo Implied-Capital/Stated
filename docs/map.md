@@ -54,6 +54,21 @@ Give every changed member a complete reading, including its qualifiers. For an u
 
 For `proposed_acquisitions`, give `announced`, `status` (`proposed`), and the disclosed terms in `cash_per_share`, `currency` and `shares_per_share`. A change to `closed` or `terminated` needs a matching proposal, a `resolved` date by the cutoff and a separate source published on or after that date. Verify that its passage confirms resolution. Omitted members keep their prior readings. The helper writes all changes and the new count together, linking each member to its own previous version. Read both directions with `relationships` and inspect ended versions with `members`.
 
+## Check the fixed sample
+
+From the checkout, run `python -m unittest discover -s tests -p 'test_map_sample.py' -v`. The [sample](../tests/test_map_sample.py) uses a new database and blocks network access. Both cases took under a second together on macOS with Python 3.13. They made zero model calls and cost $0 to replay. The release check fails on an unexpected party, an extra or missing standing relationship, a broken reverse link or a changed excerpt.
+
+| Sample | Eligible issuers | Attempted readings | Readings stored | Standing parties | Unresolved |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Skyworks filings | 1 | 3 | 3 | 2 | 0 |
+| Synthetic annual report | 1 | 1 | 1 | 4 | 2 |
+
+The real readings cover one customer disclosure and two observations of the same acquisition. The counterparty CIK matched all three times, once for Apple and twice for Qorvo. All six citations matched the four distinct passages pinned by accession, original UTF-8 byte range and quote hash. On July 9, 2026 the customer reading was 244 days old and the latest deal status was 27 days old.
+
+The synthetic case exercises six searches. A ticker first belongs to one issuer, disappears and returns under a different CIK. A search for a former name finds the current company through an existing alias. Two similar names remain separate. Aliases describe the visible Entity's current contents. They cannot tell you when the name changed. Of four customers, one links to a known issuer, one to a cited private company, one is anonymous and one has an ambiguous name. Both unresolved parties stay unlinked. All four source spans match.
+
+Across these cases the checks found no missing passages, duplicate companies or false merges. The sample supplies identities and readings. It measures storage, lookup and display of that selection. It cannot estimate extraction error, model cost or coverage of other issuers.
+
 ## How relationships are stored
 
 A feature writes one value per subject and date. A set also has members, each a dated Variable with its own quantity, citations and links to the parties.
