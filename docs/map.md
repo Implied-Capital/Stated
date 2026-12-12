@@ -6,9 +6,37 @@ Search by company name, CIK or ticker. Tickers are labels on the latest visible 
 
 The selected date limits the evidence shown. A reading can be older than that date, and a missing relationship does not establish its absence. In the demo the last cited status for Qorvo is June 12, 2026. The example omits the homepage's 75/25 business split. The stored risk run and published business mix give different allocations, and the filing describes products without disclosing that breakdown.
 
-The map is what feature runs write and the other parts read: companies, what they sell and who they deal with, each relationship dated and tied to the passage it rests on. Two things are missing for it today. A link between two records holds a relation and an explanation, with no quantity, no end and no citation. And a feature writes one value for a subject and a date, where a company's business mix or its named customers are many values with one date.
+## Try the two disclosure definitions
 
-Both are settled here without changing the database format, which the published base layer is pinned to.
+The offline demo holds three curated readings for one issuer, each with a verified passage. It has no ongoing feed. If you have an older demo, use `stated demo --folder ~/Stated-demo-2` to keep both versions.
+
+| Feature | Schedule for new runs | Skyworks evidence |
+| --- | --- | --- |
+| `customer_concentration` | Quarterly | One customer in the selected annual passage. Apple accounts for 67% of FY2025 net revenue including direct sales, distributors and contract manufacturers. |
+| `proposed_acquisitions` | Weekdays | One target. The October 28, 2025 announcement and terms cover Qorvo. The June 12, 2026 8-K still calls it proposed. |
+
+The demo replays those dates only. Its unfilled schedule dates have no checks. To use the same instructions for your own subjects, start with a writable research folder containing companies and filings and neither feature key. Run this once in that folder, adjusting the start dates to your coverage window.
+
+```python
+from stated import RecordStore
+from stated.demo import define_disclosure
+
+with RecordStore("research.sqlite") as db:
+    define_disclosure(db, "customer_concentration", start="2025-12-31", author_id="analyst")
+    define_disclosure(db, "proposed_acquisitions", start="2025-12-31", author_id="analyst")
+```
+
+Use a [full feature session](features.md) so the agent can read several filings, match each counterparty and follow changes. For example, set `company` to a subject ID and run the following with your signed-in harness. The session uses your account and may incur charges.
+
+```bash
+stated --db research.sqlite run-features customer_concentration proposed_acquisitions --subject "$company" --to 2025-12-31 --harness codex
+```
+
+The count is the number of standing members. A missing reading leaves the date pending. A first reading with no disclosure gives an unknown count. Explicit absence gives zero. A customer with a reported share of zero still counts. An anonymous customer has no link to an inferred company. A proposed deal stands until the evidence supports closing or termination. Check the cited text yourself. These are instructions for the reader, and automatic citation checks cannot establish that the reader understood the filing.
+
+## How relationships are stored
+
+A feature writes one value per subject and date. A set also has members, each a dated Variable with its own quantity, citations and links to the parties.
 
 A relationship is written like any Variable, in one `stated contribute` at a cutoff:
 

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from stated import RecordStore
 from stated.cli import main
-from stated.demo import EXAMPLE, prepare
+from stated.demo import EXAMPLE, define_disclosure, prepare
 from stated.ui.server import App
 
 SKYWORKS = "8eea5931-b8a1-5b0d-9709-8fa56333e45a"
@@ -42,6 +42,21 @@ class DemoTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "another --folder"):
             prepare(other)
 
+    def test_disclosure_templates_can_schedule_other_companies(self):
+        with RecordStore(self.folder / "research.sqlite") as db:
+            company = db.create("Entity", text="Sample", author_id="reader")
+            with self.assertRaises(ValueError):
+                define_disclosure(db, "customer_concentration", start="invalid", author_id="reader")
+            self.assertEqual(db.list_features(), ())
+            for key, every, expected in (("customer_concentration", "quarter", 1),
+                                         ("proposed_acquisitions", "weekday", 3)):
+                template = define_disclosure(db, key, start="2026-01-02", author_id="reader")
+                self.assertEqual((template.type, template.every), ("count", every))
+                self.assertIn("CIK", template.instructions)
+                pending = db.pending_work(key, [company.id], end="2026-01-06")
+                self.assertEqual(pending.total, expected)
+                self.assertEqual(db.feature_values(key).values, ())
+
     def test_dates_counterparties_and_checked_excerpts(self):
         path = prepare(self.folder)
         before = path.read_bytes()
@@ -55,7 +70,9 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(json.loads(output.getvalue()), {"relationships": []})
         with RecordStore(path, as_of="2025-10-28", read_only=True) as early:
             deal, = early.relationships(SKYWORKS)
-            self.assertEqual((deal.other, len(deal.citations)), ("Qorvo, Inc.", 1))
+            self.assertEqual((deal.other, len(deal.citations)), ("Qorvo, Inc.", 2))
+            self.assertIn("announcing the execution", deal.citations[1]["quote"])
+            self.assertEqual(early.read_feature(deal.set).every, "weekday")
         with RecordStore(path, as_of="2026-07-09", read_only=True) as later:
             target, = later.relationships(SKYWORKS, kind="acquisition_target")
             self.assertEqual(target.id, series["members"][0]["id"])
@@ -63,10 +80,17 @@ class DemoTests(unittest.TestCase):
             terms = app.record(target.id)
             self.assertEqual(terms["attributes"]["cash_usd_per_share"], 32.5)
             self.assertEqual(terms["attributes"]["shares_per_share"], 0.96)
+            self.assertEqual(terms["attributes"]["currency"], "USD")
+            self.assertEqual(terms["attributes"]["announced"], "2025-10-28")
             self.assertIn("0.960", terms["citations"][0]["quote"])
             self.assertIn("proposed merger", terms["citations"][1]["quote"])
             customer, = later.relationships(SKYWORKS, kind="customer")
             self.assertEqual((customer.other, customer.value), ("Apple Inc.", 0.67))
+            attributes = later.read(customer.id).attributes
+            self.assertTrue(attributes["named"])
+            self.assertEqual(attributes["period"], "FY2025")
+            self.assertIn("distributors", attributes["channels"])
+            self.assertEqual(later.read_feature(customer.set).every, "quarter")
             self.assertEqual(later.relationships(customer.other_id), (customer,))
             quote, = app.record(customer.id)["citations"]
             self.assertIn("67%", quote["quote"])

@@ -16,6 +16,18 @@
     ]
   },
   "documents": {
+    "announcement": {
+      "tickers": ["SWKS"],
+      "accession": "0001104659-25-102806",
+      "published": "2025-10-28T11:04:13Z",
+      "form": "8-K",
+      "url": "https://www.sec.gov/Archives/edgar/data/4127/000110465925102806/tm2529220d2_8k.htm",
+      "original_id": "4175725b-fc05-5913-8987-11e70571ab07",
+      "original_sha256": "b4f0557313aec2eb4414b517beadd5d0e24279ae72d7e1362462167859d50e73",
+      "original_start_byte": 22144,
+      "original_end_byte": 22264,
+      "excerpt": "On October 28, 2025, Skyworks and Qorvo jointly issued a press release announcing the execution of the Merger Agreement."
+    },
     "terms": {
       "tickers": ["SWKS"],
       "accession": "0001104659-25-102806",
@@ -54,8 +66,16 @@
     }
   },
   "features": {
-    "proposed_acquisitions": "Count targets of proposed acquisitions in the selected disclosures. Record the consideration per target share and the last cited status.",
-    "customer_concentration": "Count customers in the annual concentration excerpt. Record each share of annual net revenue, including indirect sales."
+    "proposed_acquisitions": {
+      "start": "2025-10-28",
+      "every": "weekday",
+      "instructions": "Count pending acquisition targets of this buyer. Read announcements, amendments and subsequent filings through the cutoff. Carry forward each standing acquisition_target until a cited closing or termination. Silence or an expected closing date cannot resolve a deal. For each target record status, announced date, cash per eligible target share and currency, buyer shares per target share and exceptions. Keep missing amounts null. Cite terms and the latest status separately. Retire with status closed or terminated, a resolution date and exact evidence. Keep earlier versions. Give zero only for explicit absence or after all known deals resolve."
+    },
+    "customer_concentration": {
+      "start": "2025-11-07",
+      "every": "quarter",
+      "instructions": "Count customers individually disclosed in the latest annual concentration disclosure. For each customer record its share of net revenue as a fraction or null, fiscal period, named or anonymous status, direct and indirect channels and qualifiers. Preserve a reported zero. Do not sum overlapping channels. Keep anonymous labels local to the disclosure and never infer identity from percentage or rank. Retire a prior disclosure when replaced, without asserting sales ended. Give zero only for an explicit statement of absence."
+    }
   },
   "readings": [
     {
@@ -63,14 +83,17 @@
       "kind": "acquisition_target",
       "other": "0001604778",
       "evidence": [
-        "terms"
+        "terms",
+        "announcement"
       ],
       "attributes": {
         "status": "proposed",
+        "announced": "2025-10-28",
+        "currency": "USD",
         "cash_usd_per_share": 32.5,
         "shares_per_share": 0.96
       },
-      "text": "Skyworks proposed $32.50 in cash and 0.960 Skyworks shares per eligible Qorvo share at closing, subject to exceptions and withholding."
+      "text": "On October 28, Skyworks and Qorvo announced a merger agreement. Each eligible Qorvo share would receive $32.50 and 0.960 Skyworks shares, subject to exceptions and withholding."
     },
     {
       "feature": "customer_concentration",
@@ -81,6 +104,8 @@
       ],
       "attributes": {
         "value": 0.67,
+        "named": true,
+        "channels": ["direct", "distributors", "contract manufacturers"],
         "units": "fraction of net revenue",
         "period": "FY2025"
       },
@@ -92,10 +117,13 @@
       "other": "0001604778",
       "evidence": [
         "terms",
-        "june"
+        "june",
+        "announcement"
       ],
       "attributes": {
         "status": "proposed",
+        "announced": "2025-10-28",
+        "currency": "USD",
         "cash_usd_per_share": 32.5,
         "shares_per_share": 0.96
       },
