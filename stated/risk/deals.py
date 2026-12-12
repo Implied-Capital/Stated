@@ -3,7 +3,7 @@
 from datetime import datetime
 import math
 
-from .structure import _extend, _relationships
+from .structure import _extend, _pairs, _relationships
 from ..market import _before
 
 
@@ -67,4 +67,5 @@ def deals(store, panel, pairs, *, prices, identity="id"):
                                   "buyer_price_usd": prices.get((session.close[:10], bidder)) if 0 < fraction < 1 else None,
                                   "quote": member["citations"][0].get("quote", "")})
 
-    return _extend(panel, names, "peers", build)
+    component = _pairs(store, "proposed_acquisitions", identity, pairs)
+    return _extend(panel, names, "peers", build, component)

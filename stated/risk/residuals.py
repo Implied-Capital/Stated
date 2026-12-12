@@ -64,4 +64,5 @@ def unnamed(panel, *, window=60):
         info = dict(current.diagnostics, residual_window=window, residual_eligible=len(eligible),
                     missing=current.diagnostics.get("missing", {}) | {factor: missing})
         sessions.append(replace(current, exposures=np.column_stack((current.exposures, x)), diagnostics=info))
-    return replace(panel, sessions=tuple(sessions), factors=panel.factors + (factor,), blocks=panel.blocks + ("unnamed",))
+    return panel.extend({"kind": "residuals", "window": window}, sessions=tuple(sessions),
+                        factors=panel.factors + (factor,), blocks=panel.blocks + ("unnamed",))

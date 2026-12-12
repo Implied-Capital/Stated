@@ -37,7 +37,7 @@ class Forecast:
 
     def export(self):
         """Reconstruct the covariance with X F X' + diag(d), in the supplied security order."""
-        return {"model": "stated-conventional-v1", "cutoff": self.close, "trading_days": self.horizon,
+        return {"model": "stated-factor-v1", "cutoff": self.close, "trading_days": self.horizon,
                 "units": "squared fractional returns", "securities": list(self.securities),
                 "factors": list(self.factors), "blocks": list(self.blocks), "exposures": self.exposures.tolist(),
                 "factor_covariance": self.factor_covariance.tolist(), "specific_variance": self.specific_variance.tolist(),

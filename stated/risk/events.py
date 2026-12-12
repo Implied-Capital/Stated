@@ -64,7 +64,8 @@ def schedules(store, panel, feature, *, calendar, identity="id"):
                 gaps[name] = "no_eligible_reading"
         info = dict(session.diagnostics, events=events, schedule_gaps=gaps, calendar_remaining=len(dates) - cursor)
         sessions.append(replace(session, diagnostics=info))
-    return replace(panel, sessions=tuple(sessions))
+    component = {"kind": "schedule", "definition_id": definition.id, "identity": identity}
+    return panel.extend(component, sessions=tuple(sessions))
 
 
 @dataclass(frozen=True)
@@ -120,7 +121,7 @@ class Results:
         active = [name for name, item in events.items() if item["ahead"] <= forecast.horizon]
         info = dict(forecast.diagnostics, event_observations=count, event_variance=variance,
                     spillover=spill, peer_observations=links, active_events=active)
-        settings = dict(forecast.settings, event_prior=self.prior_count, event_peers=self.peers)
+        settings = dict(forecast.settings, event_prior=self.prior_count, event_peers={k: list(v) for k, v in self.peers.items()})
         if not active:
             return replace(forecast, diagnostics=info, settings=settings)
         names = tuple("results:" + name for name in active)

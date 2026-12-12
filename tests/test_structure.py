@@ -62,6 +62,29 @@ class StructureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "distinct"):
             customers(self.db, self.panel, {"one": self.pair, "two": self.pair})
 
+    def test_forecast_keeps_component_choices_even_without_eligible_readings(self):
+        from stated.risk.deals import deals
+        from stated.risk.residuals import unnamed
+        pairs = {"AB": self.pair}
+        linked = customers(self.db, self.panel, pairs)
+        combined = unnamed(deals(self.db, linked, pairs, prices={}), window=3)
+        pairs.clear()
+        daily, monthly, *_ = combined.forecasts()
+        self.assertEqual(daily.export()["model"], "stated-factor-v1")
+        components = daily.export()["settings"]["components"]
+        self.assertEqual([item["kind"] for item in components],
+                         ["customer_concentration", "proposed_acquisitions", "residuals"])
+        for item in components[:2]:
+            self.assertEqual(item["pairs"]["AB"], {"subject": self.pair.subject, "other": self.pair.other})
+            self.assertEqual(item["identity"], "id")
+            self.assertEqual(item["definition_id"], self.db.read_feature(item["kind"]).id)
+        self.assertEqual(components[2]["window"], 3)
+        self.assertEqual(next(self.panel.forecasts()).settings["components"], [])
+        self.assertEqual(len(next(linked.forecasts()).settings["components"]), 1)
+        components[0]["pairs"].clear()
+        self.assertIn("AB", monthly.settings["components"][0]["pairs"])
+        self.assertIn("AB", next(combined.forecasts()).settings["components"][0]["pairs"])
+
     def test_unlisted_and_ambiguous_counterparties_are_excluded(self):
         self.change("2024-01-01", "B was 40%.", {"named": True, "period": "2023", "value": .4})
         base = self.panel.sessions[0]
@@ -92,6 +115,14 @@ class StructureTests(unittest.TestCase):
         np.testing.assert_allclose(np.linalg.norm(y[:, -2:], axis=1), 1)
         self.assertEqual(cosine.blocks[-1], "peers")
         self.assertEqual(shares.blocks[-1], "industry")
+        controls, extra = next(cosine.forecasts()).settings["components"]
+        self.assertEqual(controls["columns"]["style:size"]["scale"], size.scale)
+        self.assertEqual(controls["columns"]["industry:sector"]["feature"], sector.feature)
+        self.assertEqual(extra["kind"], "similarity")
+        power = extra["columns"]["similarity:Power"]
+        self.assertEqual(power["member"], mix["Power"].member)
+        self.assertEqual(power["definition_id"], self.db.read_feature(mix["Power"].feature).id)
+        self.assertEqual(next(shares.forecasts()).settings["components"][1]["kind"], "revenue")
         with self.assertRaisesRegex(ValueError, "distinct lines"):
             revenue(self.db, base, mix | {"again": mix["Power"]})
 
@@ -155,6 +186,9 @@ class StructureTests(unittest.TestCase):
         after = run(self.panel)
         self.assertEqual([f.export() for f in before[:4]], [f.export() for f in after[:4]])
         self.assertEqual(after[0].diagnostics["active_events"], [])
+        self.assertEqual(after[0].settings["components"], [
+            {"kind": "schedule", "definition_id": definition.id, "identity": "id"}])
+        self.assertEqual(after[0].settings["event_peers"], {"a": ["b"]})
         self.assertEqual(after[1].diagnostics["active_events"], ["a"])
         self.assertEqual(after[2].diagnostics["events"]["a"]["reading"], initial)
         self.assertEqual(after[4].diagnostics["events"]["a"]["reading"], revision)
