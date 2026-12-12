@@ -85,6 +85,42 @@ The synthetic case exercises six searches. A ticker first belongs to one issuer,
 
 Across these cases the checks found no missing passages, duplicate companies or false merges. The sample supplies identities and readings. It measures storage, lookup and display of that selection. It cannot estimate extraction error, model cost or coverage of other issuers.
 
+### Additional disclosure sample
+
+Run `python -m unittest discover -s tests -p test_disclosure_sample.py -v` offline.
+To check the nine pinned spans and filing identities separately against a
+compatible full database or catalog, run
+`python tests/test_disclosure_sample.py /path/to/research.sqlite` from an
+installed checkout. A catalog can fetch up to nine public documents from
+the configured base service. No harness or model key is needed.
+
+The [sample](../tests/disclosure_sample.json) pins an accession, source ID,
+public timestamp, original link, half-open Markdown byte range and excerpt
+hash for each reading. Replay uses only the excerpts. The following counts
+are for deliberately selected cases, with one reading per filing.
+
+| Case | Eligible issuers | Attempted | Stored | Disclosed parties | Without identity link |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Annual sales concentration | 3 | 3 | 3 | 4 | 3 |
+| Announcements and outcomes | 3 | 6 | 6 | 3 | 1 |
+
+Cirrus Logic's end customer Apple bought through contract manufacturers.
+The share is approximate. Two direct customers of NVIDIA and one Broadcom
+distributor remain anonymous. The annual observations were 203, 288 and
+357 days old, respectively, on December 10, 2026.
+
+Microsoft–Activision and Chevron–Hess cover cash and stock terms through
+closing. Adobe–Figma covers termination. The latter uses a disclosure label
+without inferring a security or per-share terms. The December 17 termination
+is visible from the December 18 filing. All three proposals have ended by the
+last cutoff. Their outcome filings were 1,154, 510 and 1,088 days old.
+
+All nine catalog spans matched. Offline replay found no missing quotes,
+duplicate entities, false merges or changed expected terms. It took under
+one second with Python 3.13 on macOS, with zero model calls and $0 in model
+fees. These are supplied readings and selected identities. Extraction error
+and the cost of finding these disclosures with an agent remain unmeasured.
+
 ## How relationships are stored
 
 A feature writes one value per subject and date. A set also has members, each a dated Variable with its own quantity, citations and links to the parties.

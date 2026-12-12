@@ -1,0 +1,101 @@
+[
+  {
+    "source": "a23fc199-35c5-5b9f-8952-876fd074b87b",
+    "cik": "0000772406",
+    "published": "2026-05-21T20:11:56Z",
+    "accession": "0000772406-26-000018",
+    "url": "https://www.sec.gov/Archives/edgar/data/772406/000077240626000018/crus-20260328.htm",
+    "start": 17010,
+    "end": 17259,
+    "quote": "For fiscal years 2026, 2025, and 2024, we had one end customer, Apple Inc., who purchased through multiple contract manufacturers and represented approximately 91 percent, 89 percent, and 87 percent, of the Company’s total net sales, respectively.",
+    "sha256": "e98683b2b01eb0386fb8e2692c36ca3fd69e39f541480df9f33e3b95dd91322b"
+  },
+  {
+    "source": "aefc68e5-4d32-5249-8518-0eb264f1d5b4",
+    "cik": "0001045810",
+    "published": "2026-02-25T21:42:19Z",
+    "accession": "0001045810-26-000021",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+    "start": 116829,
+    "end": 116982,
+    "quote": "For fiscal year 2026, sales to one direct customer represented 22% of total revenue and sales to another direct customer represented 14% of total revenue",
+    "sha256": "7d7c630fdba2e391e806c8ba50d09f74bacbcd661c3f94afbfa48990b1ef6633"
+  },
+  {
+    "source": "7bb7719b-5cfb-5a07-870d-bdeb1e1c8c7e",
+    "cik": "0001730168",
+    "published": "2025-12-18T21:04:47Z",
+    "accession": "0001730168-25-000121",
+    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm",
+    "start": 186619,
+    "end": 186787,
+    "quote": "Direct sales to one semiconductor solutions customer, which is a distributor, accounted for 32% and 28% of our net revenue for fiscal years 2025 and 2024, respectively.",
+    "sha256": "fa9e4695a852028c2009a84c8629e6bf53813f656055feea166915b3b1989922"
+  },
+  {
+    "source": "c59734b1-6a69-5967-94a2-489146743b85",
+    "cik": "0000789019",
+    "published": "2022-01-18T13:49:05Z",
+    "accession": "0001193125-22-010667",
+    "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312522010667/d301984d8k.htm",
+    "start": 2233,
+    "end": 2518,
+    "quote": "On January 18, 2022, Microsoft Corporation (“Microsoft”) issued a press release announcing that it had entered into a definitive agreement pursuant to which Microsoft will acquire Activision Blizzard, Inc. (“Activision Blizzard”) for $95.00 per share in an all-cash transaction",
+    "sha256": "709c69a5a4a0bc72e02e965871bd08c12992c6b585bbe9e930d5593faa27d94e"
+  },
+  {
+    "source": "34ae92b4-8bd3-556a-a069-86127b5a1c80",
+    "cik": "0000789019",
+    "published": "2023-10-13T12:37:32Z",
+    "accession": "0001193125-23-255762",
+    "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312523255762/d537928d8k.htm",
+    "start": 2240,
+    "end": 2403,
+    "quote": "On October 13, 2023, Microsoft Corporation, a Washington corporation (“Microsoft”), completed its previously announced acquisition of Activision Blizzard, Inc.",
+    "sha256": "837f3a59bd0cf2228b08b464db2e699030493a0db41500a5a52d6e3643b0c15f"
+  },
+  {
+    "source": "892d59ea-28c3-520b-9093-47c1786d3552",
+    "cik": "0000093410",
+    "published": "2023-10-23T10:02:00Z",
+    "accession": "0000950142-23-002657",
+    "url": "https://www.sec.gov/Archives/edgar/data/93410/000095014223002657/eh230413256_ex9901.htm",
+    "start": 610,
+    "end": 883,
+    "quote": "all of the outstanding shares of Hess in an all-stock transaction valued at $53 billion, or $171 per share based on Chevron’s closing price on October 20, 2023. Under the terms of the agreement, Hess shareholders will receive 1.0250 shares of Chevron for each Hess share.",
+    "sha256": "cfdba1f1c95652dcbe86253c01a99e2f3d72e0a10aaa847b6f19e2c1c35ec37a"
+  },
+  {
+    "source": "5bd08d53-f3a6-577e-82c2-2f454479ca2f",
+    "cik": "0000093410",
+    "published": "2025-07-18T12:40:31Z",
+    "accession": "0000950142-25-001949",
+    "url": "https://www.sec.gov/Archives/edgar/data/93410/000095014225001949/eh250652625_8k.htm",
+    "start": 2917,
+    "end": 3166,
+    "quote": "On July 18, 2025, Chevron completed the previously announced Merger (as defined below) contemplated by the Agreement and Plan of Merger, dated as of October 22, 2023 (the “Merger Agreement”), by and among Hess, Chevron and Yankee Merger Sub Inc.",
+    "sha256": "43fbfb5d8d2e1011ddb9f13171253fd131ff1ccb6e9e5d98a75f0648fb2e4607"
+  },
+  {
+    "source": "5d43cdf0-d136-56a2-b821-074d462ee649",
+    "cik": "0000796343",
+    "published": "2022-09-15T13:20:23Z",
+    "accession": "0001140361-22-033412",
+    "url": "https://www.sec.gov/Archives/edgar/data/796343/000114036122033412/ny20005310x2_8k.htm",
+    "start": 2868,
+    "end": 3069,
+    "quote": "Merger Sub I will merge with and into Figma (the “First Merger”), with Figma surviving the First Merger (the “Surviving Corporation”) and continuing as a wholly owned subsidiary of the Company.",
+    "sha256": "01253977d063fb71b617bce66ee3806f5b681309e22e555b758c7db67238f5cc"
+  },
+  {
+    "source": "89d92c98-a7de-5461-bbae-18cc064a7524",
+    "cik": "0000796343",
+    "published": "2023-12-18T13:01:03Z",
+    "accession": "0000796343-23-000254",
+    "url": "https://www.sec.gov/Archives/edgar/data/796343/000079634323000254/adbe-20231217.htm",
+    "start": 3155,
+    "end": 3322,
+    "quote": "On December 17, 2023, the Company and Figma mutually agreed to terminate the Merger Agreement and entered into a mutual termination agreement effective as of such date",
+    "sha256": "b54321d51c67e75a990e8a9595776c87c15512c1b3366217aeeea26a4a1db2e2"
+  }
+]
