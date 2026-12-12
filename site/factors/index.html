@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Preview planned tools for testing dated company exposures against returns and controls in Stated.">
-<title>Factors preview · Stated</title>
+<meta name="description" content="Measure daily factor returns, check coverage and compare dated company exposures with controls in Stated.">
+<title>Factors · Stated</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -228,8 +228,8 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
     </div>
   </nav>
-  <h1>Factors preview</h1>
-  <p class="lede">This page describes a planned way to test a feature across a universe against returns. The charts and figures are illustrative. Validation on real returns remains open.</p>
+  <h1>Factors</h1>
+  <p class="lede">Test how returns vary with a feature across the companies you follow. Bring your own returns and compare the result with the factors you already use. The chart is illustrative.</p>
 </header>
 
 <section class="part" id="factors">
@@ -238,11 +238,11 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <div>
         <span class="feature-key">From a feature to a factor</span>
         <h2>Exposures first, returns second</h2>
-        <p class="feature-says">A filing can tell you which companies face a constraint. An exposure records that information. A factor report will test how returns varied with exposure after accounting for other factors.</p>
+        <p class="feature-says">A filing can tell you which companies face a constraint. An exposure records that information. The report estimates how much returns differed between exposed and unexposed companies after accounting for other factors.</p>
         <dl class="facts">
-          <dt>exposure</dt><dd>Any feature, ours or one you define</dd>
-          <dt>you bring</dt><dd>Your universe by date, and daily returns</dd>
-          <dt>baseline</dt><dd>Stated's risk model, or the residual returns of your own</dd>
+          <dt>exposure</dt><dd>A number, a yes or no, a category or a share of sales</dd>
+          <dt>you bring</dt><dd>Trading dates, membership, tradability and returns</dd>
+          <dt>baseline</dt><dd>Control exposures or residual returns from your own model</dd>
           <dt>you get</dt><dd>Daily factor returns, variance explained beyond the baseline, and overlap with the factors you have</dd>
         </dl>
       </div>
@@ -282,27 +282,27 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <details id="controls">
       <summary>Controls on every report</summary>
       <div class="folded">
-        <p>These checks can reveal other explanations for an apparent effect. Each requires its own inputs. Missing checks will be marked as unrun.</p>
+        <p>These checks can reveal other explanations for an apparent effect. Each requires its own inputs. The report marks missing checks as unrun.</p>
         <ul>
           <li><strong>Shuffled within sector.</strong> Compare the measured effect with results from randomly reassigning exposures among companies in the same sector.</li>
-          <li><strong>Names removed.</strong> The feature is read a second time with company names taken out of the documents, to see how much of the reading came from recognizing the company.</li>
+          <li><strong>Names removed.</strong> Supply an independent reading with names removed from the documents. Compare the two on companies covered by both readings.</li>
           <li><strong>Half and half.</strong> The factor is fitted on half the companies and tested on the other half.</li>
         </ul>
-        <p>A factor is also expected to hold in a later window before it is treated as real.</p>
+        <p>Set the test dates in advance and check whether the result holds up on later data.</p>
       </div>
     </details>
 
     <details id="register">
       <summary>Every test is recorded</summary>
       <div class="folded">
-        <p>The planned report will include the number of prior trials, including failures. Testing many ideas increases the chance that one looks good by luck.</p>
+        <p>The report includes the number of prior trials, including failures. Testing many ideas increases the chance that one looks good by luck.</p>
       </div>
     </details>
 
     <details id="goes">
       <summary>Where a factor goes</summary>
       <div class="folded">
-        <p>Planned exports include dated exposures, daily factor returns and diagnostics for your own models. We also plan to test factors in the <a href="../risk-model/">risk model</a>.</p>
+        <p>Export dated exposures, daily factor returns and diagnostics. You can also use a feature as an exposure in the <a href="../risk-model/">risk model</a>.</p>
       </div>
     </details>
   </article>
@@ -315,7 +315,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <div class="row" id="time">
       <h3>Point in time</h3>
       <div>
-        <p>The planned tests will use dated membership, feature evidence that was available before the return interval and a supplied trading calendar.</p>
+        <p>Stated uses the membership and trading calendar you supply. An exposure uses only evidence available before the return interval.</p>
       </div>
     </div>
 
@@ -337,7 +337,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
 
 <section class="part own">
   <p class="label">Risk model</p>
-  <p class="statement">The risk model reports the shared movement its named factors do not explain. That is where to look for the next factor.</p>
+  <p class="statement">The risk model can estimate shared movement its named factors do not explain. That is where to look for the next factor.</p>
   <div class="own-get">
     <a class="btn btn-light" href="../risk-model/">See the risk model</a>
     <a class="btn btn-line" href="../features/">See the features</a>

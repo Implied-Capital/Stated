@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Preview the planned Stated risk model and explore 31 historical forecasts from a stored research run.">
-<title>Risk model preview · Stated</title>
+<meta name="description" content="Forecast volatility and covariance with Stated, inspect the parts of a stock’s return and explore 31 snapshots from a stored research run.">
+<title>Risk model · Stated</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -229,8 +229,8 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
     </div>
   </nav>
-  <h1>Risk model preview</h1>
-  <p class="lede">This page describes a planned covariance forecast and return attribution. The example card uses invented figures. The interactive map shows an earlier research run.</p>
+  <h1>Risk model</h1>
+  <p class="lede">Forecast volatility and how stocks move together over one or 21 trading days. Then see how the model accounts for each stock’s return. The example card uses invented figures. The interactive map shows a separate research run.</p>
 </header>
 
 <section class="part" id="model">
@@ -239,7 +239,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <div>
         <span class="feature-key">One stock, one day</span>
         <h2>Every return, split into six pieces</h2>
-        <p class="feature-says">Each stock's return each day is divided among the market, its industry, its styles, its peers, its own news and whatever none of those explain. Each piece comes with the variance the model forecast for it the evening before.</p>
+        <p class="feature-says">See how much of a stock’s daily move the model attributes to the market, industry, style, peers, the company itself and other shared movement. Compare each piece with the variance forecast at the previous close.</p>
         <dl class="facts">
           <dt>forecasts</dt><dd>The covariance of every stock in your universe</dd>
           <dt>horizons</dt><dd>The next trading day and the next 21</dd>
@@ -264,9 +264,9 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <details open id="map">
       <summary>What the map adds</summary>
       <div class="folded">
-        <p>The planned model will test whether dated relationships from filings improve forecasts based on historical returns.</p>
+        <p>Start with a forecast based on market, industry and style. Add one relationship at a time and check whether it improves the forecast.</p>
         <ul>
-          <li><strong>What each company sells.</strong> Two companies with the same sales mix are treated as close, so more of their measured correlation is kept. A company that sells into two industries is counted partly in each, in proportion to its sales.</li>
+          <li><strong>What each company sells.</strong> Weight each business line by its share of sales, or measure how similar two companies are by comparing their sales mixes.</li>
           <li><strong>Pending deals.</strong> Test the link between buyer and target using the announced terms, with dated evidence for changes and resolution.</li>
           <li><strong>Results dates.</strong> Use the reporting schedule known at the forecast date and estimate how variance changes around an announcement.</li>
         </ul>
@@ -283,7 +283,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
             <tr><td>Industry</td><td>The move of the industries the company sells into, weighted by its sales in each.</td></tr>
             <tr><td>Style</td><td>The move tied to characteristics such as size, value and momentum.</td></tr>
             <tr><td>Peers</td><td>The move shared with companies it is linked to on the map: similar sales, a named customer, a deal.</td></tr>
-            <tr><td>Own</td><td>The move that belongs to the company alone, such as its results.</td></tr>
+            <tr><td>Own</td><td>The part of the move the model treats as specific to this company.</td></tr>
             <tr><td>Unnamed</td><td>Movement shared with other stocks that none of the above explains.</td></tr>
           </tbody>
         </table></div>
@@ -294,7 +294,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <details id="scored">
       <summary>How the forecast is scored</summary>
       <div class="folded">
-        <p>We plan to save each forecast before scoring later returns. The comparison will use a conventional factor model on the same dates and securities. The snapshots below show forecasts only. They do not establish better performance.</p>
+        <p>Stated saves forecasts before scoring them against later returns. Compare two models on the same dates, securities and portfolios. The snapshots below show forecasts only. They do not establish better performance.</p>
       </div>
     </details>
 
@@ -320,14 +320,14 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <div class="row" id="time">
       <h3>Point in time</h3>
       <div>
-        <p>The planned model will use returns through the forecast close and only evidence available by that close. A filing released after the close must wait for a later forecast.</p>
+        <p>The model uses returns through the forecast close and only evidence available by that close. A filing released after the close must wait for a later forecast.</p>
       </div>
     </div>
 
     <div class="row" id="unnamed">
       <h3>The unnamed piece</h3>
       <div>
-        <p>The model reports how much shared movement its named factors do not explain, and which stocks carry it. A group of stocks that keeps moving together with no stated reason is a candidate for a new <a href="../factors/">factor</a>.</p>
+        <p>You can estimate a shared pattern in the returns left over after accounting for named factors. A group of stocks that keeps moving together with no stated reason is a candidate for a new <a href="../factors/">factor</a>.</p>
       </div>
     </div>
 
@@ -342,7 +342,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
 
 <section class="part own">
   <p class="label">Factors</p>
-  <p class="statement">See how we plan to test features as factors.</p>
+  <p class="statement">See how to test features as factors.</p>
   <div class="own-get">
     <a class="btn btn-light" href="../factors/">See factors</a>
     <a class="btn btn-line" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
