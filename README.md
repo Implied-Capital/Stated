@@ -9,6 +9,8 @@ Each part can be used on its own:
 - **[Ask](#ask-a-question)**: a question answered from the map and its documents by a session that only reads, with every citation checked.
 - **[Features](#build-features)**: a typed value for every subject and date you schedule, each tied to the evidence behind it. Features are what write the map.
 
+See [what you can reproduce](docs/capabilities.md) for the inputs, coverage and measured limits of each part.
+
 **Factors and Risk are previews.** The [table examples](docs/examples/tables/) show how to supply returns and membership. You can [measure exposure](docs/factors.md) before each trading close. You can estimate daily factor returns and run a [conventional covariance forecast](docs/risk-statistics.md#conventional-covariance-preview). Validation on independent data remains open.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
