@@ -80,3 +80,20 @@ industry, style, mix, deal and other. Ranking keeps the strongest eight at
 either endpoint. These descriptive strengths can differ from correlation.
 This example contains no deals. The website's 31 historical snapshots use
 a different stored model run with inputs outside this checkout.
+
+## Keep sector and add one component
+
+Run `python docs/examples/risk/ablations.py simulated-components` to save
+separate comparisons with the same seed, windows and books. Each cell is the
+change in QLIKE with its standard error in parentheses.
+
+| Added component | 1-day securities | 1-day books | 21-day securities | 21-day books |
+| --- | ---: | ---: | ---: | ---: |
+| Revenue shares | −0.003370 (0.001718) | −0.004727 (0.002376) | −0.000078 (0.004817) | −0.008483 (0.002508) |
+| Cosine similarity | −0.006757 (0.002017) | −0.004427 (0.002613) | −0.003372 (0.004775) | −0.008492 (0.002794) |
+
+Both additions reduced loss on this fixture. The 21-day security differences
+were smaller than their standard errors. The simulation uses the power share
+to generate returns, so a benefit from this signal is unsurprising. These
+multiple comparisons share the same data and were run after inspecting the
+replacement experiment. The conventional model remains the default.
