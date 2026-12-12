@@ -23,6 +23,14 @@ class Observation(Membership):
     return_known: str | None
 
 
+@dataclass(frozen=True)
+class Decision(Membership):
+    close: str
+    tradability_row: int | None
+    tradability_known: str | None
+    excluded: str | None
+
+
 def _table(store, source_id, required):
     source = store.read(source_id)
     if source.kind != "Source" or source.attributes.get("format") != "csv":
@@ -93,6 +101,64 @@ def _members(store, days, membership):
 def memberships(store, *, calendar, membership):
     """List the active security to issuer mappings known by the end of each supplied day."""
     return _members(store, _calendar(store, calendar), membership)
+
+
+def _before(known, close):
+    """A date alone proves availability only on subsequent days."""
+    day, instant = _stamp(known)
+    return day < close.date().isoformat() if instant is None else instant < close
+
+
+def closes(store, calendar):
+    """Session date to UTC closing instant. Require explicit times, including on early closes."""
+    sessions = {}
+    for number, row, known in _table(store, calendar, ("date", "close")):
+        day = _day(row["date"], f"calendar row {number}")
+        if store.as_of and day > store.as_of:
+            continue
+        try:
+            date, close = _stamp(row["close"])
+        except ValueError as error:
+            raise ValueError(f"calendar row {number}: {error}") from None
+        if date != day or close is None:
+            raise ValueError(f"calendar row {number} needs a closing timestamp on its UTC date")
+        if day in sessions:
+            raise ValueError(f"duplicate calendar date on row {number}")
+        if not _before(known, close):
+            raise ValueError(f"calendar row {number} was not known before the close")
+        sessions[day] = close
+    return dict(sorted(sessions.items()))
+
+
+def decisions(store, *, calendar, membership, tradability):
+    """Use listings known before the close. Test tradability afresh at each close, independently of returns."""
+    sessions = closes(store, calendar)
+    flags = {}
+    for number, row, known in _table(store, tradability, ("date", "security_id", "tradable", "available")):
+        day = _day(row["date"], f"tradability row {number}")
+        if store.as_of and day > store.as_of:
+            continue
+        if day not in sessions:
+            raise ValueError(f"tradability row {number} is outside the trading calendar")
+        key = day, row["security_id"]
+        if key in flags:
+            raise ValueError(f"duplicate security and date on tradability row {number}")
+        if row["tradable"] not in ("true", "false", ""):
+            raise ValueError(f"expected true, false or blank on tradability row {number}")
+        flags[key] = number, known, row["tradable"]
+    result = []
+    for member in _members(store, sessions, membership):
+        close = sessions[member.date]
+        if not _before(member.membership_known, close):
+            continue
+        number, known, flag = flags.get((member.date, member.security_id), (None, None, ""))
+        if known is None or not _before(known, close):
+            number, known, flag = None, None, ""
+        excluded = {"true": None, "false": "not_tradable", "": "unknown_tradability"}[flag]
+        result.append(Decision(member.date, member.security_id, member.issuer_id, member.membership_row,
+                               member.membership_known, close.isoformat().replace("+00:00", "Z"),
+                               number, known, excluded))
+    return result
 
 
 def observations(store, *, calendar, membership, returns, convention):
