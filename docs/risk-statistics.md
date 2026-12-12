@@ -211,3 +211,11 @@ A failed comparison leaves no partial report. This is a local batch replay.
 The timestamps record when the run was saved and cannot establish that a
 historical experiment was preregistered. Keep the entire folder private when
 the inputs or derived results have sharing restrictions.
+
+Open **Risk** in `stated ui` for the same research folder. Choose the saved
+comparison, close, horizon, security and second listing. The pair statistics
+use the candidate model. Volatilities cover the selected horizon without
+annualization. The one-day view shows the next observed return, six components
+and their prior variances. Open a reading to inspect its evidence. The score
+table covers the full evaluation window for that horizon, independent of the
+selected pair. Archived scores stay fixed even if a linked graph record changes.

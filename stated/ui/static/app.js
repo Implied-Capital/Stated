@@ -727,17 +727,139 @@ function renderFactors() {
   return node;
 }
 
+const risk = { request: 0, summaries: [], selected: null, data: null, error: null };
+async function openRisk(report = null, date = null, horizon = "1", security = null, pair = null) {
+  clearTimeout(state.timer);
+  const current = ++risk.request;
+  risk.error = null;
+  document.querySelectorAll(".risk-controls select").forEach(input => { input.disabled = true; });
+  try {
+    if (report) {
+      date ??= report.dates.at(-2) || report.dates[0];
+      const query = new URLSearchParams({ trial: report.id, date, horizon });
+      const data = await api("/api/risk?" + query);
+      if (current !== risk.request) return;
+      Object.assign(risk, { data, date, horizon, security, pair });
+    } else {
+      const result = await api("/api/risk");
+      if (current !== risk.request) return;
+      risk.summaries = result;
+    }
+  } catch (error) { if (current !== risk.request) return; risk.error = error.message; }
+  risk.selected = report;
+  state.view = "risk";
+  render();
+  window.scrollTo(0, 0);
+}
+
+function riskCovariance(f, a, b) {
+  const i = f.securities.indexOf(a), j = f.securities.indexOf(b);
+  const dot = (x, y) => x.reduce((sum, v, k) => sum + v * y[k], 0);
+  const common = dot(f.exposures[i], f.factor_covariance.map(row => dot(row, f.exposures[j])));
+  return common + (i === j ? f.specific_variance[i] : 0);
+}
+
+function renderRisk() {
+  const node = el("div", { class: "features" });
+  const note = text => node.append(el("p", { class: "muted", text }));
+  const fmt = n => n == null ? "—" : n.toPrecision(4);
+  const pct = n => (100 * n).toFixed(3) + "%";
+  const report = risk.selected;
+  if (report) node.append(mapButton("All comparisons", () => openRisk()));
+  if (risk.error) { note(risk.error); return node; }
+  if (!report) {
+    node.append(el("h1", { text: "Risk comparisons" }));
+    note("Preview · Local covariance forecasts and subsequent returns.");
+    if (!risk.summaries.length) note("No saved comparisons. Use stated.risk.reports.save in Python.");
+    else node.append(trialTable(["Comparison", "Saved UTC", "First close", "Last outcome", "Sessions"],
+      risk.summaries.map(item => [mapButton(item.label, () => openRisk(item)),
+        item.created.slice(0, 19).replace("T", " "), item.evaluation.first_close, item.evaluation.last_outcome,
+        item.dates.length])));
+    return node;
+  }
+  const { data, date, horizon } = risk;
+  const f = data.candidate, names = f.securities;
+  const a = names.includes(risk.security) ? risk.security : names[0];
+  const others = names.filter(name => name !== a);
+  const b = others.includes(risk.pair) ? risk.pair : others[0];
+  node.append(el("h1", { text: report.label }));
+  const controls = el("div", { class: "risk-controls" });
+  node.append(controls);
+  function select(label, options, value, change) {
+    const input = el("select", { "aria-label": label }, options.map(text => el("option", { text, value: text })));
+    input.value = value;
+    input.onchange = () => change(input.value);
+    controls.append(el("label", {}, [label, input]));
+  }
+  select("Close", report.dates, date, d => openRisk(report, d, horizon, a, b));
+  select("Trading days", ["1", "21"], horizon, h => openRisk(report, date, h, a, b));
+  if (a) select("Security", names, a, s => { risk.security = s; render(); });
+  if (b) select("Compare with", others, b, s => { risk.pair = s; render(); });
+  note(f.cutoff + " · " + names.length + " securities · " + f.diagnostics.missing_or_late + " late or missing returns");
+  if (a) {
+    const variance = riskCovariance(f, a, a), vol = Math.sqrt(variance);
+    const stats = [["Baseline volatility", pct(Math.sqrt(riskCovariance(data.baseline, a, a)))],
+      ["Candidate volatility", pct(vol)]];
+    if (b) {
+      const cov = riskCovariance(f, a, b);
+      stats.push(["Pair covariance", fmt(cov)], ["Pair correlation", fmt(cov / vol / Math.sqrt(riskCovariance(f, b, b)))]);
+    }
+    node.append(el("div", { class: "stats" }, stats.map(([title, value]) =>
+      el("div", { class: "count" }, [el("span", { text: title }), el("b", { text: value })]))));
+    const evidence = el("div", { class: "evidence" });
+    const i = names.indexOf(a);
+    const issuer = f.diagnostics.issuers?.[i];
+    node.append(el("h2", { text: a + " exposures" + (issuer ? " · Issuer " + issuer : "") }), trialTable(["Factor", "Group", "Loading", "Evidence or gap"],
+      f.factors.map((name, k) => {
+        const id = f.diagnostics.readings?.[name]?.[a];
+        return [name, f.blocks[k], fmt(f.exposures[i][k]), id ? mapButton("Reading", async () => {
+          await openRecord(evidence, id, [], date);
+          evidence.scrollIntoView({ block: "nearest" });
+        }) : f.diagnostics.missing?.[name]?.[a]];
+      })), evidence);
+    const move = data.moves?.attribution?.[a];
+    if (move) {
+      node.append(el("h2", { text: "Next close · " + pct(move.return) }));
+      note(data.moves.outcome + " · Statistical attribution of the observed return. Variances are in squared fractional returns.");
+      node.append(trialTable(["Group", "Contribution", "Prior variance"],
+        Object.entries(move.contributions).map(([group, value]) => [group, pct(value), fmt(move.variances[group])])),
+        el("details", { class: "earlier" }, [el("summary", { text: "Covariance cross terms" }),
+          trialTable(["Pair", "Twice covariance"], Object.entries(move.cross_terms).map(([key, v]) => [key, fmt(v)]))]));
+    } else note(horizon === "1" ? "No subsequent observation for this security." : "Select one day for realized attribution.");
+  }
+  const scores = report.scores[horizon];
+  node.append(el("h2", { text: "Held-out comparison · " + plural(Number(horizon), "session") }));
+  note(report.evaluation.first_close + " → " + report.evaluation.last_outcome +
+       (report.retrospective ? " · Retrospective selection" : ""));
+  if (scores.unrun) note(scores.unrun.replaceAll("_", " "));
+  else {
+    note("Negative QLIKE differences favor the candidate. Calibration target is 1.");
+    node.append(trialTable(["Family", "Paired", "Excluded", "QLIKE difference", "Std. error", "Calibration · baseline → candidate"],
+      Object.entries(scores).map(([name, score]) => {
+        const diff = score.candidate_minus_baseline;
+        return [name, diff.paired, score.candidate.excluded, fmt(diff.mean_diff), fmt(diff.se),
+          fmt(score.baseline.calibration_pooled) + " → " + fmt(score.candidate.calibration_pooled)];
+      })));
+  }
+  node.append(el("details", { class: "earlier" }, [el("summary", { text: "Settings, diagnostics and scores" }),
+    el("pre", { class: "scroll", text: JSON.stringify({ report, settings: f.settings, diagnostics: f.diagnostics }, null, 2) })]));
+  return node;
+}
+
 function render() {
+  const forecasting = state.view === "risk";
+  if (!forecasting) risk.request++;
   if (state.view !== "factors") trials.request++;
   const asking = state.view === "ask" || state.view === "thread";
   const mapping = state.view === "map", factors = state.view === "factors";
   $("nav").replaceChildren(...[["Ask", openAsk, asking], ["Map", openMap, mapping],
-    ["Features", openFeatures, !asking && !mapping && !factors], ["Factors", () => openFactors(), factors]].map(([name, open, here]) => {
+    ["Features", openFeatures, !asking && !mapping && !factors && !forecasting],
+    ["Factors", () => openFactors(), factors], ["Risk", () => openRisk(), forecasting]].map(([name, open, here]) => {
     const tab = el("button", { type: "button", text: name, ...(here ? { "aria-current": "page" } : {}) });
     tab.onclick = open;
     return tab;
   }));
-  $("view").replaceChildren(factors ? renderFactors() : mapping ? renderMap() : state.view === "feature" ? renderFeature(state.feature)
+  $("view").replaceChildren(forecasting ? renderRisk() : factors ? renderFactors() : mapping ? renderMap() : state.view === "feature" ? renderFeature(state.feature)
     : state.view === "series" ? renderSeries(state.series) : state.view === "ask" ? renderAsk(state.threads)
     : state.view === "thread" ? renderThread(state.thread) : renderFeatures(state.coverage));
   renderStatus();
