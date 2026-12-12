@@ -232,12 +232,32 @@ history, including reports where the reader found no event. When an announcement
 and a follow-up use the same passage, terms and availability time, Map shows
 a single entry. The feature retains both readings.
 
-The daily screen looks for merger language in new 8-Ks and exhibits under
-items 1.01, 1.02, 2.01, 7.01 and 8.01. The historical screen instead started
-from merger communications near an 8-K and then followed targets. The two
-screens can miss different transactions. Compare the original evidence
-before interpreting a change in the number of reports. A late arrival for
-an already screened day needs a separate check.
+The [selection rules](../stated/risk/acquisition_candidates.py) use filing
+metadata. The reader checks the actual 8-Ks and exhibits for events and terms.
+
+* **Announcements.** A company files a 425, DEFA14A, SC TO-C, SC14D9C,
+  SC TO-T, SC 14D9, PREM14A, DEFM14A, PREM14C, DEFM14C or SC 13E3.
+  The same filer must report 8-K item 1.01, 7.01 or 8.01 on that Eastern
+  calendar day, the day before or the day after. Allow five days on either
+  side of the company's membership span. Wait for the next day of filings
+  before finalizing the match.
+* **Repeat filings.** Skip a match if the filer had a match in the previous
+  20 days, or a strong match in the previous 120 days. A match is strong
+  when it includes a form other than DEFA14A or an 8-K with item 1.01.
+  Even skipped matches restart the relevant clocks.
+* **Follow-ups.** Once a target reports a signed deal, read later 8-Ks
+  under items 1.01 and 1.02 for amendments, replacements and terminations.
+  Skip days already read as announcements. The risk model counts from
+  the first trading close after disclosure, for up to 500 trading days.
+  A reported resolution ends the window. A new buyer can start another.
+
+The historical run used the risk model's membership and trading panel.
+Daily updates use the base publisher's monthly Russell 1000 membership
+and NYSE trading days. The last known membership continues until the next
+snapshot. The daily reader has no security price filter. These differences
+can affect coverage. The base also retains 39 reports selected by merger
+language from December 1–11, 2026. Their reader is `haiku/acquisition-1`.
+A closing disclosed only under item 2.01 can escape the form screen.
 
 `acquisition_filings` records what a company reported about an acquisition in
 selected 8-Ks and exhibits. Both buyers and targets file reports. An
@@ -248,7 +268,10 @@ nothing about whether a previous deal is still open. Use
 pending targets.
 
 Each company has one category value for each day read, dated to the latest
-document used. Open a Variable's `events` attribute for every reading,
+input used. New announcement readings include the selecting form, its SEC
+accession and acceptance time under `trigger`. If the form arrived after
+the 8-K, its time controls availability. Historical imports retain the
+latest cited report time. Open a Variable's `events` attribute for every reading,
 including those grouped under `multiple` when the categories differ.
 Each reading gives the filing identifiers, reader, first publication time,
 availability time (`accepted`), and indexes into the Variable's citations.

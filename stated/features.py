@@ -621,8 +621,16 @@ def _available(store, value_key: int, day: str) -> str | None:
             continue
 
         attributes = json.loads(record["attributes"])
+        # A filing that selected an 8-K can arrive later than the quoted passages.
+        stamps = []
+        if attributes.get("key") == "acquisition_filings":
+            for event in attributes.get("events", ()):
+                if "trigger" in event:
+                    stamps.append(event["trigger"]["published"])
         if "imported" in attributes:
-            instant = _source_time({"published": attributes.get("available")})
+            stamps.append(attributes.get("available"))
+        for stamp in stamps:
+            instant = _source_time({"published": stamp})
             if instant is None or instant.date().isoformat() > day:
                 return None
             if latest is None or instant > latest:

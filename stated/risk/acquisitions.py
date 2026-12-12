@@ -36,7 +36,7 @@ def same_company(a: str | None, b: str | None) -> bool:
 
 def readings(store):
     """Read all cited acquisition events visible in a Stated folder, on their evidence clock."""
-    from ..acquisition_filings import KEY
+    from ..acquisition_filings import KEY, available
 
     fields = ("key", "cik", "accepted", "event", "role", "acquirer", "target", "cash_per_share",
               "exchange_ratio", "stock_value_per_share", "choice", "other", "close_by", "record_id")
@@ -49,7 +49,7 @@ def readings(store):
                 if event["event"] == "none":
                     continue
                 evidence = [value["evidence"][i] for i in event["evidence"]]
-                accepted = max(c["source"]["published"] for c in evidence)
+                accepted = available(event, max(c["source"]["published"] for c in evidence))
                 if (accepted != event["accepted"] or accepted[:10] != record.as_of
                         or any(event["cik"] not in [c["source"]["cik"], *c["source"].get("other_ciks", [])]
                                for c in evidence)):

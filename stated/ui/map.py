@@ -146,7 +146,7 @@ def _events(store, identity):
                 # A follow-up may repeat the very same report and terms. Keep the
                 # readings in Features, but display that evidence once on the map.
                 fields = {k: v for k, v in event.items()
-                          if k not in ("key", "documents", "evidence", "first_published")}
+                          if k not in ("key", "documents", "evidence", "first_published", "trigger")}
                 fields["citations"] = [_evidence(store, record.attributes["citations"][i]) for i in event["evidence"]]
                 if fields not in items:
                     items.append(fields)
