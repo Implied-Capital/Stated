@@ -305,12 +305,12 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
         <div class="table"><table>
           <thead><tr><th>Piece</th><th>What it is</th></tr></thead>
           <tbody>
-            <tr><td>Market</td><td>The move shared by every stock.</td></tr>
-            <tr><td>Industry</td><td>The move of the industries the company sells into, weighted by its sales in each.</td></tr>
-            <tr><td>Style</td><td>The move tied to characteristics such as size, value and momentum.</td></tr>
-            <tr><td>Peers</td><td>The move shared with companies it is linked to on the map: similar sales, a named customer, a deal.</td></tr>
-            <tr><td>Own</td><td>The part of the move the model treats as specific to this company.</td></tr>
-            <tr><td>Unnamed</td><td>Movement shared with other stocks that none of the above explains.</td></tr>
+            <tr><td>Market</td><td>The return common to every stock.</td></tr>
+            <tr><td>Industry</td><td>The returns of the industries the company sells into, weighted by its sales in each.</td></tr>
+            <tr><td>Style</td><td>Returns to style factors such as size, value and momentum.</td></tr>
+            <tr><td>Peers</td><td>Returns shared with the companies it is linked to on the map: similar sales, a named customer, a deal.</td></tr>
+            <tr><td>Own</td><td>The residual: what no other stock’s return explains.</td></tr>
+            <tr><td>Unnamed</td><td>Common factors estimated from the returns the named factors leave unexplained.</td></tr>
           </tbody>
         </table></div>
         <p>The six pieces add up to the return.</p>
@@ -320,8 +320,8 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <details open id="scored">
       <summary>How the forecast is scored</summary>
       <div class="folded">
-        <p>Stated saves forecasts before scoring them against later returns. Compare two models on the same dates, securities and portfolios.</p>
-        <h3>Whether the sizes were right</h3>
+        <p>Every forecast is stored before the returns it is scored against. Models are compared on the same dates, securities and portfolios.</p>
+        <h3>Calibration</h3>
         <div id="sized" class="sized"></div>
       </div>
     </details>
@@ -329,7 +329,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <details id="not">
       <summary>What it does not do</summary>
       <div class="folded">
-        <p>It forecasts risk and never returns. The LLM is never asked for a volatility, a correlation or a view on how strongly two companies move together. It reads what each company sells, who it deals with and when it reports. Every size in the model is estimated from returns.</p>
+        <p>It forecasts risk and never returns. The LLM is never asked for a volatility or a correlation. It reads what each company sells, who it deals with and when it reports. Every size in the model is estimated from returns.</p>
       </div>
     </details>
   </article>
@@ -355,7 +355,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <div class="row" id="unnamed">
       <h3>The unnamed piece</h3>
       <div>
-        <p>You can estimate a shared pattern in the returns left over after accounting for named factors. A group of stocks that keeps moving together with no stated reason is a candidate for a new <a href="../factors/">factor</a>.</p>
+        <p>A group of stocks that keeps moving together with no stated reason shows up in the unnamed piece. It is a candidate for a new <a href="../factors/">factor</a>.</p>
       </div>
     </div>
 
