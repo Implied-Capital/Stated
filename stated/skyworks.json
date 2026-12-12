@@ -80,7 +80,6 @@
   "readings": [
     {
       "feature": "proposed_acquisitions",
-      "kind": "acquisition_target",
       "other": "0001604778",
       "evidence": [
         "terms",
@@ -97,7 +96,6 @@
     },
     {
       "feature": "customer_concentration",
-      "kind": "customer",
       "other": "0000320193",
       "evidence": [
         "annual"
@@ -113,7 +111,6 @@
     },
     {
       "feature": "proposed_acquisitions",
-      "kind": "acquisition_target",
       "other": "0001604778",
       "evidence": [
         "terms",

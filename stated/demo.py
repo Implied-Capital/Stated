@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import NAMESPACE_URL, uuid5
 
+from .disclosures import record_disclosure
 from .layer_writer import LayerWriter
 from .store import RecordStore
 
@@ -58,24 +59,14 @@ def _map(work, example, citations, version):
     subject = example["companies"][example["subject"]][0]
     with RecordStore(path, layer="map") as builder:
         builder.attach_layer(work / "base.sqlite")
-        features = {key: define_disclosure(builder, key, author_id=AUTHOR, start=template["start"]).id
-                    for key, template in example["features"].items()}
-        previous = {}
+        for key, template in example["features"].items():
+            define_disclosure(builder, key, author_id=AUTHOR, start=template["start"])
         for row in example["readings"]:
-            key, kind = row["feature"], row["kind"]
-            other = example["companies"][row["other"]][0]
             published = max(example["documents"][name]["published"] for name in row["evidence"])
-            shared = {"kind": "Variable", "text": row["text"], "citations": [citations[name] for name in row["evidence"]]}
-            member = {"set": features[key], "kind": kind, "key": f"{kind}:{other}", "value": None} | row["attributes"]
-            head = {"feature": features[key], "key": key, "value": 1, "available": published}
-            links = [{"from_id": ref, "to_id": subject, "relation": "about"} for ref in ("member", "head")]
-            links.append({"from_id": "member", "to_id": other, "relation": "with"})
-            for ref, record in previous.get(key, {}).items():
-                links.append({"from_id": ref, "to_id": record.id, "relation": "updates"})
+            change = {"other_id": example["companies"][row["other"]][0], "attributes": row["attributes"],
+                      "text": row["text"], "citations": [citations[name] for name in row["evidence"]]}
             with RecordStore(path, as_of=published[:10]) as dated:
-                previous[key] = dated.contribute(author_id=AUTHOR, links=links, records=[
-                    shared | {"ref": "member", "attributes": member},
-                    shared | {"ref": "head", "attributes": head}]).records
+                record_disclosure(dated, row["feature"], subject, author_id=AUTHOR, text=row["text"], changes=[change])
         builder.export_layer(work / "map.sqlite", version=version, base_layer="base")
 
 
