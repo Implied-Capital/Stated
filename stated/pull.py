@@ -68,9 +68,16 @@ def _listing(address, open_url):
             for entry in entries:
                 if entry["version"] == release["version"] and entry.get("sha256") == release["filing_sha256"]:
                     entry.setdefault("refresh", release["refresh"])
+                for addition in release.get("additions", ()):
+                    if entry["version"] == addition["version"] and entry.get("sha256") == addition["filing_sha256"]:
+                        additions = entry.setdefault("additions", [])
+                        if not isinstance(additions, list):
+                            raise ValueError
+                        additions.append(addition)
         for entry in entries:
-            if "refresh" in entry:
-                update = entry["refresh"]
+            if "additions" in entry and not isinstance(entry["additions"], list):
+                raise ValueError
+            for update in _updates(entry):
                 required = ("file", "sha256", "anchor")
                 if "catalog" in update:
                     required += ("catalog", "catalog_sha256")
@@ -85,6 +92,12 @@ def _listing(address, open_url):
         raise _unfetched(address + "versions.json", error) from None
     except (ValueError, KeyError, TypeError):
         raise ValueError(f"{address}versions.json is not a list of a layer's versions") from None
+
+
+def _updates(entry):
+    if "refresh" in entry:
+        yield entry["refresh"]
+    yield from entry.get("additions", ())
 
 
 def _chain(address, entries):
@@ -116,11 +129,12 @@ def _advance(store, address, name, chain, version, open_url):
                 version = entry["version"]
             # A client may already have this filing day or a later one. The
             # anchor was committed atomically with every other row in the update.
-            update = entry.get("refresh")
-            if update and not store._db.execute(
-                    """SELECT 1 FROM records JOIN layers USING (layer_key)
-                       WHERE id = ? AND name = ? AND NOT writable AND kind = 'Variable'""",
-                    (update["anchor"], name)).fetchone():
+            for update in _updates(entry):
+                if store._db.execute(
+                        """SELECT 1 FROM records JOIN layers USING (layer_key)
+                           WHERE id = ? AND name = ? AND NOT writable AND kind = 'Variable'""",
+                        (update["anchor"], name)).fetchone():
+                    continue
                 _fetch_layer(address, name, update, path, open_url)
                 applied.append(apply_changes(store, path, follows=version, anchor=update["anchor"]))
                 path.unlink()

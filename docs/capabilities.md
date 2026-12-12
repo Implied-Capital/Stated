@@ -32,24 +32,25 @@ exclude installation unless stated. A live answer or reading can cost money.
 
 ## Map coverage
 
-The December 10, 2026 [base release](../stated/base.json) includes these readings.
+The [base](../stated/base.json) through December 11, 2026 includes these readings.
 Counts include unknown values. The data comes from Stated’s [published features](https://statedlabs.com/features/)
-and three curated readings of Skyworks filings.
+and twelve curated readings of filings from seven companies.
 
 | Family | Available sample | Verification |
 | --- | --- | --- |
-| Organic revenue growth | 5,540 readings for 1,041 issuers | P&G's October 22 value of 4% became available at 20:10:33 UTC, after a 20:00 close. |
+| Organic revenue growth | 5,541 readings for 1,041 issuers | P&G's October 22 value of 4% became available at 20:10:33 UTC, after a 20:00 close. |
 | Business mix | 6,490 readings for 1,490 issuers and 12,219 member rows | Compare Disney's fiscal 2025 allocation with the published members. Skyworks has a separate inferred classification. |
-| Customer concentration | One bundled Skyworks reading | Apple accounted for 67% of fiscal 2025 revenue, directly and indirectly. |
-| Proposed acquisitions | Two bundled observations of one proposal | Qorvo terms include $32.50 cash and 0.960 Skyworks shares, subject to the agreement. The later observation still describes a proposal. |
+| Customer concentration | Four readings covering five customers | Apple accounted for 67% of Skyworks’ fiscal 2025 revenue. NVIDIA and Broadcom left three customers unnamed. |
+| Proposed acquisitions | Eight readings covering four proposals | Microsoft and Chevron closed their deals. Adobe’s deal was terminated. The latest Skyworks reading still describes a proposal. |
 
-The original files contain 5,592 growth readings and 6,506 business mix readings.
+The December 10 source files contain 5,592 growth readings and 6,506 business mix readings.
 We left out 52 growth and 16 business mix readings across 13 issuers because
 of unresolved quotations, cross-issuer citations or missing membership.
 Each exclusion covers a whole issuer history for that feature. The
 [release manifest](../stated/base.json) lists the omissions and source hashes.
-The [additional disclosure sample](map.md#additional-disclosure-sample)
-tests six other issuers separately.
+The next daily update added one Kroger growth reading. The
+[additional disclosure sample](map.md#additional-disclosure-sample) includes
+the filing dates, excerpts and counterparties for six issuers beyond Skyworks.
 
 ## How to interpret the factor and risk examples
 

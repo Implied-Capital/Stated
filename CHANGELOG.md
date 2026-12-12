@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Expanded the base with nine dated readings from six more companies, including unnamed customers and three deals followed through closing or termination.
 - Added daily growth and business mix updates to the base, including support for readings published after the day’s filings.
 
 - Added package checks on Linux and macOS, offline diagnostics and a cited Skyworks example with `stated demo`.

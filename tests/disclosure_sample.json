@@ -8,7 +8,23 @@
     "start": 17010,
     "end": 17259,
     "quote": "For fiscal years 2026, 2025, and 2024, we had one end customer, Apple Inc., who purchased through multiple contract manufacturers and represented approximately 91 percent, 89 percent, and 87 percent, of the Company’s total net sales, respectively.",
-    "sha256": "e98683b2b01eb0386fb8e2692c36ca3fd69e39f541480df9f33e3b95dd91322b"
+    "sha256": "e98683b2b01eb0386fb8e2692c36ca3fd69e39f541480df9f33e3b95dd91322b",
+    "feature": "customer_concentration",
+    "text": "Apple accounted for approximately 91% of Cirrus Logic’s net sales through multiple contract manufacturers.",
+    "changes": [
+      {
+        "other_cik": "0000320193",
+        "attributes": {
+          "value": 0.91,
+          "period": "2026",
+          "named": true,
+          "channels": [
+            "multiple contract manufacturers"
+          ],
+          "approximate": true
+        }
+      }
+    ]
   },
   {
     "source": "aefc68e5-4d32-5249-8518-0eb264f1d5b4",
@@ -19,7 +35,35 @@
     "start": 116829,
     "end": 116982,
     "quote": "For fiscal year 2026, sales to one direct customer represented 22% of total revenue and sales to another direct customer represented 14% of total revenue",
-    "sha256": "7d7c630fdba2e391e806c8ba50d09f74bacbcd661c3f94afbfa48990b1ef6633"
+    "sha256": "7d7c630fdba2e391e806c8ba50d09f74bacbcd661c3f94afbfa48990b1ef6633",
+    "feature": "customer_concentration",
+    "text": "Two unnamed direct customers accounted for 22% and 14% of NVIDIA’s revenue.",
+    "changes": [
+      {
+        "label": "FY2026 direct customer 1",
+        "attributes": {
+          "value": 0.22,
+          "period": "2026",
+          "named": false,
+          "channels": [
+            "direct"
+          ],
+          "approximate": false
+        }
+      },
+      {
+        "label": "FY2026 direct customer 2",
+        "attributes": {
+          "value": 0.14,
+          "period": "2026",
+          "named": false,
+          "channels": [
+            "direct"
+          ],
+          "approximate": false
+        }
+      }
+    ]
   },
   {
     "source": "7bb7719b-5cfb-5a07-870d-bdeb1e1c8c7e",
@@ -30,7 +74,23 @@
     "start": 186619,
     "end": 186787,
     "quote": "Direct sales to one semiconductor solutions customer, which is a distributor, accounted for 32% and 28% of our net revenue for fiscal years 2025 and 2024, respectively.",
-    "sha256": "fa9e4695a852028c2009a84c8629e6bf53813f656055feea166915b3b1989922"
+    "sha256": "fa9e4695a852028c2009a84c8629e6bf53813f656055feea166915b3b1989922",
+    "feature": "customer_concentration",
+    "text": "An unnamed distributor accounted for 32% of Broadcom’s net revenue.",
+    "changes": [
+      {
+        "label": "FY2025 distributor",
+        "attributes": {
+          "value": 0.32,
+          "period": "2025",
+          "named": false,
+          "channels": [
+            "distributor"
+          ],
+          "approximate": false
+        }
+      }
+    ]
   },
   {
     "source": "c59734b1-6a69-5967-94a2-489146743b85",
@@ -41,7 +101,21 @@
     "start": 2233,
     "end": 2518,
     "quote": "On January 18, 2022, Microsoft Corporation (“Microsoft”) issued a press release announcing that it had entered into a definitive agreement pursuant to which Microsoft will acquire Activision Blizzard, Inc. (“Activision Blizzard”) for $95.00 per share in an all-cash transaction",
-    "sha256": "709c69a5a4a0bc72e02e965871bd08c12992c6b585bbe9e930d5593faa27d94e"
+    "sha256": "709c69a5a4a0bc72e02e965871bd08c12992c6b585bbe9e930d5593faa27d94e",
+    "feature": "proposed_acquisitions",
+    "text": "Microsoft agreed to acquire Activision Blizzard for $95 per share in cash.",
+    "changes": [
+      {
+        "other_cik": "0000718877",
+        "attributes": {
+          "announced": "2022-01-18",
+          "status": "proposed",
+          "currency": "USD",
+          "cash_per_share": 95,
+          "shares_per_share": 0
+        }
+      }
+    ]
   },
   {
     "source": "34ae92b4-8bd3-556a-a069-86127b5a1c80",
@@ -52,7 +126,23 @@
     "start": 2240,
     "end": 2403,
     "quote": "On October 13, 2023, Microsoft Corporation, a Washington corporation (“Microsoft”), completed its previously announced acquisition of Activision Blizzard, Inc.",
-    "sha256": "837f3a59bd0cf2228b08b464db2e699030493a0db41500a5a52d6e3643b0c15f"
+    "sha256": "837f3a59bd0cf2228b08b464db2e699030493a0db41500a5a52d6e3643b0c15f",
+    "feature": "proposed_acquisitions",
+    "text": "Microsoft completed the acquisition of Activision Blizzard.",
+    "changes": [
+      {
+        "other_cik": "0000718877",
+        "attributes": {
+          "announced": "2022-01-18",
+          "status": "closed",
+          "currency": "USD",
+          "cash_per_share": 95,
+          "shares_per_share": 0,
+          "resolved": "2023-10-13"
+        }
+      }
+    ],
+    "proposal": "c59734b1-6a69-5967-94a2-489146743b85"
   },
   {
     "source": "892d59ea-28c3-520b-9093-47c1786d3552",
@@ -63,7 +153,21 @@
     "start": 610,
     "end": 883,
     "quote": "all of the outstanding shares of Hess in an all-stock transaction valued at $53 billion, or $171 per share based on Chevron’s closing price on October 20, 2023. Under the terms of the agreement, Hess shareholders will receive 1.0250 shares of Chevron for each Hess share.",
-    "sha256": "cfdba1f1c95652dcbe86253c01a99e2f3d72e0a10aaa847b6f19e2c1c35ec37a"
+    "sha256": "cfdba1f1c95652dcbe86253c01a99e2f3d72e0a10aaa847b6f19e2c1c35ec37a",
+    "feature": "proposed_acquisitions",
+    "text": "Chevron agreed to acquire Hess for 1.025 Chevron shares per Hess share.",
+    "changes": [
+      {
+        "other_cik": "0000004447",
+        "attributes": {
+          "announced": "2023-10-23",
+          "status": "proposed",
+          "currency": "USD",
+          "cash_per_share": 0,
+          "shares_per_share": 1.025
+        }
+      }
+    ]
   },
   {
     "source": "5bd08d53-f3a6-577e-82c2-2f454479ca2f",
@@ -74,7 +178,23 @@
     "start": 2917,
     "end": 3166,
     "quote": "On July 18, 2025, Chevron completed the previously announced Merger (as defined below) contemplated by the Agreement and Plan of Merger, dated as of October 22, 2023 (the “Merger Agreement”), by and among Hess, Chevron and Yankee Merger Sub Inc.",
-    "sha256": "43fbfb5d8d2e1011ddb9f13171253fd131ff1ccb6e9e5d98a75f0648fb2e4607"
+    "sha256": "43fbfb5d8d2e1011ddb9f13171253fd131ff1ccb6e9e5d98a75f0648fb2e4607",
+    "feature": "proposed_acquisitions",
+    "text": "Chevron completed the acquisition of Hess.",
+    "changes": [
+      {
+        "other_cik": "0000004447",
+        "attributes": {
+          "announced": "2023-10-23",
+          "status": "closed",
+          "currency": "USD",
+          "cash_per_share": 0,
+          "shares_per_share": 1.025,
+          "resolved": "2025-07-18"
+        }
+      }
+    ],
+    "proposal": "892d59ea-28c3-520b-9093-47c1786d3552"
   },
   {
     "source": "5d43cdf0-d136-56a2-b821-074d462ee649",
@@ -85,7 +205,18 @@
     "start": 2868,
     "end": 3069,
     "quote": "Merger Sub I will merge with and into Figma (the “First Merger”), with Figma surviving the First Merger (the “Surviving Corporation”) and continuing as a wholly owned subsidiary of the Company.",
-    "sha256": "01253977d063fb71b617bce66ee3806f5b681309e22e555b758c7db67238f5cc"
+    "sha256": "01253977d063fb71b617bce66ee3806f5b681309e22e555b758c7db67238f5cc",
+    "feature": "proposed_acquisitions",
+    "text": "Adobe proposed a merger with Figma.",
+    "changes": [
+      {
+        "label": "Figma",
+        "attributes": {
+          "announced": "2022-09-15",
+          "status": "proposed"
+        }
+      }
+    ]
   },
   {
     "source": "89d92c98-a7de-5461-bbae-18cc064a7524",
@@ -96,6 +227,19 @@
     "start": 3155,
     "end": 3322,
     "quote": "On December 17, 2023, the Company and Figma mutually agreed to terminate the Merger Agreement and entered into a mutual termination agreement effective as of such date",
-    "sha256": "b54321d51c67e75a990e8a9595776c87c15512c1b3366217aeeea26a4a1db2e2"
+    "sha256": "b54321d51c67e75a990e8a9595776c87c15512c1b3366217aeeea26a4a1db2e2",
+    "feature": "proposed_acquisitions",
+    "text": "Adobe and Figma terminated the merger agreement on December 17, 2023.",
+    "changes": [
+      {
+        "label": "Figma",
+        "attributes": {
+          "announced": "2022-09-15",
+          "status": "terminated",
+          "resolved": "2023-12-17"
+        }
+      }
+    ],
+    "proposal": "5d43cdf0-d136-56a2-b821-074d462ee649"
   }
 ]

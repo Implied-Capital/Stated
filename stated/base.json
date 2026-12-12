@@ -98,5 +98,19 @@
   "links_added": 92635,
   "references": 16459,
   "attribution": "Stated feature values and accounts, selected and converted to base records. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ Quoted filing excerpts link to the original documents.",
-  "filing_sha256": "d0f10a89cc2b9626bbf0cda0e3472de5a3ecfeb47ef3a585a48d3b1978f49be3"
+  "filing_sha256": "d0f10a89cc2b9626bbf0cda0e3472de5a3ecfeb47ef3a585a48d3b1978f49be3",
+  "additions": [
+    {
+      "version": "2026.12.11",
+      "file": "changes/base-4f78256fb208e09ad0ab56b3d8072d7e333da2fb0b45dd2eb3e98c738e31b52a.sqlite.gz",
+      "sha256": "4f78256fb208e09ad0ab56b3d8072d7e333da2fb0b45dd2eb3e98c738e31b52a",
+      "anchor": "aa5a354e-4425-4d9f-b3f8-6693c7f14ea0",
+      "input_sha256": "f1f9b5b2fb9ea2b5f7b4f835a0ab282796b44cc168c8c969f3d53f6d73be5e8b",
+      "readings": 9,
+      "issuers": 6,
+      "filing_sha256": "024de9178667fdd910cfb85fa361a24b1d83f4a428a4383803a260d69452ebb6",
+      "source": "tests/disclosure_sample.json",
+      "attribution": "Stated, selected public filings, CC BY 4.0. Curated readings with original document URLs and byte ranges."
+    }
+  ]
 }
