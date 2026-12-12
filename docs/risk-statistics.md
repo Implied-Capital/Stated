@@ -250,3 +250,31 @@ more than once. Unmatched or ambiguous endpoints, zero or unknown shares,
 unresolved customers and inactive links add no loading. The diagnostics
 record the reason or the cited member ID. No future pair selection or
 automatic inference from anonymized disclosures is performed.
+
+## Pending acquisitions
+
+```python
+from stated.risk.deals import deals
+from stated.risk.structure import Pair
+prices = {("2025-02-03", "S03"): (60, "2025-02-03T20:00:00Z")}
+pending = deals(db, baseline, {"offer": Pair("I3", "I4")}, prices=prices, identity="issuer")
+```
+
+Predeclare buyer and target issuer IDs. Both cash per target share and buyer
+shares per target share must be explicit. Use zero for a leg known to be
+absent. A mixed offer needs a positive USD buyer price and its availability
+before that close, keyed by trading date and buyer security. This example
+supplies only one day. Other dates with mixed offers will have a gap.
+The stock fraction is the value of the offered shares divided by total
+consideration. The buyer loads with one and the target with that fraction
+on the stock component when it is present. The target alone loads with
+the cash fraction on a separate component. The peer block learns their
+variances and covariances from eligible returns. Sparse deals depend heavily
+on starting variances. The cash component can overlap with specific risk.
+
+Only an eligible named proposal activates this overlay. Publicly available
+revisions, termination and closing update it at the next eligible close.
+Both horizons use the terms then known. No resolution date is inferred.
+No consideration is imputed for missing legs, contingent payments, collars
+or currencies other than USD. Restrict the experiment to fixed terms.
+The model does not estimate completion odds or the probability of payment.

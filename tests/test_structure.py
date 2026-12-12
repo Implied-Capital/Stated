@@ -94,3 +94,33 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(shares.blocks[-1], "industry")
         with self.assertRaisesRegex(ValueError, "distinct lines"):
             revenue(self.db, base, mix | {"again": mix["Power"]})
+
+    def test_mixed_deal_needs_timely_prices_and_stops_at_public_resolution(self):
+        from stated.risk.deals import deals
+        kind = "proposed_acquisitions"
+        terms = {"status": "proposed", "announced": "2024-01-01", "cash_per_share": 30,
+                 "currency": "USD", "shares_per_share": 0.5}
+        record = self.change("2024-01-01", "A offers $30 and half a share.", terms, kind=kind, late=True)
+        prices = {(s.close[:10], "a"): (20, s.close[:10] + "T20:00:00Z") for s in self.panel.sessions}
+        prices["2024-01-03", "a"] = (30, "2024-01-03T22:00:00Z")
+        args = dict(pairs={"AB": self.pair}, prices=prices)
+        first = deals(self.db, self.panel, **args)
+        self.change("2024-01-04", "A and B terminated.", terms | {"status": "terminated", "resolved": "2024-01-04"},
+                    kind=kind, late=True)
+        result = deals(self.db, self.panel, **args)
+        self.assertEqual([f.export() for f in result.forecasts()][:8], [f.export() for f in first.forecasts()][:8])
+        self.assertEqual([s.exposures[1, 1] for s in result.sessions], [0, .25, 0, .25, 0])
+        self.assertEqual([s.exposures[1, 2] for s in result.sessions], [0, .75, 0, .75, 0])
+        self.assertEqual(result.sessions[1].diagnostics["deals"][0]["member"], record)
+        self.assertEqual(result.sessions[2].diagnostics["missing"]["deal:stock:AB"]["a"], "late_price")
+        self.assertFalse(result.sessions[-1].diagnostics["deals"])
+
+    def test_cash_and_stock_revisions_require_explicit_legs(self):
+        from stated.risk.deals import deals
+        fields = {"announced": "2024-01-01", "status": "proposed", "cash_per_share": 30, "currency": "USD"}
+        for i, terms in enumerate(({}, {"shares_per_share": 0}, {"cash_per_share": 0, "shares_per_share": 1})):
+            self.change(f"2024-01-0{i+1}", f"Updated offer {i}.", fields | terms, kind="proposed_acquisitions")
+        panel = deals(self.db, self.panel, {"AB": self.pair}, prices={})
+        self.assertEqual(panel.sessions[0].diagnostics["missing"]["deal:stock:AB"]["b"], "incomplete_terms")
+        np.testing.assert_array_equal(panel.sessions[1].exposures[:, 1:], [[0, 0], [0, 1], [0, 0]])
+        np.testing.assert_array_equal(panel.sessions[2].exposures[:, 1:], [[1, 0], [1, 0], [0, 0]])
