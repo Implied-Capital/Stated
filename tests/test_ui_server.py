@@ -130,6 +130,10 @@ class ServerTests(unittest.TestCase):
             return data
 
         subject, = browse("q=Skyworks")["matches"]
+        example, = browse("")["examples"]
+        self.assertEqual((example["id"], example["date"]), (subject["id"], "2026-07-09"))
+        self.assertEqual(browse("", "2026-07-08")["examples"], [])
+        self.assertNotIn("examples", browse("q=Apple"))
         for query in ("SWKS", "0000004127", "4127"):
             self.assertEqual(browse("q=" + query)["matches"][0]["id"], subject["id"])
         self.assertEqual(browse("id=" + subject["id"], "2025-10-27")["relationships"], [])

@@ -1,5 +1,6 @@
 """Read a company's standing relationships and their filing excerpts at one cutoff."""
 
+from copy import copy
 from dataclasses import asdict
 import json
 
@@ -7,11 +8,38 @@ from ..features import _day, _latest
 from ..store import RecordStore
 
 
+# A shortcut changes the cutoff. Offer it only when its own dated reading
+# exists in this folder and is no later than the date the reader selected.
+_EXAMPLES = (
+    ("0000004127", "2026-07-09", "customer", "Revenue from sales to Apple"),
+    ("0000772406", "2026-05-21", "customer", "Sales through contract manufacturers"),
+    ("0001045810", "2026-02-25", "customer", "Two unnamed customers"),
+    ("0000789019", "2022-01-18", "acquisition_target", "The Activision Blizzard proposal"),
+)
+
+
+def _examples(store):
+    dated = copy(store)
+    for cik, day, kind, topic in _EXAMPLES:
+        if day > store.as_of:
+            continue
+        dated.as_of = day
+        companies = dated.list_records(kind="Entity", where={"cik": cik}, limit=2).records
+        if len(companies) != 1 or companies[0].layer != "base":
+            continue
+        company = companies[0]
+        for row in dated.relationships(company.id, kind=kind):
+            if row.subject_id != company.id or not row.citations:
+                continue
+            reading = dated.read(row.id)
+            if reading.layer == "base" and reading.author_id in ("stated-example", "stated-curated"):
+                yield {"name": company.text, "id": company.id, "date": day, "topic": topic}
+                break
+
+
 def _companies(store, query):
     """Use the latest visible filing with ticker labels per company. Never join companies on a ticker."""
     query = query.strip()
-    if not query:
-        return []
     cik = query.zfill(10) if query.isdecimal() else None
     ticker = query.upper() if not cik and len(query) <= 10 else None
     matches = {}
@@ -89,7 +117,7 @@ def _disclosure(store, relationship):
     fields = {
         "acquisition_target": ("status", "announced", "cash_per_share", "cash_usd_per_share",
                                "currency", "shares_per_share"),
-        "customer": ("named", "label", "period", "channels"),
+        "customer": ("named", "label", "period", "channels", "approximate"),
     }.get(relationship.kind)
     if fields is None:
         return {}
@@ -101,6 +129,8 @@ def browse(path, date, query="", identity=""):
     with RecordStore(path, as_of=_day(date, "date"), read_only=True) as store:
         result = {"date": date}
         if not identity:
+            if not query.strip():
+                return result | {"matches": [], "more": False, "examples": list(_examples(store))}
             found = _companies(store, query)
             return result | {"matches": found[:50], "more": len(found) > 50}
         entity = store.read(identity)

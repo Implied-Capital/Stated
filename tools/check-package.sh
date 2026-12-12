@@ -47,7 +47,10 @@ import stated
 
 print(sys.version, sqlite3.sqlite_version, stated.__file__)
 assert Path(stated.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+from stated._version import USER_AGENT
 package = distribution("stated")
+assert USER_AGENT == "Stated/" + package.version
+assert package.metadata["License-Expression"] == "MIT"
 assert package.metadata["Description-Content-Type"].startswith("text/markdown")
 assert any("Implied-Capital/Stated" in value for value in package.metadata.get_all("Project-URL"))
 for name in ("LICENSE", "NOTICE"):

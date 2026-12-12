@@ -13,6 +13,8 @@ from urllib.error import URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+from ._version import USER_AGENT
+
 MAX_BYTES = 50_000_000
 _SKIPPED = {"script", "style", "noscript", "template", "ix:header"}
 _BLOCKS = {"p", "div", "br", "tr", "li", "table", "section", "article", "ul", "ol", "hr", "pre", "blockquote",
@@ -105,7 +107,7 @@ def fetch_page(url: str, *, contact: str | None = None, open_url=urlopen) -> Pag
     parts = urlparse(url if isinstance(url, str) else "")
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError("url must be an http or https address")
-    agent = "Stated/0.0.1"
+    agent = USER_AGENT
     if parts.hostname == "sec.gov" or parts.hostname.endswith(".sec.gov"):
         if not contact:
             raise ValueError('SEC.gov requires a contact name and email with each request. Set one once with: '

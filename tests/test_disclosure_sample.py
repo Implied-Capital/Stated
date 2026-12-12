@@ -142,7 +142,7 @@ class PublishedDisclosureTests(unittest.TestCase):
         with RecordStore(self.path) as db:
             db.start_own_layer()
 
-    def test_additions_are_checked_and_coexist_with_other_readings(self):
+    def publication(self):
         from unittest.mock import patch
         self.enterContext(patch.dict("os.environ", {"STATED_FETCH": ""}))
         entry = build(self.path, self.sample, self.out)
@@ -155,6 +155,10 @@ class PublishedDisclosureTests(unittest.TestCase):
                 return io.BytesIO(json.dumps(listing).encode())
             return (self.out / entry["file"]).open("rb")
 
+        return fetch
+
+    def test_additions_are_checked_and_coexist_with_other_readings(self):
+        fetch = self.publication()
         with RecordStore(self.path) as db:
             self.assertFalse(db.feature_values(CUSTOMERS).values)
             mine = db.create("Entity", text="Private company", author_id="user")
@@ -171,6 +175,23 @@ class PublishedDisclosureTests(unittest.TestCase):
         for day, expected in (("2023-12-17", 1), ("2023-12-18", 0)):
             with RecordStore(self.path, as_of=day, read_only=True) as db:
                 self.assertEqual(len(db.relationships(self.ids["0000796343"])), expected)
+
+    def test_map_examples_require_the_dated_readings(self):
+        from stated.ui.map import browse
+        self.assertEqual(browse(self.path, "2026-12-11")["examples"], [])
+        fetch = self.publication()
+        with RecordStore(self.path) as db:
+            pull(db, "https://local.test", open_url=fetch)
+        self.assertEqual(browse(self.path, "2022-01-17")["examples"], [])
+        proposal, = browse(self.path, "2022-01-18")["examples"]
+        self.assertEqual(proposal["id"], self.ids["0000789019"])
+        cirrus, nvidia, deal = browse(self.path, "2026-05-21")["examples"]
+        self.assertEqual(deal, proposal)
+        self.assertEqual(nvidia["id"], self.ids["0001045810"])
+        data = browse(self.path, cirrus["date"], identity=cirrus["id"])
+        sale, = data["relationships"]
+        self.assertTrue(sale["disclosure"]["approximate"])
+        self.assertEqual(sale["citations"][0]["quote"], SAMPLE[0]["quote"])
 
     def test_mismatched_filing_discards_release_and_preserves_input(self):
         changed = self.work / "wrong.json"
