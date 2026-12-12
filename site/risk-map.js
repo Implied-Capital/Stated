@@ -245,7 +245,7 @@
       if (i == null) h += "<p>Not among the companies the model covered on " + day(m.date) + ".</p>";
       else {
         var n = m.nodes[i], sh = n.share;
-        h += '<div class="rm-tiles"><div><b>' + Math.round(n.vol * 100) + "%</b>forecast annual volatility</div>" +
+        h += '<div class="rm-tiles"><div><b>' + (n.vol * 100).toFixed(1) + "%</b>forecast annual volatility</div>" +
           (sh ? "" : "<div><b>" + Math.round(n.own * 100) + "%</b>of its risk is specific to it</div>") + "</div>";
         if (sh) h += "<h4>How its risk divides</h4>" + riskBar(sh) + "<p>The variance forecast for " + day(m.day) + ", the next trading day. " +
           "Peers and own is what is left to the company and the companies it is linked to." +
