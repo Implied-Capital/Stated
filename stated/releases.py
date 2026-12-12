@@ -92,6 +92,11 @@ def _evidence(entries, day):
 def _validate(row, definition, definitions, previous):
     day = _day(row["date"], "reading date")
     _instant(row["written"])
+    if "company" in row and (not isinstance(row["company"], str) or not row["company"].strip()):
+        raise ValueError("invalid published company name")
+    if "tickers" in row and (not isinstance(row["tickers"], list)
+                             or any(not isinstance(t, str) or not t.strip() for t in row["tickers"])):
+        raise ValueError("invalid published tickers")
     if row["definition"] != definition["id"]:
         raise ValueError("row names a different feature definition")
     if not isinstance(row["text"], str) or not row["text"].strip():

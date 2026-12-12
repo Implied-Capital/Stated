@@ -555,6 +555,7 @@ def values(store, feature: str, *, entity_id: str | None = None, start: str | No
                                  "source": json.loads(source[0]) if source else None})
         out.append({"id": row["id"], "feature": definition.id, "key": definition.key,
                     "entity_id": row["entity_id"], "entity": row["entity"], "date": row["as_of"],
+                    **({"published_issuer": attributes["published_issuer"]} if "published_issuer" in attributes else {}),
                     "value": attributes.get("value"), "units": attributes.get("units"),
                     "period": attributes.get("period"), "text": row["text"],
                     "updates": next((t["id"] for t in linked if t["relation"] == "updates"), None),

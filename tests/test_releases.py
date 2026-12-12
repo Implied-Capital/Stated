@@ -37,7 +37,8 @@ def growth():
     evidence = excerpt("edgar/data/80424/000008042426000256/pg-20260930.htm", "0000080424-26-000256",
                        accepted, "Organic sales, which exclude the impacts of acquisitions and divestitures "
                        "and foreign exchange, increased 4.0% versus the prior year period.", 59614, "10-Q")
-    return {"cik": PG, "date": "2026-10-22", "available": accepted, "period": "FY2027Q1", "value": 0.04,
+    return {"cik": PG, "company": "PROCTER & GAMBLE Co", "tickers": ["PG"],
+            "date": "2026-10-22", "available": accepted, "period": "FY2027Q1", "value": 0.04,
             "basis": "company_reported", "definition": IDS[GROWTH], "written": "2026-12-03T14:04:28Z",
             "text": "Organic revenue grew 4%.", "evidence": [evidence]}
 
@@ -52,7 +53,8 @@ def mix():
         evidence = excerpt("edgar/data/1744489/000174448925000155/dis-20250927.htm", "0001744489-25-000155",
                            accepted, quote, start)
         members.append({"member": name, "value": value, "since": "2025-12-31", "evidence": [evidence]})
-    return {"cik": DISNEY, "date": "2025-12-31", "available": accepted, "period": None, "value": 1.0,
+    return {"cik": DISNEY, "company": "Walt Disney Co", "tickers": ["DIS"],
+            "date": "2025-12-31", "available": accepted, "period": None, "value": 1.0,
             "members": members, "definition": IDS[MIX], "written": "2026-12-11T05:16:05Z",
             "text": "Disney business mix.", "evidence": [item["evidence"][0] for item in members]}
 
@@ -111,6 +113,8 @@ class ReleaseTests(unittest.TestCase):
 
     def test_rejects_bad_identity_date_availability_and_members(self):
         for changes, error in [({"definition": IDS[GROWTH]}, "definition"), ({"date": "2025-09-30"}, "after"),
+                               ({"company": " "}, "company"), ({"tickers": "DIS"}, "tickers"),
+                               ({"tickers": [None]}, "tickers"), ({"tickers": [""]}, "tickers"),
                                ({"available": None}, "availability"), ({"value": 0.98}, "total"),
                                ({"members": [mix()["members"][0]] * 2}, "duplicate")]:
             with self.subTest(error=error):
@@ -277,6 +281,12 @@ class ImportReleaseTests(unittest.TestCase):
         self.assertEqual((result["checked"], result["filings_checked"], result["missing_offsets"]), (6, 1, 0))
         self.assertTrue(result["evidence_ok"])
         self.assertEqual(result["other_issuer_filings"], [(DISNEY, row["evidence"][0]["accession"])])
+        self.assertTrue(result["identity_review_required"])
+        review, = result["issuer_review"]
+        self.assertEqual(review["passages"], 6)
+        self.assertEqual(review["published_issuer"]["company"], row["company"])
+        self.assertEqual((review["entity"], review["entity_id"]), ("Issuer", self.company))
+        self.assertEqual((review["filing_cik"], review["source_id"]), (PG, self.source))
         line = row["members"][1]
         line["evidence"] = [line["evidence"][0] | {"start_byte": None, "end_byte": None, "quote": "invented"}]
         fixture(self.folder, MIX, [row])
@@ -285,6 +295,50 @@ class ImportReleaseTests(unittest.TestCase):
         with RecordStore(self.path, as_of=row["date"], read_only=True) as earlier:
             with self.assertRaisesRegex(ValueError, "without a cutoff"):
                 earlier.check_release(self.folder, scope="all", cik=DISNEY)
+
+    def test_two_documents_under_one_accession_need_separate_review(self):
+        row = growth()
+        first, = row["evidence"]
+        second = first | {"source": first["source"] + ".ex", "path": first["path"][:-3] + ".ex.md",
+                          "document": "EX-99.1", "start_byte": 0, "end_byte": len(first["quote"].encode())}
+        row["evidence"].append(second)
+        with RecordStore(self.folder / "source.sqlite", layer="base") as base:
+            base.create("Entity", text="Catalog", attributes={"cik": PG}, author_id="test")
+            for entry in row["evidence"]:
+                base.ingest_source(description="Report", document_text=" " * entry["start_byte"] + entry["quote"],
+                    author_id="test", attributes={"cik": DISNEY, "published": entry["accepted"],
+                    "accession": entry["accession"], "document": entry["document"],
+                    "form": entry["form"], "url": entry["source"]})
+            base.export_layer(self.folder / "base.sqlite", version="1")
+        self.db.attach_layer(self.folder / "base.sqlite")
+        fixture(self.folder, GROWTH, [row])
+        report = self.db.check_release(self.folder, scope="exceptions", cik=PG)
+        self.assertTrue(report["evidence_ok"])
+        self.assertEqual(len(report["other_issuer_filings"]), 1)
+        self.assertEqual({(r["document"], r["url"]) for r in report["issuer_review"]},
+                         {(e["document"], e["source"]) for e in row["evidence"]})
+
+    def test_labels_travel_with_the_reading_without_renaming_the_catalog(self):
+        row = growth()
+        self.base(row)
+        updated = row | {"date": "2026-11-01", "company": "Renamed", "tickers": []}
+        fixture(self.folder, GROWTH, [row, updated])
+        self.assertFalse(self.db.check_release(self.folder, scope="all", cik=PG)["identity_review_required"])
+        (self.folder / "members.json").write_text('{"members":[]}')
+        report = self.db.check_release(self.folder, scope="exceptions", cik=PG)
+        self.assertTrue(report["identity_review_required"])
+        self.assertEqual((report["without_membership"], report["issuer_review"]), ([PG], []))
+        self.db.import_release(self.folder, cik=PG)
+        self.assertEqual(self.db.import_release(self.folder, cik=PG)["unchanged"], 4)
+        for key in (GROWTH, GROWTH + "_basis"):
+            values = self.db.feature_values(key).values
+            self.assertEqual({value["entity"] for value in values}, {"Issuer"})
+            self.assertEqual({value["date"]: value["published_issuer"] for value in values},
+                             {item["date"]: {k: item[k] for k in ("cik", "company", "tickers")}
+                              for item in (row, updated)})
+        fixture(self.folder, GROWTH, [row, updated | {"tickers": ["NEW"]}])
+        with self.assertRaisesRegex(ValueError, "conflicting published value"):
+            self.db.import_release(self.folder, cik=PG)
 
     def test_growth_cli_replay_and_inspection(self):
         row = growth()
@@ -353,6 +407,9 @@ class ImportReleaseTests(unittest.TestCase):
             reader.attach_layer(self.folder / "base.sqlite")
             reader.attach_layer(self.folder / "map.sqlite")
             self.assertEqual(reader.relationships(self.company), self.db.relationships(self.company))
+            self.assertEqual(reader.feature_values(MIX).values[0]["published_issuer"]["tickers"], ["DIS"])
+            for record in reader.list_records(kind="Variable").records:
+                self.assertEqual(record.attributes["published_issuer"]["cik"], DISNEY)
 
     def test_missing_filing_and_ambiguous_issuer_are_reported_together(self):
         row = growth()
