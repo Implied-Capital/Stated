@@ -1,15 +1,18 @@
 /* The risk map (risk-map.js). It takes the page's own colors and adds one for each thing that can name a link. */
+.rm, .rk { --rm-market: #3D6FD8; --rm-industry: #8B8F9B; --rm-style: #2F9E8D; --rm-unnamed: #E2861A; --rm-own: #33353D; }
 .rm {
-  --rm-industry: #8B8F9B; --rm-style: #2F9E8D; --rm-mix: #6D3DF2; --rm-deal: #C2389E; --rm-unnamed: #E2861A;
+  --rm-mix: #6D3DF2; --rm-deal: #C2389E;
   --rm-win: var(--win, var(--bg)); --rm-win-rule: var(--win-rule, var(--rule)); --rm-node: #B9BAC2;
   max-width: 1400px; margin: 0 auto; border-radius: 28px; overflow: hidden; background: var(--band);
   display: grid; grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: clamp(560px, 54vw, 780px) auto;
   font-family: var(--sans); color: var(--fg);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .rm { --rm-industry: #9A9EAA; --rm-style: #55C2B0; --rm-mix: #A98BFF; --rm-deal: #E66BC4; --rm-unnamed: #F2A444; --rm-node: #55565E; }
+  :root:not([data-theme="light"]) .rm, :root:not([data-theme="light"]) .rk { --rm-market: #4C84F5; --rm-industry: #9A9EAA; --rm-style: #55C2B0; --rm-unnamed: #F2A444; --rm-own: #F2F2F4; }
+  :root:not([data-theme="light"]) .rm { --rm-mix: #A98BFF; --rm-deal: #E66BC4; --rm-node: #55565E; }
 }
-:root[data-theme="dark"] .rm { --rm-industry: #9A9EAA; --rm-style: #55C2B0; --rm-mix: #A98BFF; --rm-deal: #E66BC4; --rm-unnamed: #F2A444; --rm-node: #55565E; }
+:root[data-theme="dark"] .rm, :root[data-theme="dark"] .rk { --rm-market: #4C84F5; --rm-industry: #9A9EAA; --rm-style: #55C2B0; --rm-unnamed: #F2A444; --rm-own: #F2F2F4; }
+:root[data-theme="dark"] .rm { --rm-mix: #A98BFF; --rm-deal: #E66BC4; --rm-node: #55565E; }
 @media (max-width: 1020px) { .rm { grid-template-columns: minmax(0, 1fr); grid-template-rows: 520px auto auto; } .rm-panel { max-height: 520px; } }
 
 .rm-stage { position: relative; min-width: 0; }
@@ -33,6 +36,8 @@
 .rm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .rm-tiles div { padding: 12px 14px; border-radius: 12px; background: var(--band); color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
 .rm-tiles b { display: block; margin-bottom: 2px; font-size: 1.5rem; font-weight: 400; letter-spacing: -0.03em; color: var(--fg); font-variant-numeric: tabular-nums; }
+.rm-tiles div:only-child { grid-column: 1 / -1; }
+.rm-panel .rk { margin-top: 10px; }
 .rm-rows { margin: 10px 0 0; padding: 0; list-style: none; }
 .rm-rows > li { border-top: 1px solid var(--rm-win-rule); }
 .rm-row { appearance: none; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 2.6rem 84px; gap: 10px; align-items: center; padding: 9px 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; text-align: left; }
@@ -66,3 +71,61 @@
 .rm-find { width: 13rem; padding: 0 14px; border: 0; font-weight: 400; background: var(--rm-win); color: var(--fg); box-shadow: inset 0 0 0 1px var(--rm-win-rule); }
 .rm-find::placeholder { color: var(--faint); }
 .rm button:focus-visible, .rm input:focus-visible { outline: 2px solid var(--rm-mix); outline-offset: 2px; }
+
+/* How a stock's forecast variance divides (RiskParts.bar in risk-map.js): one bar, a part to each color, with every
+   part's number in the key under it. A part below zero is drawn hatched, to the left of the line that marks zero. */
+.rk-bar { display: flex; align-items: center; gap: 2px; height: 12px; }
+.rk-bar i { display: block; height: 100%; min-width: 2px; border-radius: 2px; }
+.rk-bar i:first-child { border-radius: 4px 2px 2px 4px; }
+.rk-bar i:last-child { border-radius: 2px 4px 4px 2px; }
+.rk-bar i.neg { background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--rm-win, var(--win, var(--bg))) 2px 4px); }
+.rk-bar i.zero { flex: none; width: 1px; min-width: 1px; height: 20px; border-radius: 0; background: var(--fg); }
+.rk-bar i.results { background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--rm-win, var(--win, var(--bg))) 3px 4.5px); }
+.rk-key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 0.8125rem; color: var(--muted); }
+.rk-key span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rk-key i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.rk-key i.neg, .rk-key i.results { background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--rm-win, var(--win, var(--bg))) 2px 3px); }
+.rk-key b { font-weight: 500; color: var(--fg); font-variant-numeric: tabular-nums; }
+
+/* One company, day by day (the strip under the map when a company is selected): its daily returns against the band
+   the forecast fixed the evening before, and its largest own moves. */
+.rm-company { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 14px; padding: 0 14px 14px; font-size: 0.875rem; line-height: 1.5; }
+.rm-company[hidden] { display: none; }
+.rm-company > div { min-width: 0; box-sizing: border-box; padding: 20px 22px 18px; border-radius: 18px; background: var(--rm-win); box-shadow: inset 0 0 0 1px var(--rm-win-rule); }
+@media (max-width: 1020px) { .rm-company { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 620px) { .rm-company > div { padding: 18px 16px 16px; } .rm-moves th, .rm-moves td { padding-left: 5px; } }
+.rm-company h4 { margin: 0; font-size: 1rem; font-weight: 500; }
+.rm-company p { margin: 4px 0 0; color: var(--muted); }
+.rm-chart { position: relative; margin-top: 12px; }
+.rm-chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.rm-chart text { font: 11px var(--sans); fill: var(--faint); font-variant-numeric: tabular-nums; }
+.rm-chart .grid { stroke: var(--rm-win-rule); }
+.rm-chart .zero { stroke: var(--faint); }
+.rm-chart .band { fill: var(--fg); opacity: 0.09; }
+.rm-chart .in { fill: var(--muted); }
+.rm-chart .out { fill: var(--rm-mix); }
+.rm-chart .pin { fill: var(--fg); }
+.rm-chart .at { stroke: var(--fg); stroke-width: 1; }
+.rm-chart .rm-tip { transform: translate(-50%, -100%); white-space: normal; width: max-content; max-width: 220px; line-height: 1.45; }
+.rm-swatches { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 0.8125rem; color: var(--muted); }
+.rm-swatches span { display: inline-flex; align-items: center; gap: 6px; }
+.rm-swatches i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.rm-swatches i.pin { width: 0; height: 0; border-radius: 0; border: 5px solid transparent; border-top: 7px solid var(--fg); border-bottom: 0; }
+.rm-moves { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.rm-moves th { padding: 6px 0 6px 8px; border-bottom: 1px solid var(--rm-win-rule); text-align: right; vertical-align: bottom; font-weight: 400; color: var(--muted); white-space: normal; line-height: 1.25; }
+.rm-moves td { padding: 8px 0 8px 8px; border-bottom: 1px solid var(--rm-win-rule); text-align: right; vertical-align: top; color: var(--fg); white-space: nowrap; }
+.rm-moves th:first-child, .rm-moves td:first-child { padding-left: 0; text-align: left; }
+.rm-moves td small { display: block; font-size: 0.75rem; color: var(--muted); }
+.rm-moves td.own { font-weight: 500; }
+
+/* A map without the lists of links (data-lists="off"): the map takes the full width, and a selected company's panel
+   sits under it, beside its days where there is room. */
+.rm-panel[hidden] { display: none; }
+.rm-wide { grid-template-columns: minmax(0, 1fr); }
+.rm-wide .rm-panel { margin: 0 14px 14px; max-height: none; }
+@media (min-width: 1280px) {
+  .rm-wide { grid-template-columns: 360px minmax(0, 1fr); }
+  .rm-wide .rm-stage, .rm-wide .rm-bar { grid-column: 1 / -1; }
+  .rm-wide .rm-panel { margin: 0 0 14px 14px; }
+  .rm-wide .rm-company { grid-column: 2; grid-template-columns: minmax(0, 1fr) 400px; }
+}

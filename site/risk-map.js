@@ -1,6 +1,9 @@
 /* The risk map: which companies the risk model's forecast ties together on a date, and what names each tie.
-   It fills every <div class="rm" data-src="risk-map/">. The files it reads are written by risk_map.py; nothing
-   here is invented or estimated in the page. data-rows sets how many rows the lists show. */
+   It fills every <div class="rm" data-src="risk-map/">. Nothing here is invented or estimated in the page: it
+   draws the files of a map, and beside each date's map the optional risk-DATE.json that risk_ledger.py writes,
+   which says how each company's forecast variance divides, and the optional days.json and days/N.json, which
+   hold each company day by day. data-rows sets how many rows the lists show. data-lists="off" leaves the lists
+   of links out: the map takes the full width, and a selected company's panel sits under it beside its days. */
 (function () {
   "use strict";
   var PARTS = ["industry", "style", "mix", "deal", "unnamed"];
@@ -10,27 +13,50 @@
   var pretty = function (s) { s = String(s).replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
   var day = function (d) { return MONTHS[+d.slice(5, 7) - 1] + " " + +d.slice(8, 10) + ", " + d.slice(0, 4); };
 
+  // How a stock's forecast variance divides, as one bar with every part's number in a key under it. `five` are
+  // whole percentages in the order of RISK. The last is what is left to the company and the companies it is
+  // linked to. `results`, when given, is the jump expected on a scheduled release, drawn as a part of its own.
+  // A part below zero is hatched and sits to the left of the line that marks zero.
+  var RISK = [["market", "Market"], ["industry", "Industry"], ["style", "Style"], ["unnamed", "Statistical"], ["own", "Peers and own"]];
+  var pct = function (v) { return (v < 0 ? "−" : "") + Math.abs(v) + "%"; };
+  function riskBar(five, results) {
+    var parts = RISK.map(function (p, n) { return { color: p[0], name: p[1], v: five[n], cls: five[n] < 0 ? "neg" : "" }; });
+    if (results) parts.push({ color: "own", name: "Results", v: results, cls: "results" });
+    var paint = function (p) { return 'class="' + p.cls + '" style="background-color:var(--rm-' + p.color + ')'; };
+    var seg = function (p) { return "<i " + paint(p) + ";flex:" + Math.abs(p.v) + ' 1 0" title="' + p.name + " " + pct(p.v) + '"></i>'; };
+    var below = parts.filter(function (p) { return p.v < 0; }), above = parts.filter(function (p) { return p.v > 0; });
+    var said = parts.map(function (p) { return p.name + " " + pct(p.v); }).join(", ");
+    return '<div class="rk"><div class="rk-bar" role="img" aria-label="' + said + '">' + below.map(seg).join("") + (below.length ? '<i class="zero"></i>' : "") + above.map(seg).join("") +
+      '</div><div class="rk-key">' + parts.map(function (p) { return "<span><i " + paint(p) + '"></i>' + p.name + " <b>" + pct(p.v) + "</b></span>"; }).join("") + "</div></div>";
+  }
+  window.RiskParts = { bar: riskBar };
+
   Array.prototype.forEach.call(document.querySelectorAll(".rm"), start);
 
   function start(root) {
-    var src = root.getAttribute("data-src") || "risk-map/", rows = +root.getAttribute("data-rows") || 10;
+    var src = root.getAttribute("data-src") || "risk-map/", rows = +root.getAttribute("data-rows") || 10, lists = root.getAttribute("data-lists") !== "off";
     root.innerHTML =
       '<div class="rm-stage"><canvas role="img" aria-label="A map of about a thousand companies. Each sits near the companies its stock is forecast to move with, and lines join the most strongly tied, colored by what accounts for the tie."></canvas>' +
       '<div class="rm-hud"><b></b><span></span><div></div></div><div class="rm-tip" hidden></div></div>' +
       '<aside class="rm-panel" aria-live="polite"></aside>' +
+      '<section class="rm-company" aria-live="polite" hidden></section>' +
       '<div class="rm-bar"><button type="button" class="rm-play">Play</button>' +
       '<div class="rm-track"><input type="range" min="0" max="0" step="1" value="0" aria-label="Date"><div class="rm-years" aria-hidden="true"></div></div>' +
       '<div class="rm-legend">' + PARTS.map(function (k) { return '<button type="button" aria-pressed="true" data-part="' + k + '"><i style="background:var(--rm-' + k + ')"></i>' + LABEL[k] + "</button>"; }).join("") + "</div>" +
       '<input class="rm-find" type="search" placeholder="Find a company or ticker" aria-label="Find a company or ticker"></div>';
     var $ = function (q) { return root.querySelector(q); };
     var cv = $("canvas"), ctx = cv.getContext("2d"), panel = $(".rm-panel"), range = $(".rm-track input"), tip = $(".rm-tip");
-    var S = { index: null, maps: {}, map: null, from: null, t: 1, sel: null, pair: null, hover: null, hidden: {}, view: { k: 1, x: 0, y: 0 }, playing: false, mix: {} };
+    if (!lists) { root.classList.add("rm-wide"); panel.hidden = true; }
+    var S = { index: null, maps: {}, map: null, from: null, t: 1, sel: null, pair: null, hover: null, hidden: {}, view: { k: 1, x: 0, y: 0 }, playing: false, mix: {}, hist: {} };
     var getJSON = function (name) { return fetch(src + name).then(function (r) { if (!r.ok) throw new Error(name); return r.json(); }); };
 
     function loadMap(date) {
       if (S.maps[date]) return Promise.resolve(S.maps[date]);
-      return getJSON(date + ".json").then(function (m) {
-        m.nodes = m.nodes.map(function (a) { return { c: a[0], x: a[1] / 1000, y: a[2] / 1000, cap: a[3], vol: a[4] / 1000, own: a[5] / 100 }; });
+      // A map without the file of shares is still a map: its panel then shows the one figure the map itself carries.
+      return Promise.all([getJSON(date + ".json"), getJSON("risk-" + date + ".json").catch(function () { return null; })]).then(function (got) {
+        var m = got[0], risk = got[1];
+        m.day = risk && risk.day;
+        m.nodes = m.nodes.map(function (a, n) { return { c: a[0], x: a[1] / 1000, y: a[2] / 1000, cap: a[3], vol: a[4] / 1000, own: a[5] / 100, share: risk && risk.shares[n] }; });
         m.at = {}; m.nodes.forEach(function (n, i) { m.at[n.c] = i; });
         m.adj = m.nodes.map(function () { return []; }); m.key = {};
         m.links = m.links.map(function (a) {
@@ -204,6 +230,9 @@
     var key = '<div class="rm-key">' + PARTS.map(function (k) { return '<span><i style="background:var(--rm-' + k + ')"></i>' + LABEL[k] + "</span>"; }).join("") + "</div>";
     function render() {
       var m = S.map, C = S.index.companies, h;
+      company();
+      panel.hidden = !lists && S.sel == null;
+      if (panel.hidden) { panel.innerHTML = ""; return; }
       if (S.sel == null) {
         h = "<h3>Strongest links</h3><p>A line links two stocks the risk model expects to move together, apart from the market. Its color shows the reason.</p>" +
           "<h4>As of " + day(m.date) + "</h4>" + key + '<ul class="rm-rows">' + m.top.slice(0, rows).map(function (l) {
@@ -219,10 +248,13 @@
       h = '<button type="button" class="rm-back">← Whole map</button><h3>' + esc(c[1]) + '</h3><div class="rm-sub">' + esc(c[0]) + " · " + esc(pretty(c[3])) + "</div>";
       if (i == null) h += "<p>Not among the companies the model covered on " + day(m.date) + ".</p>";
       else {
-        var n = m.nodes[i];
-        h += '<div class="rm-tiles"><div><b>' + Math.round(n.vol * 100) + "%</b>forecast annual volatility</div>" +
-          "<div><b>" + Math.round(n.own * 100) + "%</b>of its risk is specific to it</div></div>" +
-          "<h4>Strongest links</h4>" + key + '<ul class="rm-rows">' + m.adj[i].slice(0, rows).map(function (l) {
+        var n = m.nodes[i], sh = n.share;
+        h += '<div class="rm-tiles"><div><b>' + (n.vol * 100).toFixed(1) + "%</b>forecast annual volatility</div>" +
+          (sh ? "" : "<div><b>" + Math.round(n.own * 100) + "%</b>of its risk is specific to it</div>") + "</div>";
+        if (sh) h += "<h4>How its risk divides</h4>" + riskBar(sh) + "<p>Forecast variance for " + day(m.day) + ", the next trading day." +
+          (sh[5] ? " It reports results that day. The jump expected on them is " + sh[5] + "% of the forecast, counted in peers and own." : "") +
+          (Math.min.apply(null, sh) < 0 ? " A part below zero is forecast to move against the rest." : "") + "</p>";
+        if (lists) h += "<h4>Strongest links</h4>" + key + '<ul class="rm-rows">' + m.adj[i].slice(0, rows).map(function (l) {
             var o = m.nodes[l.i === i ? l.j : l.i].c, open = S.pair && S.pair.b === o;
             return '<li><button type="button" class="rm-row" data-other="' + o + '" aria-expanded="' + !!open + '"><span class="rm-who"><b>' + esc(C[o][0]) + "</b>" + esc(C[o][1]) + "</span>" +
               '<span class="rm-num">' + l.strength.toFixed(2) + "</span>" + bar(l.parts) + "</button>" + (open ? '<div class="rm-ev">' + evidence(l) + "</div>" : "") + "</li>";
@@ -261,6 +293,87 @@
       return deals.map(function (d) { return '<div class="rm-line both"><b>Pending deal</b> ' + esc(d[2]) + " to acquire " + esc(d[3]) + "</div><blockquote>" + esc(d[4]) + "</blockquote>"; }).join("") +
         '<span class="rm-sub">' + split(l) + (both.length ? " Shared lines are in violet." : "") + '</span><div class="rm-cols">' + side(S.sel, p.ra) + side(p.b, p.rb) + "</div>";
     }
+
+    /* ---- one company, day by day ---- */
+    // The strip under the map: the selected company's daily returns in the year to the map's date, against the band
+    // of two standard deviations the forecast fixed each evening before, and its largest own moves in that year.
+    // A map without these files shows no strip.
+    var comp = $(".rm-company"), WINDOW = 253, MOVES = 5;
+    var bp = function (v, plus) { return (v < 0 ? "−" : plus ? "+" : "") + (Math.abs(v) / 100).toFixed(2); };
+    function history(c) {
+      S.hist[c] = null;
+      (S.days || (S.days = getJSON("days.json"))).then(function (d) { S.dates = d.dates; WINDOW = d.window || WINDOW; MOVES = d.moves || MOVES; return getJSON("days/" + c + ".json"); })
+        .then(function (h) { S.hist[c] = h; if (S.sel === c) company(); }, function () { S.hist[c] = false; });
+    }
+    function company() {
+      var c = S.sel, h = c == null ? false : S.hist[c];
+      if (h === undefined) history(c);
+      if (!h || !S.map) { comp.hidden = true; comp.innerHTML = ""; return; }
+      var dates = S.dates, end = -1, lo = 0, hi = dates.length - 1, mid;
+      while (lo <= hi) { mid = (lo + hi) >> 1; if (dates[mid] <= S.map.date) { end = mid; lo = mid + 1; } else hi = mid - 1; }
+      var from = end - WINDOW + 1, days = [], flags = function (list) { var o = {}; list.forEach(function (t) { o[t] = 1; }); return o; };
+      var out = flags(h.out), rel = flags(h.release), name = esc(S.index.companies[c][1]);
+      h.runs.forEach(function (r) { for (var k = Math.max(0, from - r[0]); k < r[1].length && r[0] + k <= end; k++) days.push({ t: r[0] + k, ret: r[1][k], sd: r[2][k] }); });
+      comp.hidden = false;
+      if (!days.length) {
+        comp.innerHTML = "<div><h4>Day by day</h4><p>" + (end < 0 ? "The stored run’s daily record begins on " + day(dates[0]) + ", after this map’s date. Move the date forward to see " + name + " day by day."
+          : "The stored run has no days for " + name + " in the year to " + day(dates[end]) + ".") + "</p></div>"; return;
+      }
+      var outside = days.filter(function (d) { return out[d.t]; }).length;
+      var moves = h.moves.filter(function (m) { return m[0] >= from && m[0] <= end; }).sort(function (a, b) { return Math.abs(b[2]) / b[3] - Math.abs(a[2]) / a[3]; }).slice(0, MOVES);
+      comp.innerHTML = "<div><h4>Day by day</h4><p>" + name + "’s daily returns in the year to " + day(dates[end]) + ", against the band forecast the evening before.</p>" +
+        '<div class="rm-chart"></div><div class="rm-swatches"><span><i style="background:var(--muted)"></i>Daily return</span><span><i style="background:var(--rm-mix)"></i>Outside the band</span>' +
+        '<span><i style="background:var(--fg);opacity:.16"></i>Two standard deviations either side of zero</span><span><i class="pin"></i>Results day</span></div>' +
+        "<p>" + outside + " of " + days.length + " days (" + (outside / days.length * 100).toFixed(1) + "%) fell outside the band. A normal distribution would put 4.6% outside.</p></div>" +
+        "<div><h4>Its largest own moves</h4><p>The days its own piece was largest against the size forecast the evening before. In percent.</p>" +
+        '<table class="rm-moves"><thead><tr><th>Day</th><th>Return</th><th>From other stocks</th><th>Its own</th><th>Expected</th></tr></thead><tbody>' + moves.map(function (m) {
+          return "<tr><td>" + day(dates[m[0]]) + (rel[m[0]] ? "<small>Results day</small>" : "") + "</td><td>" + bp(m[1], true) + "</td><td>" + bp(m[1] - m[2], true) + '</td><td class="own">' + bp(m[2], true) +
+            "</td><td>±" + bp(m[3]) + "<small>" + (Math.abs(m[2]) / m[3]).toFixed(1) + " times</small></td></tr>";
+        }).join("") + "</tbody></table></div>";
+      plot(comp.querySelector(".rm-chart"), days, from, end, out, rel, S.index.companies[c][1] + ": " + outside + " of " + days.length + " daily returns fell outside the band in the year to " + day(dates[end]));
+    }
+    function plot(el, days, from, end, out, rel, label) {
+      var W = Math.max(280, Math.round(el.clientWidth)), H = 220, L = 42, R = 6, T = 14, B = 24, slot = (W - L - R) / WINDOW, top = 0;
+      days.forEach(function (d) { top = Math.max(top, Math.abs(d.ret), 2 * d.sd); });
+      var step = 10000; [10000, 5000, 2000, 1000, 500, 200, 100, 50].forEach(function (v) { if (top / v <= 2.6) step = v; });
+      var x = function (t) { return +(L + (t - from + 0.5) * slot).toFixed(1); }, y = function (v) { return +(T + (H - T - B) * (1 - (v + top) / (2 * top))).toFixed(1); };
+      var s = "", v, t, group = [], w = Math.max(1, slot * 0.62);
+      for (v = -Math.floor(top / step) * step; v <= top; v += step) s += '<line class="' + (v ? "grid" : "zero") + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>' +
+        '<text x="' + (L - 6) + '" y="' + (y(v) + 3.5) + '" text-anchor="end">' + (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) / 100 + "%</text>";
+      // The band is drawn only over the days the company has, so a gap in its history is a gap in the band.
+      var close = function () {
+        if (!group.length) return;
+        var a = group[0], b = group[group.length - 1], up = [(x(a.t) - slot / 2).toFixed(1) + "," + y(2 * a.sd)], down = [(x(b.t) + slot / 2).toFixed(1) + "," + y(-2 * b.sd)];
+        group.forEach(function (d) { up.push(x(d.t) + "," + y(2 * d.sd)); });
+        up.push((x(b.t) + slot / 2).toFixed(1) + "," + y(2 * b.sd));
+        group.slice().reverse().forEach(function (d) { down.push(x(d.t) + "," + y(-2 * d.sd)); });
+        down.push((x(a.t) - slot / 2).toFixed(1) + "," + y(-2 * a.sd));
+        s += '<polygon class="band" points="' + up.concat(down).join(" ") + '"/>'; group = [];
+      };
+      days.forEach(function (d, q) { if (q && d.t !== days[q - 1].t + 1) close(); group.push(d); }); close();
+      days.forEach(function (d) {
+        var a = y(0), b = y(d.ret);
+        s += '<rect class="' + (out[d.t] ? "out" : "in") + '" x="' + (x(d.t) - w / 2).toFixed(1) + '" y="' + Math.min(a, b) + '" width="' + w.toFixed(1) + '" height="' + Math.max(1, Math.abs(b - a)).toFixed(1) + '"/>';
+        if (rel[d.t]) s += '<path class="pin" d="M' + (x(d.t) - 3.5) + ",1h7l-3.5,7z" + '"/>';
+      });
+      for (t = Math.max(1, from + 8); t <= end - 8; t++) {
+        var mo = +S.dates[t].slice(5, 7);
+        if (mo !== +S.dates[t - 1].slice(5, 7) && mo % 3 === 1 && x(t) < W - R - 48) s += '<text x="' + x(t) + '" y="' + (H - 6) + '">' + MONTHS[mo - 1] + " " + S.dates[t].slice(0, 4) + "</text>";
+      }
+      el.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(label) + '">' + s + '<line class="at" y1="' + T + '" y2="' + (H - B) + '" visibility="hidden"/></svg><div class="rm-tip" hidden></div>';
+      var svg = el.firstChild, at = svg.querySelector(".at"), note = el.lastChild;
+      var hide = function () { note.hidden = true; at.setAttribute("visibility", "hidden"); };
+      svg.addEventListener("pointermove", function (e) {
+        var r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width, best = null, gap = slot * 4;
+        days.forEach(function (d) { var far = Math.abs(x(d.t) - px); if (far < gap) { gap = far; best = d; } });
+        if (!best) return hide();
+        at.setAttribute("x1", x(best.t)); at.setAttribute("x2", x(best.t)); at.setAttribute("visibility", "visible");
+        note.innerHTML = "<b>" + day(S.dates[best.t]) + "</b>" + (rel[best.t] ? "Results day" : "") + "<br>Return " + bp(best.ret, true) + "%<br>Band ±" + bp(2 * best.sd) + "%";
+        note.style.left = Math.max(80, Math.min(r.width - 80, x(best.t) * r.width / W)) + "px"; note.style.top = T * r.height / H + "px"; note.hidden = false;
+      });
+      svg.addEventListener("pointerleave", hide);
+    }
+    window.addEventListener("resize", function () { if (!comp.hidden) company(); });
 
     /* ---- the controls ---- */
     range.addEventListener("input", function () { stop(); show(+range.value, true); });
