@@ -87,6 +87,12 @@ Across these cases the checks found no missing passages, duplicate companies or 
 
 ### Additional disclosure sample
 
+The base includes the nine readings below alongside Skyworks. Upgrade Stated and
+run `stated pull` in an existing research folder. In **Map**, open Microsoft
+on January 18, 2022 and follow the proposed Activision Blizzard acquisition
+to the filing. Set the date to October 13, 2023 to see it leave the pending
+list. The offline demo contains just the Skyworks selection.
+
 Run `python -m unittest discover -s tests -p test_disclosure_sample.py -v` offline.
 To check the nine pinned spans and filing identities separately against a
 compatible full database or catalog, run

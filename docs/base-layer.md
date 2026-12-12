@@ -12,7 +12,7 @@ This guide covers what the base layer holds, how to start from it and keep it cu
 | --- | --- |
 | Companies | An Entity for every domestic SEC filer that has been in the Russell 1000 index at any time since 2016, with its CIK. |
 | Filings | A Source for every annual report (10-K), quarterly report (10-Q), proxy statement (DEF 14A) and current report (8-K, with each exhibit 99 filed with it, such as a results release) those companies have filed since 1 January 2016, whether or not the company was in the index that day. Each holds the document's full text as Markdown and is linked `about` its company, and about each other covered company a joint filing was made for. |
-| Readings | Organic revenue growth and its basis, business mix by line of business, and selected Skyworks customer and deal disclosures. Includes definitions, dates and cited passages. |
+| Readings | Organic revenue growth and its basis, business mix by line of business, and selected customer and deal disclosures. Includes definitions, dates and cited passages. |
 | Filing labels | On each Source: the time the SEC accepted it (`published`), the company's name and tickers on the filing day, `form`, `document`, `accession`, `filed`, the `period` it reports on, a report's `fiscal_year` and `fiscal_period`, an 8-K's `items`, and its address on sec.gov (`url`). A label the filing's own data does not bear out is left empty, so one that is present can be relied on. |
 | Passages and embeddings | Every document split into passages of up to 2,000 characters, each with its embedding by OpenAI's `text-embedding-3-small`, so a search needs no indexing on your machine. |
 
@@ -95,7 +95,7 @@ A session opened at a cutoff sees a filing from the day the SEC accepted it, and
 - **Complete financial statements as data.** Financial statements are in the filings as Markdown tables. For a fundamentals history, use XBRL data or a fundamentals vendor, loaded with `stated ingest-table`.
 - **Other issuers.** No companies that file only foreign forms (20-F, 40-F, 6-K), no private companies, and no subjects other than companies, such as markets, products or deals.
 - **Other documents.** No amended filings, exhibits other than exhibit 99, registration statements, insider trades, institutional holdings, earnings call transcripts, news or research. Images and charts in a filing are left out, as are exhibits filed as scans.
-- **Complete relationship coverage.** A missing link can mean the company or date was never covered. Customer and deal readings cover selected Skyworks filings.
+- **Complete relationship coverage.** A missing link can mean the company or date was never covered. Customer and deal readings cover [selected filings](map.md#additional-disclosure-sample) from seven companies. Upgrade Stated and run `stated pull` to add them to an existing base.
 
 The dataset's [known limits](https://statedlabs.com/data/#sec-filings) apply to the text and the labels here as they do there.
 

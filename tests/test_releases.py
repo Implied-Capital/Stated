@@ -363,6 +363,13 @@ class BaseReleaseTests(unittest.TestCase):
         day["sha256"] = "0" * 64
         self.assertNotIn("refresh", _listing(BASE, fetch)[2][-1])
 
+        addition = release["additions"][0]
+        day.update(version=addition["version"], sha256=addition["filing_sha256"])
+        self.assertEqual(_listing(BASE, fetch)[2][-1]["additions"], [addition])
+        self.assertNotIn("additions", _listing("https://local.test/", fetch)[2][-1])
+        day["sha256"] = "0" * 64
+        self.assertNotIn("additions", _listing(BASE, fetch)[2][-1])
+
     def test_pull_after_newer_filing_day_preserves_full_documents_and_version(self):
         manifest = build(self.base, self.output, self.batches)
         self.publish(manifest, later=True)
