@@ -17,7 +17,7 @@
   // whole percentages in the order of RISK. The last is what is left to the company and the companies it is
   // linked to. `results`, when given, is the jump expected on a scheduled release, drawn as a part of its own.
   // A part below zero is hatched and sits to the left of the line that marks zero.
-  var RISK = [["market", "Market"], ["industry", "Industry"], ["style", "Style"], ["unnamed", "Unnamed"], ["own", "Peers and own"]];
+  var RISK = [["market", "Market"], ["industry", "Industry"], ["style", "Style"], ["unnamed", "Statistical"], ["own", "Peers and own"]];
   var pct = function (v) { return (v < 0 ? "−" : "") + Math.abs(v) + "%"; };
   function riskBar(five, results) {
     var parts = RISK.map(function (p, n) { return { color: p[0], name: p[1], v: five[n], cls: five[n] < 0 ? "neg" : "" }; });

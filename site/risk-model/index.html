@@ -274,7 +274,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <div>
         <span class="feature-key">One stock, one day</span>
         <h2>Every return, split into six pieces</h2>
-        <p class="feature-says">Each stock’s daily return is attributed to market, industry, style, peers, the stock itself and unnamed common movement. Each piece is shown against its standard deviation, forecast the evening before.</p>
+        <p class="feature-says">Each stock’s daily return is attributed to market, industry, style, peers, the stock itself and statistical factors. Each piece is shown against its standard deviation, forecast the evening before.</p>
         <dl class="facts">
           <dt>forecasts</dt><dd>The covariance of every stock in your universe</dd>
           <dt>horizons</dt><dd>The next trading day and the next 21</dd>
@@ -308,7 +308,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
             <tr><td>Style</td><td>Returns to style factors such as size, value and momentum.</td></tr>
             <tr><td>Peers</td><td>Returns shared with the companies it is linked to on the map: similar sales, a named customer, a deal.</td></tr>
             <tr><td>Own</td><td>The residual: what no other stock’s return explains.</td></tr>
-            <tr><td>Unnamed</td><td>Common factors estimated from the returns the named factors leave unexplained.</td></tr>
+            <tr><td>Statistical</td><td>Factors estimated from the returns the named factors leave unexplained.</td></tr>
           </tbody>
         </table></div>
         <p>The six pieces add up to the return.</p>
@@ -384,7 +384,7 @@ addEventListener("hashchange", unfold); unfold();
 // writes from the stored research run. Nothing is computed here beyond formatting.
 addEventListener("DOMContentLoaded", function () {
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var NAMES = ["Market", "Industry", "Style", "Unnamed", "Peers", "Own"], KEYS = ["market", "industry", "style", "unnamed", "peers", "own"];
+  var NAMES = ["Market", "Industry", "Style", "Statistical", "Peers", "Own"], KEYS = ["market", "industry", "style", "unnamed", "peers", "own"];
   var ORDER = [0, 1, 2, 4, 5, 3]; // as the six pieces are listed below: the named ones, then what is left
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var day = function (d) { return MONTHS[+d.slice(5, 7) - 1] + " " + +d.slice(8, 10) + ", " + d.slice(0, 4); };
