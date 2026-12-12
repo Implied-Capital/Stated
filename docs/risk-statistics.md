@@ -219,3 +219,34 @@ annualization. The one-day view shows the next observed return, six components
 and their prior variances. Open a reading to inspect its evidence. The score
 table covers the full evaluation window for that horizon, independent of the
 selected pair. Archived scores stay fixed even if a linked graph record changes.
+
+## Revenue and customer links
+
+With `mix` a mapping of labels to unscaled business-mix member ExposureSpecs
+and `baseline` a conventional Panel, add one component at a time.
+
+```python
+from stated.risk.structure import Pair, customers, revenue
+
+shares = revenue(db, baseline, mix)
+similar = revenue(db, baseline, mix, similarity=True)
+linked = customers(db, baseline, {"supplier-buyer": Pair("I1", "I2")}, identity="issuer")
+```
+
+Revenue adds industry loadings while keeping the baseline. Similarity uses
+the selected mix as a unit vector. Its dot product with another issuer's
+unit vector is cosine similarity. The peer block learns the covariance of
+these directions. Select lines before the experiment. An incomplete or
+empty vector gets no similarity loading. The raw variant uses observed
+shares and flags missing inputs separately.
+
+For named peers, predeclare supplier and customer issuer IDs, never ticker
+labels. The feature must link both identities explicitly. A supplier loads
+with its disclosed share, the customer with one. The engine updates the
+shared variance and covariances from prior returns. The construction does
+not estimate the economic effect of a disclosure. It assumes a common
+shock with a fixed relative sensitivity and can count overlapping customers
+more than once. Unmatched or ambiguous endpoints, zero or unknown shares,
+unresolved customers and inactive links add no loading. The diagnostics
+record the reason or the cited member ID. No future pair selection or
+automatic inference from anonymized disclosures is performed.

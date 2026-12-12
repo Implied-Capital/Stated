@@ -97,11 +97,15 @@ def display_inputs(db, session, days):
             "mix_factors": ["industry:" + line for line in LINES]}
 
 
+def calendar():
+    dates = [date(2025, 1, 1) + timedelta(days=i) for i in range(180)]
+    return [d.isoformat() for d in dates if d.weekday() < 5][:122]
+
+
 def main(folder):
     folder.mkdir(parents=True)
     path = folder / "research.sqlite"
-    dates = [date(2025, 1, 1) + timedelta(days=i) for i in range(180)]
-    days = [d.isoformat() for d in dates if d.weekday() < 5][:122]
+    days = calendar()
     rules = Evaluation(days[40], days[-1])
     with RecordStore(path) as db:
         mix, sector, size, inputs = prepare(db, path, days)
