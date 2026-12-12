@@ -1,3 +1,4 @@
+"""Conventional factor covariance with posterior second-moment updates."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -24,7 +25,7 @@ class Config:
     clip_factor: float = 6.0  # cap on a standardized factor return inside the updates
     clip_spec: float = 5.0  # cap on a standardized specific return inside the updates
     init_factor_vol: float = 0.004  # daily volatility a factor starts with
-    var_update: str = "em"  # "em" (default) or "score"; see the module docstring
+    var_update: str = "em"  # The public walk-forward interface uses the posterior update.
     var_floor_vol: float = 1e-5  # daily volatility below which a factor is as good as switched off
     score_ridge: float = 1e-3  # relative ridge on the information matrix of the variances
     factor_warmup_days: float = 10.0  # pseudo-observations behind a factor's starting variance
