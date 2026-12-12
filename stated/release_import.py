@@ -217,7 +217,10 @@ def import_release(store, directory, *, cik=None, dry_run=False):
     """Check all identities and evidence before taking a write lock. Import the release atomically."""
     if store.as_of or store.read_only:
         raise ValueError("load a published release in a writable workspace without a cutoff")
-    release = read_release(directory, cik=cik)
+    return _import(store, read_release(directory, cik=cik), dry_run=dry_run)
+
+
+def _import(store, release, *, dry_run=False):
     layers = store.layers()
     subjects, sources, others = _bind(store._db, release)
     summary = release.summary() | {"filings": len(sources), "other_issuer_filings": others,
