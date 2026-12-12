@@ -1,4 +1,4 @@
-# Factors preview
+# Factors
 
 A factor starts with a dated exposure per security. A company can have
 more than one listing. Whether its feature explains returns is a separate

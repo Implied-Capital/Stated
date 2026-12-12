@@ -666,7 +666,7 @@ function renderFactors() {
   if (trials.error) { note(trials.error); return node; }
   if (!report) {
     node.append(el("h1", { text: "Factor trials" }));
-    note("Preview · Local estimates from supplied returns. Open a trial to inspect failures and evidence.");
+    note("Estimates from supplied returns. Open a trial to inspect failures and evidence.");
     if (!trials.summaries.length) note("No saved trials for this database. Save a trial with stated.factor_reports.run in Python.");
     else node.append(trialTable(["Feature", "Saved UTC", "Prior trials", "Status", "Failed days", "Baseline"],
       trials.summaries.map(item => [mapButton(item.feature || item.id.slice(0, 8), () => openFactors(item.id)),
@@ -785,7 +785,7 @@ function renderRisk() {
   if (risk.error) { note(risk.error); return node; }
   if (!report) {
     node.append(el("h1", { text: "Risk comparisons" }));
-    note("Preview · Local covariance forecasts and subsequent returns.");
+    note("Covariance forecasts and subsequent returns.");
     if (!risk.summaries.length) note("No saved comparisons. Use stated.risk.reports.save in Python.");
     else node.append(trialTable(["Comparison", "Saved UTC", "First close", "Last outcome", "Sessions"],
       risk.summaries.map(item => [mapButton(item.label, () => openRisk(item)),

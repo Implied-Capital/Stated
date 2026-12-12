@@ -2,21 +2,21 @@
 
 **Stated is a point-in-time map of the economy that agents build from documents.** Systematic investors can trace a company's business lines, customers and other features back to dated evidence. Stated filters the graph by cutoff and checks quoted passages. A model can still remember later events, a definition written today can reflect hindsight, and a source can have an incorrect date. Check the evidence and test on later data before relying on a historical result. Agents describe the state of a company. Your models forecast returns.
 
-Each part can be used on its own:
+You can use any of the six parts on its own.
 
-- **[Data](#data)**: documents as clean text, each stamped with the time it became public, beside dated tables you bring.
-- **[Search](#search)**: the passages that answer a question, in one company's documents or across all of them, as of any date.
-- **[Ask](#ask-a-question)**: a question answered from the map and its documents by a session that only reads, with every citation checked.
-- **[Features](#build-features)**: a typed value for every subject and date you schedule, each tied to the evidence behind it. Features are what write the map.
+- **[Data](#data)** stores documents as clean text with their publication times alongside dated tables you supply.
+- **[Search](#search)** finds passages that answer a question, in one company’s documents or across all of them, as of any date.
+- **[Ask](#ask-a-question)** answers a question from the map and its documents in a read-only session and checks every citation.
+- **[Features](#build-features)** write a typed value to the map for every subject and date you schedule, each tied to the evidence behind it.
+- **[Factors](#factors)** measure how returns vary with a feature across companies, accounting for other exposures.
+- **[Risk](#risk)** forecasts volatility and how stocks move together over one or 21 trading days.
 
 See [what you can reproduce](docs/capabilities.md) for the inputs, coverage and measured limits of each part.
-
-**Factors and Risk are previews.** The [table examples](docs/examples/tables/) show how to supply returns and membership. You can [measure exposure](docs/factors.md) before each trading close. You can estimate daily factor returns and run a [conventional covariance forecast](docs/risk-statistics.md#conventional-covariance-preview). Validation on independent data remains open.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
 
-[Install](#install) · [Data](#data) · [Search](#search) · [Ask](#ask-a-question) · [Features](#build-features) · [Use your own agent](#use-your-own-agent) · [How the graph is organised](#how-the-graph-is-organised) · [Status](#status) · [CLI](docs/cli.md) · [Python API](docs/python-api.md) · [Feature guide](docs/features.md) · [Base layer](docs/base-layer.md) · [Map design](docs/map.md)
+[Install](#install) · [Data](#data) · [Search](#search) · [Ask](#ask-a-question) · [Features](#build-features) · [Factors](#factors) · [Risk](#risk) · [Use your own agent](#use-your-own-agent) · [How the graph is organised](#how-the-graph-is-organised) · [Status](#status) · [CLI](docs/cli.md) · [Python API](docs/python-api.md) · [Feature guide](docs/features.md) · [Base layer](docs/base-layer.md) · [Map design](docs/map.md)
 
 ## Install
 
@@ -131,6 +131,28 @@ Run the commands in your research folder, or point `STATED_DB` at its database. 
 
 To look over what a run produced, open `stated ui`: every definition with its schedule and coverage, then each subject's latest value, when it last changed and was last checked, and how many values are dated on or before the day the instructions were written, which may carry hindsight. A subject opens to its values over time, each opening to the evidence it rests on, with anything a cutoff on the value's date could not have seen marked.
 
+## Factors
+
+Do companies with more of their sales in a particular business move together? Suppose a company earns $25 million from wireless chips on $100 million of sales. Its exposure to that business is 25%. A [factor report](docs/factors.md) estimates how much returns varied with that exposure on each trading day, after accounting for controls such as industry and size.
+
+Bring your own [returns, membership and trading calendar](docs/examples/tables/). Stated uses the latest eligible reading before each return interval. Open **Factors** in the local app to see coverage, failed estimates and comparisons with shuffled exposures. Follow a company back to the evidence for its reading.
+
+## Risk
+
+The [risk model](docs/risk-statistics.md) estimates how much individual stocks may move and which ones may move together. Start with returns and market, industry and style exposures. You can also use dated information from the map, such as a customer relationship or the terms of a pending acquisition.
+
+Save forecasts for the next trading day and the next 21 trading days. Open **Risk** to inspect a company or pair, see how the model breaks down a realized return and compare forecasts against the same subsequent returns.
+
+The [offline example](docs/examples/risk/) creates a factor report and two sets of risk forecasts for 32 simulated companies. Run it from a checkout in an environment with the supported Python and SQLite versions.
+
+```bash
+python -m pip install '.[cli,factors,risk]'
+python docs/examples/risk/example.py simulated-market
+stated --db simulated-market/research.sqlite ui --empty
+```
+
+The example plants a known effect so you can check the estimate. Performance on real data depends on your inputs and the period you test.
+
 ## Use your own agent
 
 Five skills teach an agent the graph. `stated ui` installs them; for any other harness, copy the folders under `stated/skills/` into its skills directory.
@@ -181,14 +203,14 @@ What exists today:
 - Ask, read-only: a question asked in the app is answered by one `--read-only` session, which can search and read and nothing else, as of a date if the question carries one. Its answer document is checked by `stated check-answer`: every source is a record or a document's own words, and every charted figure is one Stated holds. Questions and answers live in the app's own file (`stated.ui.threads`), never in the graph. A question that names no company is searched across every filing in the base, through the service's index over all of its passages.
 - Features end to end: definitions, schedules, `run-features`, derived features and the daily `feature-table`. The [oil and gas example](docs/examples/oil-and-gas/) runs three features weekly on 18 producers from January 2025 to December 2026, on the hosted base layer, with the definitions, the exported table and its known limitations.
 - Structured data as Sources. `stated ingest-table` preserves the original CSV. [`stated import-feature`](docs/features.md#import-a-feature-from-a-table) maps rows to typed values with release dates, exact row citations and links to earlier readings of the same period.
-- `stated ui`, a local app that writes nothing to the graph. Map shows business lines, counterparties and cited passages at a date. Features shows definitions, schedules, coverage, values over time and their evidence. Ask takes questions and shows their answers.
+- `stated ui`, a local app that writes nothing to the graph. Map shows business lines, counterparties and cited passages at a date. Features shows definitions, schedules, coverage, values over time and their evidence. Ask takes questions and shows their answers. Factors and Risk display saved trials, forecasts and their evidence.
 - A base layer built from the [SEC filings dataset](https://statedlabs.com/data/#sec-filings): every annual, quarterly and current report and proxy statement since 2016 of every company that has been in the Russell 1000 since then, in full text, each dated to the minute the SEC accepted it, linked to its company, split into passages and embedded. It holds filings only, nothing an agent wrote. It is [one file to download](docs/base-layer.md#start-from-it), about 11 GB compressed and 34 GB unpacked. A research folder that already exists cannot yet be moved onto it. A new version is published each day there are new filings, and [`stated pull`](docs/base-layer.md#keep-it-current) brings a folder started from it to the latest.
 - A small [offline map](#check-a-filing-offline) and a [local release builder](docs/features.md#build-and-try-a-local-map-release) for published growth and business mix. Read dated, cited relationships from both ends with `stated relationships` or export a set with `stated members`. The app lists its members. The [map design](docs/map.md) describes the small relationship trial and remaining coverage limits. The full map is not distributed with the base.
+- [Factors](docs/factors.md) with daily returns, controls, issuer splits and comparisons on held-out data.
+- [Risk](docs/risk-statistics.md) with covariance forecasts, return attribution and paired comparisons for securities and portfolios.
 - Dynamic-model features: a company's driver model kept as of each cutoff, its inputs, drivers and formulas dated by the session that changed them, and its output the feature's value. None has been run at scale yet.
 
 What is being worked on: a first run of a dynamic-model feature against a static template, quarterly updates as filings land, runs across many companies and years, and measuring how much hindsight still leaks into values.
-
-Data, Search, Ask and Features are available today. **Factors and Risk are previews.** The optional [risk statistics](docs/risk-statistics.md) can estimate a shrunk sample covariance and score supplied forecasts. The local UI opens [factor reports](docs/factors.md) and [risk comparisons](docs/risk-statistics.md#save-a-local-comparison) from supplied inputs. The [offline example](docs/examples/risk/) compares sector and revenue-share forecasts on simulated data. Independent validation remains open.
 
 ## Contributing
 

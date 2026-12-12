@@ -11,8 +11,8 @@ and the full document base are separate.
 | [Search](base-layer.md) | Find dated passages, verify source bytes and run a local service | Hosted access or local files and the relevant models for local retrieval | The hosted service logs searches. Additional scoring can send passages to configured providers. |
 | [Ask](../README.md#ask-a-question) | Ask a question locally with a read-only harness or replay a checked response | Your signed-in harness for live answers | Checks quoted text and values. Interpretation and model hindsight need scrutiny. |
 | [Features](features.md) | Define, schedule, run, derive, review and export. Attach a local map. | Dated sources, a harness for live agent readings, optional PyArrow for Parquet | Current graph contents are filtered by date. Historical edits are not reconstructed. |
-| [Factors](factors.md) · preview | Estimate daily exposure returns, inspect controls, shuffled and split samples, save a local trial | NumPy, membership, tradability, calendar, returns and controls or residual returns | No vendor feeds. Independent rereading requires additional readings. |
-| [Risk](risk-statistics.md) · preview | Forecast one and 21 sessions, inspect pairs and attribution, compare saved models | NumPy and the same kind of dated market inputs, optional map readings | No evidence here of outperformance in actual markets. The model estimates risk only. |
+| [Factors](factors.md) | Estimate daily exposure returns, inspect controls, shuffled and split samples, save a local trial | NumPy, membership, tradability, calendar, returns and controls or residual returns | No vendor feeds. Independent rereading requires additional readings. |
+| [Risk](risk-statistics.md) | Forecast one and 21 sessions, inspect pairs and attribution, compare saved models | NumPy and the same kind of dated market inputs, optional map readings | No evidence here of outperformance in actual markets. The model estimates risk only. |
 
 ## Start offline
 
@@ -57,7 +57,7 @@ and missing membership also require reconciliation. A ticker match is
 insufficient. Keep uncertain rows out of analyses and retain the exceptions.
 Do not treat a partial import as complete.
 
-## How to interpret the previews
+## How to interpret the factor and risk examples
 
 The [seeded comparisons](examples/risk/#keep-sector-and-add-one-component)
 use the same returns for each alternative. Replacing sector with revenue

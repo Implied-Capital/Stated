@@ -1,6 +1,6 @@
-# Risk statistics preview
+# Risk statistics
 
-Install the optional NumPy routines from a checkout with `python -m pip install '.[risk]'`. They operate on supplied arrays. No data feed, graph, agent, separate repository or hosted service is required. The conventional model below uses supplied numerical exposures. Map-based forecasts still need evaluation.
+Install the optional NumPy routines from a checkout with `python -m pip install '.[risk]'`. They operate on supplied arrays. No data feed, graph, agent, separate repository or hosted service is required. The conventional model below uses supplied numerical exposures. Use a held-out period to test whether map inputs improve your forecasts.
 
 ## Estimate sample covariance
 
@@ -36,7 +36,7 @@ Invalid or missing returns, nonpositive variance and nonfinite inputs are exclud
 
 The Newey–West standard error uses the sequence of covered dates. Choose lags appropriate for the horizon and inspect gaps. With fewer than ten covered dates or too many lags the standard error is unavailable. A constant difference, as above, has zero standard error and no test statistic. Missing statistics are NaN. These checks establish numerical behavior on fixtures. Held-out evaluation on real data remains open.
 
-## Conventional covariance preview
+## Conventional covariance forecasts
 
 The [engine](../stated/risk/engine.py) uses the preceding close's exposures
 when learning from a return. The [forecast interface](../stated/risk/forecast.py)
