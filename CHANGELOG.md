@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Fixed the risk schedule choosing between two equally common notice sources in an order that varied from one process to the next, which made forecasts that use notice silence differ slightly between runs.
 - Added the historical SEC form and pending-target selection rules to the risk extra. Daily acquisition readings use those rules and record the triggering form for announcements.
 - Added cited acquisition filings to the base, Map and risk inputs, including events reported by targets.
 

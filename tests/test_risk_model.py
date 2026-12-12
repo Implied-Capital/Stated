@@ -19,7 +19,7 @@ else:
     from stated.risk.business import BusinessMix
     from stated.risk.forecast import specific
     from stated.risk.model import MainModel
-    from stated.risk.schedule import Schedule, trading_days
+    from stated.risk.schedule import Schedule, trading_days, usual_source
     from stated.risk.scorecard import summarize
     from stated.risk.scoring import _variance
     from stated.risk.universe import Panel
@@ -152,3 +152,11 @@ class RiskModelTests(unittest.TestCase):
         with RecordStore(path, as_of="2024-12-31", read_only=True) as cut:
             with self.assertRaisesRegex(ValueError, "cutoff"):
                 BusinessMix.from_store(cut, panel, closes)
+
+    def test_a_tie_between_notice_sources_does_not_depend_on_set_order(self):
+        self.assertIsNone(usual_source([]))
+        self.assertEqual(usual_source([("bw", 5), ("filed", 2), ("bw", 3)]), "bw")
+        # As many from each: the one that carried the latest notice, then the first by name.
+        self.assertEqual(usual_source([("bw", 5), ("filed", 9), ("bw", 3), ("filed", 2)]), "filed")
+        self.assertEqual(usual_source([("filed", 9), ("bw", 9)]), "bw")
+        self.assertEqual(usual_source([("prn", 4), ("gnw", 4), ("ir", 4)]), "gnw")

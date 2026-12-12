@@ -507,6 +507,16 @@ SILENCE, SILENCE_PRIOR, SILENCE_MOST = 45, 2.0, 0.97
 FIRST_NOTICE = pd.Timestamp("2018-03-01")
 
 
+def usual_source(came: list[tuple[str, int]]) -> str | None:
+    """The source most of a company's notices have come from, given each notice's source and the row from
+    which it was known: of two with as many, the one that carried the latest, and then the first by name.
+    A tie must not be left to the order of a set of names, which differs from one process to the next."""
+    count, latest = {}, {}
+    for source, known in came:
+        count[source], latest[source] = count.get(source, 0) + 1, max(latest.get(source, -1), known)
+    return max(sorted(count), key=lambda source: (count[source], latest[source])) if count else None
+
+
 class Schedule:
     def __init__(self, dates, sec_ids, *, releases, notices=None, coverage=None, use_notices: bool | str = True, plain: bool = False,
                  notice_right: tuple | None = None, upto: int | None = None, silence: bool = True,
@@ -584,9 +594,9 @@ class Schedule:
             lead.append(act - regimes[1][0] if len(regimes) > 1 and act >= 0 else 0)
             seen.append(1.0)
             if capture is not None:
-                came = [n.accession.split(":")[0] if ":" in n.accession else "filed" for n in by_unit.get(u, []) if n.known < made]
-                if came:
-                    usual = max(set(came), key=came.count)
+                usual = usual_source([(n.accession.split(":")[0] if ":" in n.accession else "filed", n.known)
+                                      for n in by_unit.get(u, []) if n.known < made])
+                if usual is not None:
                     due = days[min(made + QUARTER, len(days) - 1)].to_period("Q").ordinal
                     seen[-1] = capture.get(usual, {}).get(due, 1.0)
             for k, (begin, f, q) in enumerate(regimes):
