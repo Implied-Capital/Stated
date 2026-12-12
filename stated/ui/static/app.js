@@ -627,16 +627,117 @@ async function openAsk() {
 }
 
 
+const trials = { request: 0, summaries: [], selected: null, days: [], date: null, rows: [], error: null };
+async function openFactors(id = null, date = null) {
+  clearTimeout(state.timer);
+  const request = new URLSearchParams();
+  if (id) request.set("trial", id);
+  if (date) request.set("date", date);
+  const current = ++trials.request;
+  trials.error = null;
+  try {
+    const result = await api("/api/factors?" + request);
+    if (current !== trials.request) return;
+    if (!id) trials.summaries = result;
+    else if (!date) trials.days = result;
+    else trials.rows = result;
+  } catch (error) { if (current !== trials.request) return; trials.error = error.message; }
+  Object.assign(trials, { selected: id, date });
+  state.view = "factors";
+  render();
+  window.scrollTo(0, 0);
+}
+
+function trialTable(columns, rows) {
+  const body = el("tbody");
+  for (const row of rows) {
+    body.append(el("tr", {}, row.map(value => el("td", {}, [value ?? "—"]))));
+  }
+  return el("div", { class: "scroll" }, [el("table", { class: "grid" }, [
+    el("thead", {}, [el("tr", {}, columns.map(text => el("th", { text })))]), body])]);
+}
+
+function renderFactors() {
+  const node = el("div", { class: "features" });
+  const note = text => node.append(el("p", { class: "muted", text }));
+  const percent = n => n == null ? null : (n * 100).toFixed(3) + "%";
+  const report = trials.summaries.find(item => item.id === trials.selected);
+  if (report) node.append(mapButton("All trials", () => openFactors()));
+  if (trials.error) { note(trials.error); return node; }
+  if (!report) {
+    node.append(el("h1", { text: "Factor trials" }));
+    note("Preview · Local estimates from supplied returns. Open a trial to inspect failures and evidence.");
+    if (!trials.summaries.length) note("No saved trials for this database. Save a trial with stated.factor_reports.run in Python.");
+    else node.append(trialTable(["Feature", "Saved UTC", "Prior trials", "Status", "Failed days", "Baseline"],
+      trials.summaries.map(item => [mapButton(item.feature || item.id.slice(0, 8), () => openFactors(item.id)),
+        item.created.slice(0, 19).replace("T", " "), item.prior_trials, item.status, item.failed_days,
+        item.plan.experiment.residual_returns ? "Residuals" : plural(item.plan.experiment.controls.length, "control")])));
+    return node;
+  }
+  node.append(el("h1", { text: report.feature || "Failed trial" }));
+  note([report.status, report.convention, "seed " + report.plan.seed, plural(report.prior_trials, "earlier trial")].join(" · "));
+  if (report.error) note(report.error);
+  if (report.predates_definition) note("Some decisions predate the feature definition. Check for hindsight.");
+  if (report.retrospective_holdout) note("Settings were frozen after the holdout began.");
+  node.append(el("details", { class: "earlier" }, [el("summary", { text: "Settings and source versions" }),
+    el("pre", { class: "scroll", text: JSON.stringify(report, null, 2) })]));
+  if (!trials.date) {
+    if (trials.days.length) node.append(trialTable(
+      ["Return date", "Sample", "Used / eligible", "Return", "Added R²", "Overlap R²", "Failure"],
+      trials.days.map(day => [mapButton(day.return_date, () => openFactors(report.id, day.return_date)),
+        day.period, day.fit.used + " / " + day.fit.eligible, percent(day.fit.factor_return),
+        percent(day.fit.incremental_r2), percent(day.fit.overlap_r2), day.fit.failure])));
+    return node;
+  }
+  const day = trials.days.find(item => item.return_date === trials.date);
+  node.append(mapButton("All dates", () => openFactors(report.id)),
+    el("h2", { text: day.decision_date + " close → " + day.return_date + " close" }));
+  const fit = day.fit, checks = day.validation;
+  if (fit.failure) note("No estimate · " + fit.failure.replaceAll("_", " "));
+  const stats = [["Used / eligible", fit.used + " / " + fit.eligible], ["Factor return", percent(fit.factor_return)],
+    ["Added R²", percent(fit.incremental_r2)], ["Overlap R²", percent(fit.overlap_r2)]];
+  node.append(el("div", { class: "stats" }, stats.map(([title, value]) =>
+    el("div", { class: "count" }, [el("span", { text: title }), el("b", { text: value ?? "—" })]))));
+  if (!checks.unrun) {
+    const shuffle = checks.permutations;
+    const missing = check => "Unrun · " + check.unrun.replaceAll("_", " ");
+    const outcomes = [
+      ["Within sectors", shuffle.unrun ? missing(shuffle) :
+        (shuffle.tail_fraction == null ? "Failed draws" : percent(shuffle.tail_fraction) + " upper tail") +
+        " · " + checks.trials + " shuffles"],
+      ["Independent reread", checks.reread.unrun ? missing(checks.reread) : checks.reread.matched + " matched"]
+    ];
+    for (const [i, split] of checks.split.entries()) {
+      outcomes.push(["Issuer split " + (i + 1), split.failure || (split.train + " train · " + split.test +
+        " test · mean squared error " + split.baseline_error.toPrecision(3) + " → " + split.augmented_error.toPrecision(3))]);
+    }
+    node.append(trialTable(["Validation", "Result"], outcomes));
+  }
+  node.append(el("details", { class: "earlier" }, [el("summary", { text: "Controls, missing inputs and validation" }),
+    el("pre", { class: "scroll", text: JSON.stringify(day, null, 2) })]));
+  const evidence = el("div", { class: "evidence" });
+  node.append(evidence, trialTable(["Security", "Exposure", "Available UTC", "Weight", "Return", "Reading"],
+    trials.rows.map(row => [row.security_id, row.exposure ? Number(row.exposure).toPrecision(5) : row.reason,
+      row.available || null, row.weight || null,
+      row.return ? percent(Number(row.return)) : null,
+      row.reading_id ? mapButton(row.reading_date, async () => {
+        await openRecord(evidence, row.member_id || row.reading_id, [], day.decision_date);
+        evidence.scrollIntoView({ block: "nearest" });
+      }) : null])));
+  return node;
+}
+
 function render() {
+  if (state.view !== "factors") trials.request++;
   const asking = state.view === "ask" || state.view === "thread";
-  const mapping = state.view === "map";
+  const mapping = state.view === "map", factors = state.view === "factors";
   $("nav").replaceChildren(...[["Ask", openAsk, asking], ["Map", openMap, mapping],
-    ["Features", openFeatures, !asking && !mapping]].map(([name, open, here]) => {
+    ["Features", openFeatures, !asking && !mapping && !factors], ["Factors", () => openFactors(), factors]].map(([name, open, here]) => {
     const tab = el("button", { type: "button", text: name, ...(here ? { "aria-current": "page" } : {}) });
     tab.onclick = open;
     return tab;
   }));
-  $("view").replaceChildren(mapping ? renderMap() : state.view === "feature" ? renderFeature(state.feature)
+  $("view").replaceChildren(factors ? renderFactors() : mapping ? renderMap() : state.view === "feature" ? renderFeature(state.feature)
     : state.view === "series" ? renderSeries(state.series) : state.view === "ask" ? renderAsk(state.threads)
     : state.view === "thread" ? renderThread(state.thread) : renderFeatures(state.coverage));
   renderStatus();

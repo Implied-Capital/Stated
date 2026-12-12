@@ -223,3 +223,13 @@ the candidate definition was written. A holdout already underway when
 the settings were frozen is marked retrospective. Neither flag rules
 out hindsight. For a genuine later test keep the same plan and use
 newly available outcomes. The reader does not enforce blinded access.
+
+## Review in the desktop app
+
+Open **Factors** in `stated ui` for the database used to record the trials.
+The view reads local exports, including failed attempts, without running a
+fit. Open a feature, then a return date to compare the baseline with the
+augmented model. The two issuer splits show held-out mean squared error in
+that order. Open the reading date beside a listing to inspect the evidence
+in the current graph. Full precision stays in the CSVs. If the workspace
+has since changed, the linked record may differ or be unavailable.
