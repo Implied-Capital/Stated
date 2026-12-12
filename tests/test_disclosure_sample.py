@@ -1,0 +1,116 @@
+"""Selected public filing excerpts. The catalog check is opt-in and outside the offline suite."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from stated import RecordStore
+from stated.demo import define_disclosure
+from stated.disclosures import record_disclosure
+
+
+SAMPLE = json.loads(Path(__file__).with_name("disclosure_sample.json").read_bytes())
+CUSTOMERS = "customer_concentration"
+DEALS = "proposed_acquisitions"
+
+
+def check_catalog(path):
+    """Compare the selected text with each original, at the filing date, through a local catalog or base."""
+    for item in SAMPLE:
+        with RecordStore(path, read_only=True, as_of=item["published"][:10]) as db:
+            record = db.read(item["source"])
+            actual = db.read_source_text(record.id, start_byte=item["start"], end_byte=item["end"])
+            if (actual != item["quote"] or any(record.attributes[k] != item[k]
+                                                for k in ("cik", "published", "accession", "url"))):
+                raise ValueError(f"check {item['accession']} at {item['start']}")
+            print(item["accession"], item["start"], item["end"], "matched")
+
+
+class DisclosureSampleTests(unittest.TestCase):
+    def setUp(self):
+        self.path = Path(self.enterContext(TemporaryDirectory())) / "sample.sqlite"
+        self.db = self.enterContext(RecordStore(self.path))
+        self.entities = {}
+        for key in (CUSTOMERS, DEALS):
+            define_disclosure(self.db, key, start="2022-01-01", author_id="sample")
+
+    def company(self, cik):
+        if cik not in self.entities:
+            self.entities[cik] = self.db.create("Entity", author_id="sample", text="Issuer " + cik,
+                                                 attributes={"cik": cik}).id
+        return self.entities[cik]
+
+    def write(self, item, key, changes):
+        subject = self.company(item["cik"])
+        quote = item["quote"]
+        self.assertEqual(sha256(quote.encode()).hexdigest(), item["sha256"])
+        self.assertEqual(len(quote.encode()), item["end"] - item["start"])
+        with RecordStore(self.path, as_of=item["published"][:10]) as db:
+            source = db.ingest_source(description=item["accession"], document_text=quote, author_id="sample",
+                                      attributes={"published": item["published"], "url": item["url"]})
+            for change in changes:
+                change.update(text=quote, citations=[{"source_id": source.id, "quote": quote}])
+            record_disclosure(db, key, subject, text="Selected disclosure", author_id="sample", changes=changes)
+            rows = db.relationships(subject)
+            for row in rows:
+                self.assertEqual(row.citations[0]["quote"], quote)
+                if row.other_id:
+                    self.assertIn(row, db.relationships(row.other_id))
+            return rows
+
+    def test_named_end_customer_and_anonymous_direct_sales(self):
+        apple = self.company("0000320193")
+        for item, cik, period, shares, channel in zip(
+                SAMPLE[:3], ("0000772406", "0001045810", "0001730168"), ("2026", "2026", "2025"),
+                ((.91,), (.22, .14), (.32,)), ("multiple contract manufacturers", "direct", "distributor"), strict=True):
+            self.assertEqual(item["cik"], cik)
+            self.assertIn(channel, item["quote"])
+            named = "Apple Inc." in item["quote"]
+            changes = []
+            for i, share in enumerate(shares):
+                self.assertIn(f"{round(100*share)}" + (" percent" if named else "%"), item["quote"])
+                attributes = {"value": share, "period": period, "named": named, "channel": channel,
+                              "approximate": "approximately" in item["quote"]}
+                identity = {"other_id": apple} if named else {"label": f"{period} customer {i+1}"}
+                changes.append(identity | {"attributes": attributes})
+            rows = self.write(item, CUSTOMERS, changes)
+            self.assertEqual({row.value: row.other_id for row in rows},
+                             {share: apple if cik == "0000772406" else None for share in shares})
+            self.assertEqual(len(rows), len(shares))
+        self.assertEqual(len(self.db.list_records(kind="Entity").records), 4)
+
+    def test_fixed_cash_stock_and_private_targets_until_close_or_termination(self):
+        cases = [
+            ("0000789019", "0000718877", "Activision Blizzard", "$95.00", "closed", "2023-10-13",
+             {"cash_per_share": 95, "currency": "USD", "shares_per_share": 0}),
+            ("0000093410", "0000004447", "Hess", "1.0250 shares", "closed", "2025-07-18",
+             {"cash_per_share": 0, "currency": "USD", "shares_per_share": 1.025}),
+            ("0000796343", None, "Figma", "merge with and into Figma", "terminated", "2023-12-17", {}),
+        ]
+        for i, (buyer, target, label, terms, status, resolved, legs) in enumerate(cases):
+            offer, outcome = SAMPLE[3+2*i:5+2*i]
+            self.assertEqual((offer["cik"], outcome["cik"]), (buyer, buyer))
+            self.assertIn(terms, offer["quote"])
+            self.assertIn(label, outcome["quote"])
+            self.assertIn("completed" if status == "closed" else "terminate", outcome["quote"])
+            identity = {"other_id": self.company(target)} if target else {"label": label}
+            attrs = legs | {"status": "proposed", "announced": offer["published"][:10]}
+            row, = self.write(offer, DEALS, [identity | {"attributes": attrs}])
+            self.assertEqual(row.other_id, self.entities.get(target))
+            for field, value in legs.items():
+                self.assertEqual(self.db.read(row.id).attributes[field], value)
+            changed = attrs | {"status": status, "resolved": resolved}
+            self.assertEqual(self.write(outcome, DEALS, [identity | {"attributes": changed}]), ())
+            with RecordStore(self.path, as_of=offer["published"][:10], read_only=True) as db:
+                self.assertEqual(db.relationships(self.company(buyer)), (row,))
+            if status == "terminated":
+                with RecordStore(self.path, as_of=resolved, read_only=True) as db:
+                    self.assertEqual(db.relationships(self.company(buyer)), (row,))
+        self.assertEqual(len(self.db.list_records(kind="Entity").records), 5)
+
+
+if __name__ == "__main__":
+    import sys
+    check_catalog(sys.argv[1])
