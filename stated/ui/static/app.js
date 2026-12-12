@@ -772,7 +772,13 @@ function riskCovariance(f, a, b) {
   const i = f.securities.indexOf(a), j = f.securities.indexOf(b);
   const dot = (x, y) => x.reduce((sum, v, k) => sum + v * y[k], 0);
   const common = dot(f.exposures[i], f.factor_covariance.map(row => dot(row, f.exposures[j])));
-  return common + (i === j ? f.specific_variance[i] : 0);
+  if (i === j) return common + f.specific_variance[i];
+  for (const [rows, correlation] of f.peer_blocks || []) {
+    const x = rows.indexOf(i), y = rows.indexOf(j);
+    if (x >= 0 && y >= 0)
+      return common + correlation[x][y] * Math.sqrt(f.specific_variance[i] * f.specific_variance[j]);
+  }
+  return common;
 }
 
 function renderRisk() {

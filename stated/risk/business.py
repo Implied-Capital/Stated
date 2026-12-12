@@ -14,6 +14,8 @@ class BusinessMix:
         if not 0 < self.blend <= 1 or not self.keys or len(set(self.keys)) != len(self.keys):
             raise ValueError("choose distinct business lines and a blend in (0, 1]")
         self.events = []
+        self.sources = {}
+        self.closes = None
         seen = set()
         for row, col, shares in events:
             v = np.asarray(shares, dtype=np.float32)
@@ -27,9 +29,41 @@ class BusinessMix:
         self.fallback = np.zeros((panel.S, len(self.keys)), dtype=np.float32)
         self._reset()
 
+    @classmethod
+    def from_store(cls, store, panel, closes, lines, *, blend=0.5):
+        """Read a complete allocation once per disclosure, using the evidence available at each close."""
+        from ..exposures import exposures
+        from ..market import Decision
+
+        closes = tuple(closes)
+        if (len(closes) != panel.T or not lines or
+                any(not spec.member or spec.scale != 1 for spec in lines.values()) or
+                len({(s.feature, s.identity, s.by) for s in lines.values()}) != 1 or
+                len(set(lines.values())) != len(lines)):
+            raise ValueError("give each close and distinct unscaled members of one feature")
+        events, sources = [], {}
+        for j, security in enumerate(panel.sec_ids):
+            decisions = [Decision(close[:10], str(security), str(panel.company[j]), 0, "", close, None, None, None)
+                         for close in closes]
+            columns = [exposures(store, spec, decisions) for spec in lines.values()]
+            last = None
+            for t, row in enumerate(zip(*columns, strict=True)):
+                if any(item.reason for item in row) or row[0].reading_id == last:
+                    continue
+                values = [item.value for item in row]
+                if not .995 <= sum(values) <= 1.005:
+                    raise ValueError("select a complete revenue allocation")
+                last = row[0].reading_id
+                events.append((t, j, values))
+                sources[t, j] = {key: item.member_id or last for key, item in zip(lines, row)}
+        mix = cls(panel, lines, events, blend=blend)
+        mix.sources, mix.closes = sources, closes
+        return mix
+
     def _reset(self) -> None:
         self.cur = self.fallback.copy()
         self.has_record = np.zeros(self.panel.S, dtype=bool)
+        self.evidence = {}
         self.ptr, self.t = 0, -1
         self._common, self._changed = None, set()
         self._close = (None, -1, None)
@@ -40,7 +74,9 @@ class BusinessMix:
         if t < self.t:
             self._reset()
         while self.ptr < len(self.events) and self.events[self.ptr][0] <= t:
-            _, s, v = self.events[self.ptr]
+            row, s, v = self.events[self.ptr]
+            if (row, s) in self.sources:
+                self.evidence[s] = self.sources[row, s]
             if self.has_record[s] and self.blend < 1.0:
                 self.cur[s] = self.blend * v + (1.0 - self.blend) * self.cur[s]
             else:

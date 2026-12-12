@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from ..features import _day
+from .forecast import specific
 
 
 def _positions(correlation):
@@ -48,7 +49,8 @@ def snapshot(forecast, companies, *, keep=8, mix_factors=()):
     X = np.array(forecast["exposures"], dtype=float)
     F = np.array(forecast["factor_covariance"], dtype=float)
     d = np.array(forecast["specific_variance"], dtype=float)
-    covariance = X @ F @ X.T + np.diag(d)
+    residual = specific(d, forecast.get("peer_blocks", ()))
+    covariance = X @ F @ X.T + residual
     variance = covariance.diagonal()
     if not np.isfinite(covariance).all() or np.any(variance <= 0) or np.any(d < 0):
         raise ValueError("expected finite covariance and positive variances")
@@ -65,6 +67,8 @@ def snapshot(forecast, companies, *, keep=8, mix_factors=()):
 
     columns = {name: [] for name in ("industry", "style", "mix", "deal", "unnamed")}
     for i, (factor, block) in enumerate(zip(forecast["factors"], forecast["blocks"], strict=True)):
+        if block == "tail":
+            block = "style"
         if factor in mix_factors and block == "industry":
             columns["mix"].append(i)
         elif block in ("industry", "style", "unnamed"):
@@ -75,11 +79,16 @@ def snapshot(forecast, companies, *, keep=8, mix_factors=()):
             raise ValueError(f"unexpected block {block}")
     if len(columns["mix"]) != len(mix_factors):
         raise ValueError("name each revenue factor once and use industry columns")
-    mix = X[:, columns["mix"]]
+    # Risk loadings may be rescaled by the estimator. Overlap uses the reported shares.
+    raw = forecast["diagnostics"].get("industry_inputs", {})
+    mix = np.column_stack([raw.get(forecast["factors"][i], X[:, i]) for i in columns["mix"]]) if mix_factors else X[:, :0]
+    if not mix_factors and "business_mix" in forecast["diagnostics"]:
+        mix = np.asarray(forecast["diagnostics"]["business_mix"])
     if (mix < 0).any() or (mix.sum(axis=1) > 1.005).any():
         raise ValueError("invalid revenue allocation")
     parts = [np.maximum(0, X[:, idx] @ F[np.ix_(idx, idx)] @ X[:, idx].T / scale)
              for idx in columns.values()]
+    parts[-1] += np.maximum(0, (residual - np.diag(d)) / scale)
     links = _links(parts, mix, keep)
     deals = []
     for i, j, _, _, _, deal, *_ in links:

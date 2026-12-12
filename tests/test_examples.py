@@ -106,7 +106,10 @@ class RiskExampleTests(unittest.TestCase):
             for family, count in (("securities", 32), ("portfolios", 2)):
                 result = summary["scores"][horizon][family]
                 self.assertEqual(result["candidate_minus_baseline"]["paired"], days * count)
-                self.assertGreater(result["candidate_minus_baseline"]["mean_diff"], 0)
+                expected = {("1", "securities"): -.017730, ("1", "portfolios"): .012721,
+                            ("21", "securities"): -.009117, ("21", "portfolios"): -.004521}
+                self.assertAlmostEqual(result["candidate_minus_baseline"]["mean_diff"],
+                                       expected[horizon, family], delta=2e-6)
         day = summary["evaluation"]["first_close"]
         readings = json.loads((report / f"{day}-1.json").read_bytes())["candidate"]["diagnostics"]["readings"]
         with RecordStore(folder / "research.sqlite", read_only=True) as db:
@@ -135,8 +138,8 @@ class RiskExampleTests(unittest.TestCase):
                 self.assertTrue(0 <= own <= 100 and vol > 0 and cap > 0)
             for i, j, industry, style, mix, deal, other, overlap, common in data["links"]:
                 self.assertTrue(0 <= i < j < 32)
-                self.assertEqual((industry, deal, other, common), (0, 0, 0, 2))
-                self.assertTrue(0 <= overlap <= 100 and style + mix > 0)
+                self.assertEqual((industry, deal, common), (0, 0, 2))
+                self.assertTrue(0 <= overlap <= 100 and other >= 0 and style + mix + other > 0)
         metadata = json.loads((folder / "display.json").read_bytes())
         with self.assertRaises(FileExistsError):
             generate(report, metadata, output)

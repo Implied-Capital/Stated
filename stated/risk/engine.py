@@ -263,7 +263,6 @@ class Sigma:
         if self.R is None:
             own = (W * W) @ self.d
         elif len(W) < 8:
-            from scipy import sparse
             own = np.einsum("np,pn->p", self._cov() @ W.T, W)
         else:
             if self._Sd is None:
