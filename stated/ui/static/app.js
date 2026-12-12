@@ -860,6 +860,41 @@ function renderRisk() {
   if (a) select("Security", names, a, s => { risk.security = s; render(); });
   if (b) select("Compare with", others, b, s => { risk.pair = s; render(); });
   note(f.cutoff + " · " + names.length + " securities · " + f.diagnostics.missing_or_late + " late or missing returns");
+  if (data.portfolio_risk) {
+    const rows = [];
+    const levels = Object.values(data.portfolio_risk.baseline).find(r => r?.loss_probabilities)?.loss_probabilities;
+    const threshold = levels && risk.threshold in levels ? risk.threshold : "5";
+    if (levels) select("Loss threshold (%)", Object.keys(levels), threshold, value => {
+      risk.threshold = value;
+      render();
+    });
+    let calibrated = false;
+    let monthly = false;
+    for (const [book, weights] of Object.entries(report.portfolios)) {
+      for (const model of ["baseline", "candidate"]) {
+        const r = data.portfolio_risk[model][book];
+        const probability = r?.loss_probabilities?.[threshold] ?? r?.above_5pct;
+        if (r?.calibrated) calibrated = true;
+        if (r?.monthly_weight) monthly = true;
+        const name = el("span", { text: book, title: Object.entries(weights).map(([s, w]) => s + " " + pct(w)).join(", ") });
+        rows.push([name, model, ...(r ? [fmt(r.variance), pct(r.scale), pct(r.var_es["95"][0]),
+          pct(r.var_es["99"][0]), pct(r.var_es["99"][1]), probability < .000005 ? "<0.001%" : pct(probability),
+          r.fitted ? r.observations + (r.calibrated ? " / " + r.calibrated : "") : "Prior only"] : ["—", "—", "—", "—", "—", "—", "Unavailable"])]);
+      }
+    }
+    node.append(el("h2", { text: "Portfolio losses · " + plural(Number(horizon), "trading day") }),
+      trialTable(["Portfolio", "Model", "Variance", "Reference σ", "95% VaR", "99% VaR", "99% ES", "P(loss > " + threshold + "%)", "Fit / rank windows"], rows));
+    note("Experimental · 99% VaR is the loss threshold for the worst 1% of outcomes. Expected shortfall (ES) averages those losses.");
+    note("Fixed weights, additive returns. Variance is the original covariance forecast in squared returns. " +
+      "Reference σ adjusts for recent shocks. Prior only uses a symmetric t with 6 degrees of freedom." +
+      (horizon === "21" ? " The fit windows overlap." : ""));
+    if (calibrated) {
+      note("The second count shows past forecasts used to calibrate tail probabilities after market and portfolio moves.");
+    }
+    if (monthly) {
+      note("The 21-day fit blends past portfolio losses with a volatility forecast that reacts more strongly to market declines. The adjustment depends on the portfolio’s signed market exposure.");
+    }
+  }
   if (a) {
     const variance = riskCovariance(f, a, a), vol = Math.sqrt(variance);
     const stats = [["Baseline volatility", pct(Math.sqrt(riskCovariance(data.baseline, a, a)))],
@@ -917,6 +952,39 @@ function renderRisk() {
         return [name, diff.paired, score.candidate.excluded, fmt(diff.mean_diff), fmt(diff.se),
           fmt(score.baseline.calibration_pooled) + " → " + fmt(score.candidate.calibration_pooled)];
       })));
+    if (scores.portfolios?.tails) {
+      const checks = stress => trialTable(
+        ["Portfolio", "Model", "Matched", "Prior", "Calibrated", "Breaches", "Rate", "Excess ratio", "E-value", "Quantile loss", "5% Brier"],
+        scores.portfolios.tails.map(row => {
+          const r = stress ? row.stress : row;
+          return [row.book, row.model, r.paired, r.prior, r.calibrated, r.breaches,
+            r.paired ? pct(r.breaches / r.paired) : "—", fmt(r.excess_ratio), fmt(r.underestimation_e), fmt(r.pinball), fmt(r.brier)];
+        }));
+      node.append(el("h2", { text: "Portfolio loss checks" }), checks(false));
+      note("Target breach rate 1%. Lower quantile loss and Brier score are better. The Brier score checks the chance of losing more than 5%.");
+      if (scores.portfolios.tails[0]?.stress) {
+        note("The excess ratio compares total losses beyond 99% VaR with the amount implied by ES. Above 1 means the model underestimated the excess.");
+        if ("underestimation_e" in scores.portfolios.tails[0]) {
+          note("High e-values flag repeated or severe losses beyond VaR. A value of 20 is a 5% warning for a single preselected test. " +
+            "Retrospective choices and scanning rows invalidate that guarantee. Low values cannot establish accuracy.");
+        }
+        node.append(el("h2", { text: "After market selloffs" }), checks(true));
+        note("Same checks on closes when the past five market moves, scaled by their prior baseline volatility, sum to a loss above 1.5 × √5.");
+      }
+      if (scores.portfolios.tails[0]?.overlap) {
+        const rows = scores.portfolios.tails.map(({ book, model, overlap }) => {
+          const { groups, largest, offsets, min_rate, max_rate } = overlap;
+          return [book, model, groups, largest ? largest.first + " → " + largest.last : "—",
+            largest?.breaches, largest ? pct(largest.share) : "—",
+            offsets ? pct(min_rate) + " – " + pct(max_rate) : "—"];
+        });
+        node.append(el("h2", { text: "Do breaches cluster in time?" }),
+          trialTable(["Portfolio", "Model", "Clusters", "Largest by excess loss", "Breaches in cluster", "Share of excess", "Rate range"], rows));
+        note("Across all closes, overlapping 21-day breaches form a cluster. Dates span the realized returns. Share of excess is the cluster’s fraction of all loss beyond VaR.");
+        note("Rate range shows how often losses exceeded VaR when scoring every 21st close, varying the start date. It is not a confidence interval.");
+      }
+      note("Few independent extreme losses can make comparisons unreliable, especially with overlapping 21-day returns.");
+    }
   }
   node.append(el("details", { class: "earlier" }, [el("summary", { text: "Settings, diagnostics and scores" }),
     el("pre", { class: "scroll", text: JSON.stringify({ report, settings: f.settings, diagnostics: f.diagnostics }, null, 2) })]));

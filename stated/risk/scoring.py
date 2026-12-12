@@ -51,7 +51,129 @@ def _score(a, b, realized, rules, horizon):
             "candidate_minus_baseline": clean(diebold_mariano(right, left, lags)), "lags": lags}
 
 
-def compare(baseline, candidate, sessions, rules: Evaluation, *, portfolios=None):
+def _market_losses(sessions, closes):
+    """Timely equal-weight loss on the preceding membership, with at least 80% coverage."""
+    broad = np.full(len(sessions), np.nan)
+    for t in range(1, len(sessions)):
+        names = sessions[t-1].securities
+        observed = []
+        for name in names:
+            r, at = sessions[t].returns.get(name, (None, None))
+            if r is not None and _stamp(at)[1] == closes[t]:
+                if isinstance(r, bool) or not math.isfinite(r):
+                    raise ValueError(f"invalid return for {name}")
+                observed.append(r)
+        if observed and len(observed) >= .8 * len(names):
+            broad[t] = -np.mean(observed)
+    return broad
+
+
+def _selloffs(sessions, closes, baseline):
+    # Both models face exactly the same stress dates, known at the forecast close.
+    losses = _market_losses(sessions, closes)
+    shocks = np.full_like(losses, np.nan)
+    for i in np.flatnonzero(np.isfinite(losses)):
+        f = baseline.get((closes[i-1], 1))
+        if f is None or set(f.securities) != set(sessions[i-1].securities):
+            continue
+        pos = {s: j for j, s in enumerate(f.securities)}
+        v = _variance(f, pos, dict.fromkeys(pos, 1 / len(pos)))
+        if math.isfinite(v) and v > 0:
+            shocks[i] = losses[i] / math.sqrt(v)
+    return np.convolve(shocks, np.ones(5))[:len(shocks)] > 1.5 * math.sqrt(5)
+
+
+def _underestimation_e(observations, horizon):
+    """Fixed-endpoint e-value for understated breach frequency or excess loss."""
+    if not observations:
+        return None
+    # At the null each signal has conditional expectation at most one.
+    # A bet b on a breach corresponds to a .01 + .99*b alternative rate.
+    stakes = np.array([.0025, .01, .04])
+    days, hits, excess = np.asarray(observations).T
+    signals = np.column_stack((100 * hits, excess))
+    increments = np.log1p((signals[:, :, None] - 1) * stakes)
+    # Only multiply over disjoint windows. Preserve calendar offsets even
+    # on sparse stress dates. Empty paths keep their initial value of one.
+    capital = np.zeros((horizon, 2, len(stakes)))
+    np.add.at(capital, days.astype(int) % horizon, increments)
+    log_mean = np.logaddexp.reduce(capital.ravel()) - math.log(capital.size)
+    return math.exp(min(log_mean, math.log(1e100)))
+
+
+def _overlap_checks(windows, horizon, closes):
+    """Summarize intersecting breach windows and all disjoint calendar offsets."""
+    groups = []
+    count = [0] * horizon
+    hits = [0] * horizon
+    total = 0.
+    for i, amount in windows:
+        count[i % horizon] += 1
+        if amount <= 0:
+            continue
+        hits[i % horizon] += 1
+        total += amount
+        # The loss window is (i, i+h]. A gap of exactly h starts a new group.
+        if not groups or groups[-1]["end"] <= i:
+            groups.append(dict(start=i+1, end=i+horizon, breaches=1, excess=amount))
+        else:
+            groups[-1]["end"] = i+horizon
+            groups[-1]["breaches"] += 1
+            groups[-1]["excess"] += amount
+    largest = None
+    if groups:
+        group = max(groups, key=lambda g: g["excess"])
+        largest = dict(first=str(closes[group["start"]].date()), last=str(closes[group["end"]].date()),
+                       breaches=group["breaches"], share=group["excess"]/total)
+    rates = [b / n for b, n in zip(hits, count) if n]
+    return dict(groups=len(groups), largest=largest, offsets=len(rates),
+                min_rate=min(rates, default=None), max_rate=max(rates, default=None))
+
+
+def _loss_checks(pairs, horizon, closes=None):
+    hits = prior = calibrated = 0
+    pinball = brier = excess = expected = 0.
+    observations = []
+    windows = []
+    for i, forecast, loss in pairs:
+        if not math.isfinite(loss):
+            # Dropping a missing outcome can select on the loss itself.
+            # Use the smallest possible evidence against the forecast.
+            observations.append((i, 0., 0.))
+            continue
+        q, es = forecast.tail(.99)
+        prior += not forecast.fitted
+        calibrated += bool(forecast.calibrated)
+        hits += loss > q
+        pinball += (.99 if loss > q else -.01) * (loss - q)
+        brier += (forecast.probability(.05) - (loss > .05)) ** 2
+        amount = max(0., loss - q)
+        windows.append((i, amount))
+        excess += amount
+        expected += .01 * (es - q)
+        observations.append((i, loss > q, amount / (.01 * (es - q))))
+    n = len(windows)
+    return dict(paired=n, prior=prior, calibrated=calibrated, breaches=hits,
+                pinball=pinball/n if n else None, brier=brier/n if n else None,
+                excess_ratio=excess/expected if expected > 0 else None, missing=len(pairs)-n,
+                underestimation_e=_underestimation_e(observations, horizon),
+                overlap=_overlap_checks(windows, horizon, closes) if closes and horizon > 1 else None)
+
+
+def _tail_scores(tails, books, starts, horizon, returns, selloffs, closes):
+    rows = []
+    for j, book in enumerate(books):
+        scheduled = [(i, -float(r)) for i, r in zip(starts, returns[:, j])
+                     if all(paths[book][horizon][i] is not None for paths in tails.values())]
+        for model, paths in tails.items():
+            pairs = [(i, paths[book][horizon][i], loss) for i, loss in scheduled]
+            stress = [pair for pair in pairs if selloffs[pair[0]]]
+            rows.append(dict(book=book, model=model, **_loss_checks(pairs, horizon, closes),
+                             stress=_loss_checks(stress, horizon)))
+    return rows
+
+
+def compare(baseline, candidate, sessions, rules: Evaluation, *, portfolios=None, tails=None):
     """QLIKE on individual listings and optionally fixed, caller-supplied portfolios."""
     first = _day(rules.first_close, "first close")
     last = _day(rules.last_outcome, "last outcome")
@@ -72,6 +194,8 @@ def compare(baseline, candidate, sessions, rules: Evaluation, *, portfolios=None
             if not weights or any(not math.isfinite(w) or w == 0 for w in weights.values()):
                 raise ValueError(f"give finite nonzero position weights for {name}")
         families["portfolios"] = portfolios
+        if tails:
+            selloffs = _selloffs(sessions, closes, left)
     results = {"evaluation": asdict(rules), "portfolios": portfolios or {}}
     for horizon in (1, 21):
         starts = positions[:-horizon]
@@ -105,5 +229,7 @@ def compare(baseline, candidate, sessions, rules: Evaluation, *, portfolios=None
                                                   sum(w * moves[s] for s, w in weights.items()))
             scores[family] = _score(*sample, rules, horizon) | {"missing_forecasts": missing_forecasts,
                                                                "scheduled": len(starts), "universe": len(books)}
+            if family == "portfolios" and tails:
+                scores[family]["tails"] = _tail_scores(tails, books, starts, horizon, sample[2], selloffs, closes)
         results[str(horizon)] = scores
     return results

@@ -137,6 +137,8 @@ svg.series .null { text-anchor: middle; font-size: 11px; }
 .flow .part b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .flow .part.rest .name, .flow .part.rest b { font-weight: 400; font-size: 12px; }
 
+#main:has(.risk-controls) > :is(#nav, #view, #status) { width: min(1040px, 100% - 48px); }
 .risk-controls { display: flex; flex-wrap: wrap; gap: 16px; }
+.risk-controls ~ .scroll td { font-variant-numeric: tabular-nums; }
 .risk-controls label { display: grid; gap: 5px; color: var(--mute); font-size: 13px; }
 .risk-controls select { height: 34px; padding: 0 10px; max-width: 280px; color: var(--ink); background: white; border: 1px solid var(--line); }

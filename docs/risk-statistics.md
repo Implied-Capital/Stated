@@ -368,6 +368,166 @@ of days with matches. It is unavailable for fewer than ten days or as many
 lags as observations. Check coverage and dispersion before interpreting a
 difference, especially for sparse families and overlapping outcomes.
 
+## Portfolio losses
+
+Install the risk extra. Pass fixed books to `reports.save` for the local Risk view
+or read a loss distribution for each close in Python.
+
+```python
+from stated.risk.tails import portfolio_risk
+
+books = {"spread": {"A": 0.5, "B": -0.5}}
+paths = portfolio_risk(panel.forecasts(), panel.sessions, books)
+loss = paths["spread"][1][-1]  # last close, next session. Use 21 for the longer horizon.
+if loss is not None:
+    var, expected_shortfall = loss.tail(.99)
+    print(var, expected_shortfall, loss.probability(.05), loss.fitted)
+```
+
+Loss is the negative of the fixed-weight additive return. A 99% VaR of 0.02
+means the model assigns a 1% chance to losing more than 2% of the capital
+base used for the weights. Expected shortfall averages the worst 1%.
+Shorts retain their signs. Missing positions or invalid variance give no estimate.
+
+Each horizon uses its own covariance forecast, including peer correlations.
+`variance` retains that portfolio variance. `scale` is the reference standard
+deviation of a zero-mean [skewed Student t](https://users.ssc.wisc.edu/~behansen/papers/ier_94.pdf).
+The fit uses past portfolio losses divided by their preceding forecast volatility.
+Recent volatility surprises, selloffs in the holdings and how much positions
+moved together during declines adjust the scale. This models stress separately
+for each book. It cannot give joint loss probabilities across books.
+
+Every 126 sessions, fit up to 3,780 completed windows using returns known
+at their own closes. Array inputs assume prices available at the close.
+The 21-day fit downweights overlap and adjusts for persistent scale errors
+with a 504-session half-life. Before 252 usable windows or without variation,
+the prior alone applies (symmetric t, six degrees of freedom). The short
+simulated comparison uses this prior throughout.
+
+### How the 21-day forecast handles changing volatility
+
+Starting in 2000, combine the direct estimate with a market projection.
+Pass `monthly_dynamics=False` to `portfolio_risk` to reproduce the direct
+fit. The one-day law and the covariance forecast are unchanged. Use a
+broad equity universe. A narrow selection makes the market proxy less useful.
+
+Compute each book's signed correlation ρ with the equal-weight market using
+the 21-day forecast including peer blocks. For the observed market loss r,
+update daily variance v by 0.0125 L + 0.9025 v + (0.04 + 0.09 I[r > 0]) r².
+L is mean squared loss through the current close, switching to an exponential
+average with gain 1/504 after 504 observations. This asymmetric GARCH recursion
+lets early losses raise variance later in the month. Holding L fixed and
+assuming symmetric standardized daily shocks gives persistence 0.9875.
+Sum the next 21 expected variances by geometric mean reversion. A missing
+market return advances the recursion in expectation and skips that close's
+adjustment. Require 126 timely market observations in the past 504 sessions.
+
+Let B be the average of one and the projected to native market variance
+ratio clipped to [0.25, 4]. Let S be the square root of B times native market
+variance divided by 21 times trailing 504-session mean squared market loss,
+clipped to [0.5, 2]. Set M = B exp(0.19) S^(-0.27) and R = exp(0.07) S^(-0.23).
+Multiply the original book variance by A = ρ² M + (1 − ρ²) R to obtain the
+prior variance. A rising market share affects a hedge differently from a
+long portfolio. For u = ρ √(M/A) use prior loss skew u (0.08 + 0.23 u²).
+Blend log standard deviation and skew with the direct fit, giving the
+prior weight 1,260 / (1,260 + completed fit windows). Retain the book's
+fitted degrees of freedom. `market_correlation` and `monthly_weight` expose
+the original correlation and the prior weight. This is a terminal loss
+approximation. It does not simulate a particular path or identify a crash date.
+
+The [multiperiod VaR literature](https://doi.org/10.1111/joes.12522)
+motivates propagating asymmetric shocks. The numerical prior is an
+experimental estimate from [French US industry returns](https://mba.tuck.dartmouth.edu/pages/Faculty/ken.french/Data_Library/det_12_ind_port.html).
+The recursion rounds a Student-t fit on 1950–1999. The scale corrections
+approximate regressions of forward 21-session sums of squared moves on
+relative volatility using 1927–1999 market and residual forecasts. The skew
+curve summarizes joint market and residual terminal shocks from those years.
+Those historical data are revised. Transfer to other universes is uncertain.
+
+### Calibrating the forecast probabilities
+
+After 504 usable *fitted forecasts* have matured, learn where subsequent
+losses fell in those forecasts. Each probability rank uses the law issued
+at its original close. A regularized multinomial model adjusts the odds of
+large gains and losses using signed portfolio shocks, equal-weight market
+moves, recent shock sizes and, for one day, Friday closes. Market moves
+require timely returns for at least 80% of the prior universe. A missing
+market signal receives a neutral value. Refit every 126 closes, discounting
+21-day overlap as in the reference fit.
+
+Every 21 closes, weight the correction by its past predictive performance.
+Use the [censored log score](https://doi.org/10.1016/j.jeconom.2011.04.001)
+with the middle 80% grouped together, a 756-session half-life and a
+Beta(1.5, 2.5) prior on the weight. Only outcomes already realized enter
+this step. The same convex mixture determines all thresholds, VaR and ES.
+ES integrates the skew-t within each probability interval, including
+fractional intervals. The correction can move probability between gains
+and losses. Its final law need not have the reference mean or volatility.
+Use `loss.calibrated` for the fit count and `loss.calibration_weight` for
+the mixture weight. Exported bin edges use exceedance probability, starting
+with the largest losses. No return forecast is an input or an output.
+The Risk view can switch the probability column among losses above 1%,
+2%, 3%, 5%, 10% and 20%. Python accepts any finite threshold.
+
+Treat extreme probabilities as experimental extrapolations. Even 252 overlapping
+21-day windows contain very few independent losses. The held-out checks include
+prior forecasts and use final observations. Quantile loss penalizes both overly
+wide and overly narrow thresholds. The Brier score averages squared probability
+errors for losses above 5%. Lower scores are better on the same sample.
+
+The excess ratio compares total losses beyond each forecast's 99% VaR to
+the sum of 0.01 × (ES − VaR). A ratio of two means twice the predicted
+excess loss. This checks frequency and severity together. Zero breaches
+give zero excess even when the forecast is accurate in expectation.
+Compare both models on all matched dates and again after selloffs.
+For each of five sessions through the forecast close, divide the timely
+equal-weight market loss by the preceding baseline forecast volatility
+of the full prior universe. Require all five estimates and a sum above
+1.5 × √5. A late return may count as an outcome but cannot define a selloff.
+The selloff cutoff labels an evaluation subset and never switches the model.
+
+For each 21-session book, Risk also groups breaches whose realized return
+windows overlap, joining chains of overlaps. It reports the largest group
+by total excess loss, including its share of the entire period's excess.
+Its dates run from the first realized return through the final outcome.
+A single shock can create many breaches. A cluster can also contain more
+than one shock. These groups do not count independent events.
+
+The rate range scores every 21st forecast close, starting separately at
+each of the 21 offsets. Missing outcomes leave gaps in that calendar.
+The range covers offsets with at least one matched outcome. It describes
+sensitivity to the starting date, with no confidence guarantee.
+
+### Evidence of underestimated losses
+
+For a fixed book, evaluation period, horizon and subset of closes, the
+[e-backtest](https://sas.uwaterloo.ca/~wang/papers/2025Wang-Wang-Ziegel-MS.pdf)
+checks two conditional bounds together. The probability of exceeding VaR is
+at most 1%, and expected loss in excess of that threshold is at most
+0.01 × (ES − VaR). The second bound concerns the pair of forecasts.
+It does not isolate a mistake in ES.
+
+Use two signals X, the breach indicator times 100 and positive excess loss
+divided by its forecast amount. Each has conditional expectation at most
+one under these bounds. For each signal and stake b in 0.0025, 0.01 and
+0.04, multiply 1 + b(X − 1) across nonoverlapping windows. The stakes
+represent modest to large departures, equivalent for breaches to rates
+of about 1.25%, 2% and 5%. Average the products over signals, stakes and
+all horizon offsets. Keep the original session indices even when examining
+only selloffs. An empty offset contributes one. For an issued pair with
+a missing outcome use zero for both signals, the most conservative values.
+The other scores omit missing outcomes. Computation uses logs and caps the
+reported e-value at 10¹⁰⁰.
+
+This average has expectation at most one for a fixed endpoint under the
+conditional bounds, including conditional on the preceding realized history.
+No independence across offsets is needed. By Markov's inequality, a value of
+20 or more has probability at most 5% for one prespecified comparison.
+This guarantee requires honest prospective selection, including the book,
+model, endpoints and subset. Do not apply it to the largest value after
+scanning rows or changing the endpoint. A low value may reflect very little
+data. It gives no assurance against overestimating risk.
+
 ## Save a local comparison
 
 ```python
@@ -513,3 +673,67 @@ This is a shared movement with no economic label. Own risk is still the
 diagonal variance left to each security. Successive directions may represent
 different movements, especially when two principal components are close.
 Sign alignment cannot make their economic meaning stable.
+
+## Experimental joint losses from option quotes
+
+Use this Python-only forecast for research. The regular portfolio report
+keeps its calibrated marginal forecasts. The experiment changes both
+marginal distributions and dependence. It has not established reliable
+calibration of extreme monthly losses.
+
+```python
+from stated.risk.option_tails import Strip, option_risk
+
+# Synthetic inputs for two Forecast objects at the same close.
+front = Strip(daily.close, 6, .0012, .0010, .28)
+back = Strip(daily.close, 21, .0041, .0034, .42)
+model = option_risk(daily, monthly, 21, {"A": .6, "B": .4}, front, back)
+q, es = model.loss({"A": .5, "B": .5}).tail(.99)
+both = model.joint_probability({"A": 1.}, .10, {"B": 1.}, .10)
+```
+
+Supply a long-only benchmark proxy and forecasts in identical listing
+order, without the covariance option overlay. This calculation materializes
+both covariance matrices. Each strip takes the observation timestamp,
+remaining trading sessions, total strip variance, total at-the-money
+variance and optional skew. Use squared fractional returns to expiry.
+Positive skew here means higher implied volatility for puts. Use the log
+put/call IV ratio about one at-the-money standard deviation either side of
+the forward. Use actual quote timestamps on the closing UTC date. The
+near strip covers 3–10 sessions and the far strip 15–24. Optional
+`stocks={listing: strip}` accepts 3–11 sessions. Without a far strip the
+one-day model uses only the individual skew. Missing skews default to zero.
+
+Project the covariance Σ onto the benchmark weights a with loading
+b = Σa / √(a′Σa). Each state combines a market loss along b with residual
+covariance Σ − bb′. A shared normal shock shifts the conditional market
+loss and changes the variance of both components. Diagonal scaling of
+the residual covariance retains hedge signs and peer structure. A
+standardized multivariate t with seven degrees of freedom supplies the
+remaining shocks. Integrate over 15 normal quadrature nodes. Compute
+quantiles and ES from the whole mixture. Joint exceedance uses the
+conditional t distribution in each state.
+
+The benchmark variance signal is the geometric mean of the two implied
+variance rates with a 15% discount. Shrink its ratio to native variance
+halfway toward one in log space. The strip premium over at-the-money
+variance informs uncertainty in log variance. The skew influences the
+direction of the market shock. Individual updates subtract the implied
+market adjustment interpolated to the stock tenor and attenuate the
+remainder for partial horizon coverage. These are research assumptions.
+[Schindelhauer and Zhou](https://www.dnb.nl/publicaties/publicaties-onderzoek/working-paper-2018/value-at-risk-prediction-using-option-implied-risk-measures/)
+motivate testing option information. Their results do not establish these
+coefficients or a universal mapping from option prices to probabilities.
+
+For a 21-session forecast, pass `history=History(known, losses, residual,
+multiplier)` from the same module to pool equally with historical shocks.
+Supply at least 2,000 paired, completed windows. Divide each market loss
+by its opening projected market standard deviation. Pair it with the mean
+across names of summed squared daily market residuals divided by opening
+projected residual variance. Use the common variance multiplier from
+`monthly.variance_multipliers` at the current close. The caller must
+construct these series point in time and timestamp the latest input.
+The model centers market shocks and retains their within-bin variance
+and associated residual energy in 20 bins with finer tails. Overlapping
+observations share shocks. The [Bank of England study of filtered historical simulation](https://www.bankofengland.co.uk/-/media/boe/files/working-paper/2015/filtered-historical-simulation-value-at-risk-models-and-their-competitors.pdf)
+gives background on scaling historical returns by forecast volatility.
