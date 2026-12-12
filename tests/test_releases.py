@@ -11,6 +11,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from stated import LayerWriter, RecordStore
 from stated.cli import main
+from stated.demo import EXAMPLE
 from stated.features import derive
 from stated.map_release import build
 from stated.pull import pull
@@ -170,6 +171,87 @@ class MapReleaseTests(unittest.TestCase):
         store = self.enterContext(RecordStore(path))
         store.start_own_layer()
         return store
+
+    def skyworks(self, *, wrong_company=False):
+        """Stand in for the complete filings with text padded to the original byte positions."""
+        example = json.loads(EXAMPLE.read_bytes())
+        bodies, entries = {}, {}
+        for doc in example["documents"].values():
+            source = doc["original_id"]
+            body = bodies.setdefault(source, bytearray())
+            start, end = doc["original_start_byte"], doc["original_end_byte"]
+            body.extend(b" " * max(0, end - len(body)))
+            body[start:end] = doc["excerpt"].encode()
+            entries[source] = doc
+        for doc in example["documents"].values():
+            doc["original_sha256"] = sha256(bodies[doc["original_id"]]).hexdigest()
+        for path in (self.catalog, self.base):
+            writer = LayerWriter(path.with_suffix(".new"), name="base", version="1", author_id="test",
+                                 catalog=path == self.catalog)
+            with RecordStore(self.base, read_only=True) as original:
+                for entity in original.list_records(kind="Entity").records:
+                    writer.entity(entity.id, entity.text, entity.attributes)
+                    for source in original.sources_about(entity.id).records:
+                        writer.source(source.id, source.text, original.read_source_text(source.id),
+                                      attributes=source.attributes, about=[entity.id])
+            for cik, (identity, name) in example["companies"].items():
+                code = "0000000011" if wrong_company and cik == "0000320193" else cik
+                writer.entity(identity, name, {"cik": code})
+            for source, doc in entries.items():
+                attrs = {key: doc[key] for key in ("form", "published", "accession", "url")}
+                writer.source(source, "Filing", bodies[source].decode(), attributes=attrs | {"cik": example["subject"]},
+                              about=[example["companies"][example["subject"]][0]])
+            writer.seal()
+            path.with_suffix(".new").replace(path)
+        self.example = self.folder / "example.json"
+        self.example.write_text(json.dumps(example))
+        self.enterContext(patch("stated.demo.EXAMPLE", self.example))
+        return example
+
+    def test_map_with_curated_disclosures_over_original_sources(self):
+        example = self.skyworks()
+        manifest = build(self.base, self.output, self.batches, skyworks=True)
+        last = manifest["versions"][-1]
+        self.assertEqual(last["coverage"]["reading_dates"]["proposed_acquisitions"], ["2025-10-28", "2026-06-12"])
+        self.assertEqual(last["coverage"]["sha256"], sha256(self.example.read_bytes()).hexdigest())
+        self.assertIn("--skyworks", (self.output / "BUILD.md").read_text())
+        fresh = self.reader("fresh.sqlite")
+        fresh.attach_layer(self.output / "map.sqlite")
+        reader = self.reader("reader.sqlite")
+        reader.attach_layer(self.output / "map-1.sqlite")
+        result = pull(reader, "https://local.test/",
+                      open_url=lambda request, timeout: (self.output / request.selector.lstrip("/")).open("rb"))
+        self.assertEqual(len(result.applied), 2)
+        for feature in (GROWTH, MIX, *example["features"]):
+            self.assertEqual(reader.feature_values(feature), fresh.feature_values(feature))
+        company = example["companies"][example["subject"]][0]
+        with RecordStore(self.folder / "reader.sqlite", as_of="2025-10-27", read_only=True) as before:
+            self.assertEqual(before.relationships(company), ())
+        with RecordStore(self.folder / "reader.sqlite", as_of="2026-07-09", read_only=True) as after:
+            customer, = after.relationships(company, kind="customer")
+            source = example["documents"]["annual"]
+            citation, = customer.citations
+            self.assertEqual(citation, {"source_id": source["original_id"], "quote": source["excerpt"],
+                                        "start_byte": source["original_start_byte"], "end_byte": source["original_end_byte"]})
+            self.assertEqual(customer.value, 0.67)
+            deal, = after.relationships(company, kind="acquisition_target")
+            self.assertEqual(deal.other, "Qorvo, Inc.")
+
+    def test_bad_example_text_or_hash_discards_even_the_first_batch(self):
+        example = self.skyworks()
+        for field, value, message in (("original_sha256", "0" * 64, "hash"), ("excerpt", "incorrect", "excerpt")):
+            changed = json.loads(json.dumps(example))
+            changed["documents"]["annual"][field] = value
+            self.example.write_text(json.dumps(changed))
+            with self.assertRaisesRegex(ValueError, message):
+                build(self.base, self.output, self.batches, skyworks=True)
+            self.assertFalse(self.output.exists())
+
+    def test_counterparty_cik_must_match_even_if_name_and_id_agree(self):
+        self.skyworks(wrong_company=True)
+        with self.assertRaisesRegex(ValueError, "wrong base company"):
+            build(self.base, self.output, self.batches, skyworks=True)
+        self.assertFalse(self.output.exists())
 
     def test_incremental_and_fresh_map_agree_over_a_catalog_and_keep_a_personal_formula(self):
         manifest = build(self.base, self.output, self.batches)

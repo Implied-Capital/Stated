@@ -4,13 +4,14 @@ import argparse
 from contextlib import closing
 from dataclasses import replace
 import gzip
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 import json
 from pathlib import Path
 import shutil
 import sqlite3
 from tempfile import TemporaryDirectory
 
+from . import demo
 from .layers import _seal, _snapshot
 from .store import RecordStore
 
@@ -45,6 +46,9 @@ def _instructions(manifest):
     batches = []
     for entry in manifest["versions"]:
         coverage = entry["coverage"]
+        if coverage.get("curated"):
+            batches.append("--skyworks")
+            continue
         selection = ":" + coverage["cik"] if coverage["cik"] else ""
         batches.append(coverage["feature"] + selection)
     return f"""# Local map candidate
@@ -55,6 +59,8 @@ The build used base version {manifest['base']['version']}. See versions.json for
 coverage, byte counts and SHA-256 hashes. Keep the matching releases locally under their
 feature names, including release.json, definition.json, members.json and the selected
 companies/<CIK>.json files or values.parquet for a whole family.
+If --skyworks is present, use the matching bundled stated/skyworks.json.
+Its customer and deal readings are curated examples for one company.
 
 Rebuild with a clean copy of the corresponding base and a new output directory.
 Database write times and file hashes can differ between builds.
@@ -69,15 +75,51 @@ The map holds cited excerpts. Reading the full text requires the base or its ser
 """
 
 
-def _assemble(store, folder, batches):
+def _skyworks(store):
+    """Bind each excerpt to the original document in this base before writing any of the example."""
+    data = demo.EXAMPLE.read_bytes()
+    example = json.loads(data)
+    for cik, (identity, _) in example["companies"].items():
+        entity = store.read(identity)
+        if entity.kind != "Entity" or entity.attributes.get("cik") != cik:
+            raise ValueError(f"wrong base company for CIK {cik}")
+    citations = {}
+    for name, doc in example["documents"].items():
+        identity = doc["original_id"]
+        source = store.read(identity)
+        if (source.kind != "Source" or source.attributes.get("cik") != example["subject"]
+                or any(source.attributes.get(k) != doc[k] for k in ("accession", "url", "published", "form"))
+                or store.source_fingerprint(identity)[0] != doc["original_sha256"]):
+            raise ValueError(f"wrong base filing or text hash for {identity}")
+        start, end = doc["original_start_byte"], doc["original_end_byte"]
+        if store.read_source_text(identity, start_byte=start, end_byte=end) != doc["excerpt"]:
+            raise ValueError(f"wrong excerpt at byte {start} in {identity}")
+        citations[name] = {"source_id": identity, "start_byte": start, "end_byte": end}
+    demo._readings(store, example, citations)
+    dates = {key: [] for key in example["features"]}
+    for row in example["readings"]:
+        dates[row["feature"]].append(max(example["documents"][name]["published"][:10] for name in row["evidence"]))
+    return {"curated": True, "cik": example["subject"], "source": "stated/skyworks.json",
+            "sha256": sha256(data).hexdigest(), "attribution": example["attribution"],
+            "companies": 1, "values": len(example["readings"]), "reading_dates": dates}
+
+
+def _load(store, batches, skyworks):
+    for directory, cik in batches:
+        counts = store.import_release(directory, cik=cik)
+        if counts["unchanged"] or not counts["added"]:
+            raise ValueError("a release batch is empty or overlaps an earlier batch")
+        yield counts | {"cik": cik, "source": f"https://data.statedlabs.com/features/{counts['feature']}/"}
+    if skyworks:
+        yield _skyworks(store)
+
+
+def _assemble(store, folder, batches, skyworks):
     own, base = store.layers()
     key = store._db.execute("SELECT layer_key FROM layers WHERE writable").fetchone()[0]
     versions, previous = [], set()
     (folder / "changes").mkdir()
-    for number, (directory, cik) in enumerate(batches, start=1):
-        counts = store.import_release(directory, cik=cik)
-        if counts["unchanged"] or not counts["added"]:
-            raise ValueError("a release batch is empty or overlaps an earlier batch")
+    for number, coverage in enumerate(_load(store, batches, skyworks), start=1):
         snapshot = _snapshot(store._db, key, exporting=True, base_layer=base.name)
         version = snapshot.digest()
         if not versions:
@@ -92,7 +134,7 @@ def _assemble(store, folder, batches):
                 shutil.copyfileobj(source, packed)
             change.unlink()
             entry = _file(folder, path, exported) | {"follows": versions[-1]["version"]}
-        entry["coverage"] = counts | {"cik": cik, "source": f"https://data.statedlabs.com/features/{counts['feature']}/"}
+        entry["coverage"] = coverage
         versions.append(entry)
         previous = {row["id"] for row in snapshot.records}
     if not versions:
@@ -110,7 +152,7 @@ def _assemble(store, folder, batches):
     return manifest
 
 
-def build(base, destination, batches):
+def build(base, destination, batches, *, skyworks=False):
     """Stage privately. Never modify the input or publish an incomplete directory."""
     destination = Path(destination)
     if destination.exists():
@@ -129,7 +171,7 @@ def build(base, destination, batches):
                     or store._db.execute("SELECT 1 FROM records JOIN layers USING (layer_key) WHERE writable LIMIT 1").fetchone()
                     or store._db.execute("SELECT 1 FROM features LIMIT 1").fetchone()):
                 raise ValueError("start with a sealed base or a clean catalog with an empty map layer")
-            manifest = _assemble(store, folder, batches)
+            manifest = _assemble(store, folder, batches, skyworks)
         folder.rename(destination)
     return manifest
 
@@ -139,12 +181,13 @@ def main():
     parser.add_argument("base", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("batches", nargs="+", metavar="DIRECTORY[:CIK]")
+    parser.add_argument("--skyworks", action="store_true", help="append the curated customer and acquisition readings")
     args = parser.parse_args()
     batches = []
     for batch in args.batches:
         directory, separator, cik = batch.rpartition(":")
         batches.append((directory, cik) if separator else (batch, None))
-    print(json.dumps(build(args.base, args.destination, batches), indent=2))
+    print(json.dumps(build(args.base, args.destination, batches, skyworks=args.skyworks), indent=2))
 
 
 if __name__ == "__main__":
