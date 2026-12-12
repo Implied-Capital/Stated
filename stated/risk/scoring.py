@@ -1,0 +1,104 @@
+"""Compare saved covariance forecasts on identical held-out assets and portfolios."""
+
+from dataclasses import asdict, dataclass
+import math
+import numpy as np
+
+from ..features import _day
+from ..table_features import _stamp
+from .stats import diebold_mariano, family_summary, qlike
+
+
+@dataclass(frozen=True)
+class Evaluation:
+    first_close: str
+    last_outcome: str
+    min_obs: int = 60
+    lags: int = 5
+
+
+def _index(forecasts):
+    result = {}
+    for forecast in forecasts:
+        key = (_stamp(forecast.close)[1], forecast.horizon)
+        if key in result or key[0] is None or forecast.horizon not in (1, 21):
+            raise ValueError("expected one forecast per close and horizon")
+        result[key] = forecast
+    return result
+
+
+def _variance(forecast, positions, portfolio):
+    indices = [positions[name] for name in portfolio]
+    weights = np.array(list(portfolio.values()))
+    beta = weights @ forecast.exposures[indices]
+    return float(beta @ forecast.factor_covariance @ beta + weights ** 2 @ forecast.specific_variance[indices])
+
+
+def _score(a, b, realized, rules, horizon):
+    lags = max(horizon - 1, rules.lags)
+    left, right = qlike(a, realized), qlike(b, realized)
+    valid = np.isfinite(left) & np.isfinite(right)
+    matched = np.where(valid, realized, np.nan)
+    def clean(data):
+        return {key: value if math.isfinite(value) else None for key, value in data.items()}
+    return {"baseline": clean(family_summary(a, matched, rules.min_obs)),
+            "candidate": clean(family_summary(b, matched, rules.min_obs)),
+            "candidate_minus_baseline": clean(diebold_mariano(right, left, lags)), "lags": lags}
+
+
+def compare(baseline, candidate, sessions, rules: Evaluation, *, portfolios=None):
+    """QLIKE on individual listings and optionally fixed, caller-supplied portfolios."""
+    first = _day(rules.first_close, "first close")
+    last = _day(rules.last_outcome, "last outcome")
+    if (last <= first or type(rules.lags) is not int or rules.lags < 0
+            or type(rules.min_obs) is not int or rules.min_obs < 1):
+        raise ValueError("choose an ordered window, positive minimum count and nonnegative lag count")
+    left, right = _index(baseline), _index(candidate)
+    sessions = list(sessions)
+    closes = [_stamp(session.close)[1] for session in sessions]
+    if any(moment is None for moment in closes) or any(a.date() >= b.date() for a, b in zip(closes, closes[1:])):
+        raise ValueError("supply trading closes in order")
+    positions = [i for i, close in enumerate(closes) if first <= str(close.date()) <= last]
+    if not positions or str(closes[positions[0]].date()) != first or str(closes[positions[-1]].date()) != last:
+        raise ValueError("both endpoints must be trading dates")
+    families = {"securities": {s: {s: 1.0} for i in positions[:-1] for s in sessions[i].securities}}
+    if portfolios:
+        for name, weights in portfolios.items():
+            if not weights or any(not math.isfinite(w) or w == 0 for w in weights.values()):
+                raise ValueError(f"give finite nonzero position weights for {name}")
+        families["portfolios"] = portfolios
+    results = {"evaluation": asdict(rules), "portfolios": portfolios or {}}
+    for horizon in (1, 21):
+        starts = positions[:-horizon]
+        if not starts:
+            results[str(horizon)] = {"unrun": "window_shorter_than_horizon"}
+            continue
+        scores = {}
+        for family, books in families.items():
+            sample = np.full((3, len(starts), len(books)), np.nan)
+            missing_forecasts = 0
+            for row, i in enumerate(starts):
+                key = closes[i], horizon
+                if key not in left or key not in right:
+                    missing_forecasts += 1
+                    continue
+                a, b = left[key], right[key]
+                convention = sessions[i].diagnostics.get("convention")
+                if any(f.diagnostics.get("convention") != convention for f in (a, b)):
+                    raise ValueError("return convention differs across forecasts or outcomes")
+                ia = {s: j for j, s in enumerate(a.securities)}
+                ib = {s: j for j, s in enumerate(b.securities)}
+                common = ia.keys() & ib.keys() & set(sessions[i].securities)
+                moves = {}
+                for name in common:
+                    values = [session.returns.get(name, (None, None))[0] for session in sessions[i+1:i+1+horizon]]
+                    if all(value is not None and math.isfinite(value) for value in values):
+                        moves[name] = sum(values)
+                for column, weights in enumerate(books.values()):
+                    if weights.keys() <= moves.keys():
+                        sample[:, row, column] = (_variance(a, ia, weights), _variance(b, ib, weights),
+                                                  sum(w * moves[s] for s, w in weights.items()))
+            scores[family] = _score(*sample, rules, horizon) | {"missing_forecasts": missing_forecasts,
+                                                               "scheduled": len(starts), "universe": len(books)}
+        results[str(horizon)] = scores
+    return results

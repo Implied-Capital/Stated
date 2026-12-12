@@ -160,3 +160,34 @@ twice its covariance. Specific risk is independent in this model.
 A missing return does not enter the fit and gets no attribution.
 The mapping must refer to the correct interval and convention. The
 function cannot check the dates of bare numbers.
+
+## Paired evaluation
+
+Choose the first forecast close, final outcome date, evaluation families, minimum
+calibration count and lag length before looking at held-out returns. Save both
+forecast sequences first. Supply the complete ordered trading calendar, including
+the last outcome. For example, with two lists of Forecast objects and a Panel:
+
+```python
+from stated.risk.scoring import Evaluation, compare
+rules = Evaluation("2025-01-02", "2025-06-30", min_obs=60, lags=5)
+scores = compare(baseline, candidate, panel.sessions, rules,
+                 portfolios={"spread": {"A": 0.5, "B": -0.5}})
+```
+
+Each family gets separate one- and 21-session QLIKE and calibration results.
+The outcome is the sum of daily fractional returns with fixed position weights,
+without compounding. This matches the model's additive horizon convention.
+Use final observations for scoring, including late reports. Learning still
+uses only timely observations. Missing either forecast, any constituent return
+or either positive variance removes the cell from both scores.
+The excluded count includes listings outside the universe on particular dates.
+A missing forecast is counted once per starting date. A window too short for
+the horizon is marked unrun.
+
+The primary comparison is the daily mean paired loss difference, candidate
+minus baseline, averaged over dates. Negative favors the candidate. The
+Newey–West standard error uses at least horizon minus one lags on the sequence
+of days with matches. It is unavailable for fewer than ten days or as many
+lags as observations. Check coverage and dispersion before interpreting a
+difference, especially for sparse families and overlapping outcomes.
