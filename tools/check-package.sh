@@ -33,7 +33,9 @@ package = distribution("stated")
 assert package.metadata["Description-Content-Type"].startswith("text/markdown")
 assert any("Implied-Capital/Stated" in value for value in package.metadata.get_all("Project-URL"))
 for name in ("LICENSE", "NOTICE"):
-    assert any(item.name == name for item in package.files), name
+    resource = next(item for item in package.files if item.name == name)
+    if name == "NOTICE":
+        assert "Olivier Ledoit and Michael Wolf" in resource.read_text()
 assert sqlite3.sqlite_version_info >= (3, 51, 3)
 with closing(sqlite3.connect(":memory:")) as database:
     database.execute("CREATE VIRTUAL TABLE docs USING fts5(text)")
@@ -73,7 +75,8 @@ for skill in ("answer", "feature-design", "model", "research", "state"):
     assert (SKILLS / f"stated-{skill}" / "SKILL.md").read_text(encoding="utf-8").strip(), skill
 PY
 
-uv pip install "${wheel[0]}[cli,index,evaluation,published]"
+uv pip install "${wheel[0]}[cli,index,evaluation,published,risk]"
 uv pip check
 python -I -c 'import faiss, numpy, pypdf, pyarrow.parquet, scipy, tiktoken'
+python -I -c 'from stated.risk import shrinkage, stats'
 python -m unittest discover -s tests -v

@@ -32,10 +32,19 @@ import numpy as np
 def qis_from_sample(sample: np.ndarray, n: float) -> np.ndarray:
     """The shrunk matrix from a sample second-moment matrix `sample` (p x p) built from n effective
     observations."""
+    sample = np.asarray(sample, dtype=float)
+    if sample.ndim != 2 or not sample.size or sample.shape[0] != sample.shape[1] or not np.isfinite(sample).all():
+        raise ValueError("expected a finite, nonempty square second-moment matrix")
+    if not np.isfinite(n) or round(n) < 1:
+        raise ValueError("at least one effective observation is required")
     p = sample.shape[0]
     n = int(round(n))
     c = p / n
     lam, u = np.linalg.eigh((sample + sample.T) / 2.0)
+    if lam[-1] <= 0 or lam[0] < -1e-10 * lam[-1]:
+        raise ValueError("expected a positive semidefinite sample with nonzero variance")
+    scale = lam[-1]
+    lam = lam / scale
     lam = np.clip(lam, 0.0, None)
     lam[max(1, p - n + 1) - 1:] = np.maximum(lam[max(1, p - n + 1) - 1:], 1e-10 * lam[-1])  # never divide by zero
     h = min(c * c, 1.0 / (c * c)) ** 0.35 / p**0.35
@@ -51,12 +60,17 @@ def qis_from_sample(sample: np.ndarray, n: float) -> np.ndarray:
         delta0 = 1.0 / ((c - 1.0) * inv.mean())
         delta = np.concatenate([np.repeat(delta0, p - n), 1.0 / (inv * amp2)])
     delta = delta * (lam.sum() / delta.sum())          # keep the trace
-    return (u * delta) @ u.T
+    result = ((u * delta) @ u.T) * scale
+    if not np.isfinite(result).all():
+        raise ValueError("nonfinite covariance after shrinkage")
+    return result
 
 
 def qis(Y: np.ndarray, demean: bool = True) -> np.ndarray:
     """The shrunk covariance of the columns of Y (observations in rows)."""
     Y = np.asarray(Y, dtype=float)
+    if Y.ndim != 2 or not Y.shape[1] or len(Y) <= int(demean) or not np.isfinite(Y).all():
+        raise ValueError("expected finite observations in rows with at least one degree of freedom")
     k = 0
     if demean:
         Y = Y - Y.mean(axis=0)

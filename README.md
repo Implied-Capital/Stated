@@ -186,7 +186,7 @@ What exists today:
 
 What is being worked on: a first run of a dynamic-model feature against a static template, quarterly updates as filings land, runs across many companies and years, and measuring how much hindsight still leaks into values.
 
-Where it is going: four parts exist today, the data, search, a read-only Ask and features. Two are not there yet: factors built from features and returns, and a risk model that reads the map. Only dated runs write to the graph, never a conversation, which is what keeps it point in time.
+Data, Search, Ask and Features are available today. **Factors and Risk are previews.** The optional [risk statistics](docs/risk-statistics.md) can estimate a shrunk sample covariance and score supplied forecasts. The integrated map-based forecasting model, factor reports and their validation remain open.
 
 ## Contributing
 
@@ -196,7 +196,7 @@ See [Contributing](CONTRIBUTING.md) for setup and scope, [Security](SECURITY.md)
 python -m unittest discover -s tests -v
 ```
 
-Install `.[cli,index,evaluation,published]` to run the full suite without optional skips. To reproduce the pull-request checks on macOS or Linux, run these from the repository root with Git, Node.js and uv installed:
+Install `.[cli,index,evaluation,published,risk]` to run the full suite without optional skips. To reproduce the pull-request checks on macOS or Linux, run these from the repository root with Git, Node.js and uv installed:
 
 ```bash
 git diff --check origin/main...HEAD
