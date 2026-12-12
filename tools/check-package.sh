@@ -7,9 +7,27 @@ unset VIRTUAL_ENV PYTHONPATH
 uv venv --managed-python --python "${1:-3.12}" "$work/env"
 source "$work/env/bin/activate"
 uv build --python "$VIRTUAL_ENV/bin/python" --out-dir "$work/dist"
-cp -R tests "$work/"
-mkdir -p "$work/docs/examples"
-cp -R docs/examples/tables docs/examples/feature-run docs/examples/risk "$work/docs/examples/"
+# Test the published inputs. Never let a checkout-only fixture hide an incomplete archive.
+python -I - "$work" <<'PYTHON'
+from pathlib import Path
+import sys
+import tarfile
+
+work = Path(sys.argv[1])
+archive, = (work / "dist").glob("*.tar.gz")
+with tarfile.open(archive) as source:
+    members = source.getmembers()
+    prefix, = {Path(m.name).parts[0] for m in members}
+    files = {str(Path(m.name).relative_to(prefix)) for m in members if m.isfile()}
+    expected = {str(path) for path in Path("tests").glob("test_*.py")}
+    assert expected and not expected - files, sorted(expected - files)
+    assert not any(".sqlite" in f or ".context" in f or f.endswith(".parquet") for f in files)
+    source.extractall(work / "source", filter="data")
+root = work / "source" / prefix
+for folder in ("tests", "docs"):
+    (root / folder).rename(work / folder)
+assert not (work / "stated").exists()
+PYTHON
 cd "$work"
 wheel=(dist/*.whl)
 
