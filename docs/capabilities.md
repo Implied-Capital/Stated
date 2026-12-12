@@ -12,7 +12,7 @@ and the full document base are separate.
 | [Ask](../README.md#ask-a-question) | Ask a question locally with a read-only harness or replay a checked response | Your signed-in harness for live answers | Checks quoted text and values. Interpretation and model hindsight need scrutiny. |
 | [Features](features.md) | Define, schedule, run, derive, review and export. Attach a local map. | Dated sources, a harness for live agent readings, optional PyArrow for Parquet | Current graph contents are filtered by date. Historical edits are not reconstructed. |
 | [Factors](factors.md) | Estimate daily exposure returns, inspect controls, shuffled and split samples, save a local trial | NumPy, membership, tradability, calendar, returns and controls or residual returns | No vendor feeds. Independent rereading requires additional readings. |
-| [Risk](risk-statistics.md) | Forecast one and 21 sessions, inspect pairs and attribution, compare saved models | NumPy and the same kind of dated market inputs, optional map readings | No evidence here of outperformance in actual markets. The model estimates risk only. |
+| [Risk](risk-statistics.md) | Forecast one and 21 sessions, inspect pairs and attribution, compare saved models | NumPy, SciPy, pandas and dated market inputs. Optional business mix, earnings, options and deals. | No evidence here of outperformance in actual markets. The model estimates risk only. |
 
 ## Start offline
 
