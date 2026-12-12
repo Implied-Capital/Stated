@@ -75,8 +75,8 @@ for skill in ("answer", "feature-design", "model", "research", "state"):
     assert (SKILLS / f"stated-{skill}" / "SKILL.md").read_text(encoding="utf-8").strip(), skill
 PY
 
-uv pip install "${wheel[0]}[cli,index,evaluation,published,risk]"
+uv pip install "${wheel[0]}[cli,index,evaluation,published,risk,factors]"
 uv pip check
 python -I -c 'import faiss, numpy, pypdf, pyarrow.parquet, scipy, tiktoken'
-python -I -c 'from stated.risk import shrinkage, stats'
+python -I -c 'from stated import factor_fit; from stated.risk import shrinkage, stats'
 python -m unittest discover -s tests -v
