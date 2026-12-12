@@ -221,3 +221,30 @@ In a first trial on five companies at two dates, single readings named the same 
 2. Sets: categories on a number feature, the head's checks, `stated members`, and the Features view opening a head to its members.
 3. The first relationship feature, business mix over a closed list of lines, run by sessions for a few companies, with its matching and its agreement between two runs measured.
 4. The single reading (built), then the same feature across the base's companies as part of the base.
+
+### Acquisition filings
+
+`acquisition_filings` records what a company reported about an acquisition in
+selected 8-Ks and exhibits. Both buyers and targets file reports. An
+agreement, offer, change of terms, termination or completion is an event.
+`none` means the reader found no such event in these passages. It says
+nothing about whether a previous deal is still open. Use
+`proposed_acquisitions` for the separately maintained count of a buyer's
+pending targets.
+
+Each company has one category value for each day read, dated to the latest
+document used. Open a Variable's `events` attribute for every reading,
+including those grouped under `multiple` when the categories differ.
+Each reading gives the filing identifiers, reader, first publication time,
+availability time (`accepted`), and indexes into the Variable's citations.
+The parties and terms are interpretations of the text. A filing can report
+a total price without stating per-share terms. Those fields stay null.
+A closing estimate is never a resolution.
+
+The [base builder](../stated/acquisition_filings.py) accepts checked readings
+in a disposable catalog. It verifies the primary or joint filer, resolves
+terms and timing quotes to the original UTF-8 byte ranges, checks quoted
+numbers, and cites the latest input. Where the reader supplied no terms
+sentence it includes filing context. A repeated or out-of-order day for
+a company stops publication. The builder tests the sealed update against
+that catalog before returning its checksum.

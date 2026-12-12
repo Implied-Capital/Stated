@@ -150,13 +150,25 @@ def digest(db: sqlite3.Connection, key: int) -> str:
     return found.hexdigest()
 
 
-def _snapshot(db: sqlite3.Connection, key: int, *, exporting=False, base_layer=None) -> _Snapshot:
+def _snapshot(db: sqlite3.Connection, key: int, *, exporting=False, base_layer=None, carry_updates=False) -> _Snapshot:
     """Read one layer's rows in a consistent order, with Source text withheld where marked."""
     db.execute("BEGIN")
     try:
         definitions = _definitions(db, key)
-        dependencies = references(db, key, exporting=exporting, base_layer=base_layer)
-        records = db.execute(
+        # An additive change to the base can update a value the reader already holds.
+        # Carry that one predecessor verbatim so older readers can resolve the link.
+        prior = []
+        if carry_updates:
+            if not exporting or base_layer != "base":
+                raise ValueError("only a base change can carry earlier values")
+            prior = db.execute(
+                """SELECT id, kind, text, attributes, author_id, created_by, updated_at, as_of
+                   FROM records WHERE kind='Variable' AND layer_key=(SELECT layer_key FROM layers
+                     WHERE name='base' AND NOT writable) AND record_key IN
+                     (SELECT to_key FROM links WHERE layer_key=? AND relation='updates')
+                   ORDER BY record_key""", (key,)).fetchall()
+        dependencies = references(db, key, exporting=exporting, base_layer=base_layer, carried=prior)
+        records = prior + db.execute(
             """SELECT id, kind, text, attributes, author_id, created_by, updated_at, as_of FROM records
                WHERE layer_key = ? ORDER BY record_key""", (key,)).fetchall()
         links = db.execute(

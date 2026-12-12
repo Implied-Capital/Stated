@@ -30,7 +30,7 @@ def _identity(db, layer, identity):
     return kind, sha256(json.dumps(fields).encode()).hexdigest()
 
 
-def references(db, key, *, base_layer=None, exporting=False):
+def references(db, key, *, base_layer=None, exporting=False, carried=()):
     """Find external endpoints, including citations that have no corresponding support link."""
     targets = db.execute(
         """WITH targets(id) AS (
@@ -53,7 +53,11 @@ def references(db, key, *, base_layer=None, exporting=False):
                    JOIN records t ON t.record_key = l.to_key WHERE l.layer_key = ? AND
                    (f.layer_key != ? OR t.layer_key != ?)""", (key, key, key)).fetchone()[0]
             raise ValueError(f"{count} links reach records in other layers; declare the base with --base-layer")
-        return [(base_layer, identity, *_identity(db, base_layer, identity)) for identity, in targets]
+        external = {identity for identity, in targets}
+        for row in carried:
+            external.remove(row["id"])
+            external.update(c["source_id"] for c in json.loads(row["attributes"]).get("citations", ()))
+        return [(base_layer, identity, *_identity(db, base_layer, identity)) for identity in sorted(external)]
     rows = db.execute(
         """SELECT coalesce(json_extract(r.attributes, '$.reference_layer'), l.name),
                   r.id, r.kind, json_extract(r.attributes, '$.identity_sha256')
