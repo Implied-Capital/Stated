@@ -207,7 +207,7 @@ bash tools/check-package.sh 3.12
 bash tools/check-package.sh 3.15
 ```
 
-The script uses a uv-managed Python, checks its linked SQLite and FTS5, builds the source distribution and wheel, and installs the wheel in a temporary environment outside the checkout. It opens both databases and checks the UI files and skills before installing extras and running the tests. The build needs access to Python and package downloads; the tests need no model keys, hosted base or research folder.
+The script uses a uv-managed Python, checks its linked SQLite and FTS5, builds the source distribution and wheel, and installs the wheel in a temporary environment outside the checkout. It opens both databases and checks the UI files and skills before installing extras. It then runs the tests and offline examples from the source archive against the installed wheel. The build needs access to Python and package downloads. The tests need no model keys, hosted base or research folder.
 
 ## License and foundations
 

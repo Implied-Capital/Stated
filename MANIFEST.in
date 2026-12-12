@@ -1,0 +1,24 @@
+# Tests in the source archive run against the independently installed wheel.
+include tests/risk_simulation.py
+include tests/disclosure_sample.json
+
+# Explicit paths keep local research outputs out of the source release.
+include docs/examples/feature-run/README.md
+include docs/examples/feature-run/example.py
+include docs/examples/feature-run/advanced.py
+include docs/examples/feature-run/reports.json
+include docs/examples/risk/README.md
+include docs/examples/risk/example.py
+include docs/examples/risk/ablations.py
+include docs/examples/tables/README.md
+include docs/examples/tables/calendar.csv
+include docs/examples/tables/closes.csv
+include docs/examples/tables/exposures.csv
+include docs/examples/tables/membership.csv
+include docs/examples/tables/returns.csv
+include docs/examples/tables/sectors.csv
+include docs/examples/tables/tradability.csv
+include CHANGELOG.md CONTRIBUTING.md SECURITY.md
+include docs/capabilities.md docs/base-layer.md docs/cli.md docs/factors.md docs/features.md
+include docs/map.md docs/python-api.md docs/releasing.md docs/risk-statistics.md
+include tools/check-package.sh
