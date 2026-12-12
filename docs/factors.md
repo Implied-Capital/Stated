@@ -153,3 +153,37 @@ returns outside the selected universe cannot introduce a listing.
 `day.excluded` counts tradability exclusions and `day.observations`
 retains the exposure, controls, weight and outcome locator for each eligible
 security. The final close has no subsequent return in this calendar.
+
+## Check a daily estimate
+
+```python
+from stated.factor_validation import validate
+
+checks = validate(days[0], experiment, seed=2026, trials=99)
+```
+
+- Supply `sector=0` only when the first control is a sector grouping
+  such as a two-sector indicator. For the size-only example leave it
+  unset. The check will be unrun. Use a sector grouping that was known
+  before the decision close.
+- The shuffle reassigns the candidate among issuers within each group
+  on complete observations. Listings of an issuer stay together. The
+  report retains every shuffled incremental R² and each failed draw.
+  With no failed draws, `tail_fraction` counts draws at least as large
+  as the observed increment, adding one to the count and denominator.
+  This is a daily diagnostic. It does not correct for multiple trials.
+- A stable hash of the seed and issuer assigns companies to two groups.
+  Each fit uses its own training weights, center and scale. Compare the
+  two weighted mean squared errors on the opposite group, then reverse
+  roles. The groups can have different sizes. A failed fold has no score.
+- For `reread`, supply the corresponding day from a separately defined
+  and independently measured feature with issuer names removed. Keep
+  the same issuer mapping, controls, weights and outcomes. Both fits
+  use the matched sample. The function compares supplied readings.
+  It cannot verify the redaction or independence of the reader.
+
+The checks above run locally. Running fresh feature sessions for a
+redacted source costs one or more harness calls per selected issuer and
+date. Estimate the cost from the sample size, expected input and output
+tokens per session, and the rates for your configured harness before
+starting. With no second reading this check stays unrun.
