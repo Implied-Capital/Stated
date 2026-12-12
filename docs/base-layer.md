@@ -1,6 +1,6 @@
 # The base layer
 
-The base layer is a published, read-only graph of US public companies and their SEC filings, already split into passages and embedded, so your agents can search any covered company's filings as of any date from the first minute. It is the [Stated SEC filings dataset](https://statedlabs.com/data/#sec-filings) as a graph file: the same companies, the same documents, the same text.
+The base is a published, read-only graph of US public companies, their SEC filings and [dated readings from those filings](capabilities.md#map-coverage). You can search the [Stated SEC filings dataset](https://statedlabs.com/data/#sec-filings), open the map and trace a feature value to the passage it cites in the same research folder.
 
 It is a starting point. Every user gets the same file, and SEC filings are among the most widely read documents in the market, so a feature built only from the base layer is one anyone can build. An edge is more likely to come from what you add on top: your own documents, your own subjects and your own feature definitions.
 
@@ -12,18 +12,19 @@ This guide covers what the base layer holds, how to start from it and keep it cu
 | --- | --- |
 | Companies | An Entity for every domestic SEC filer that has been in the Russell 1000 index at any time since 2016, with its CIK. |
 | Filings | A Source for every annual report (10-K), quarterly report (10-Q), proxy statement (DEF 14A) and current report (8-K, with each exhibit 99 filed with it, such as a results release) those companies have filed since 1 January 2016, whether or not the company was in the index that day. Each holds the document's full text as Markdown and is linked `about` its company, and about each other covered company a joint filing was made for. |
+| Readings | Organic revenue growth and its basis, business mix by line of business, and selected Skyworks customer and deal disclosures. Includes definitions, dates and cited passages. |
 | Filing labels | On each Source: the time the SEC accepted it (`published`), the company's name and tickers on the filing day, `form`, `document`, `accession`, `filed`, the `period` it reports on, a report's `fiscal_year` and `fiscal_period`, an 8-K's `items`, and its address on sec.gov (`url`). A label the filing's own data does not bear out is left empty, so one that is present can be relied on. |
 | Passages and embeddings | Every document split into passages of up to 2,000 characters, each with its embedding by OpenAI's `text-embedding-3-small`, so a search needs no indexing on your machine. |
 
-A version is named for a filing day. `2026.12.01`, the version to start from, holds everything filed up to 1 December 2026. Each later version adds the filings published since the one before and is named for the last filing day that had ended when it was made. It can include filings the SEC accepted that evening, which the SEC dates the next business day.
+A version is named for a filing day. `2026.12.01`, the original full download, holds everything filed up to 1 December 2026. Each later filing update adds the documents published since the one before and is named for the last filing day that had ended when it was made. It can include filings the SEC accepted that evening, which the SEC dates the next business day.
 
-Nothing in it was written by an agent or a model. A script builds it from the dataset, and the same inputs give the same file. It holds no findings, summaries, feature definitions or feature values: those are yours to make.
+The filing day tells you how far the documents go. Each reading has its own date. A new filing does not imply that a company’s features have been read again. Some readings are estimates, including classifications of revenue by business line. Open the evidence to distinguish those judgments from reported figures.
 
 ## Start from it
 
-There are two ways to hold the base, and they hold the same companies and filings under the same IDs.
+There are two ways to hold the base, and they hold the same companies, filings and readings under the same IDs after a pull.
 
-**Read it from the service (the default).** A new research folder starts from the base's catalog: every company and every filing by record, with its labels and the hash and length of its text. The catalog is about 130 MB to download and about 600 MB on disk. A filing's text is fetched from Stated's service the first time a session opens it, checked against the hash in the catalog, and kept beside the database in `text-cache`, which holds up to 1 GB before the texts read least recently are dropped (`STATED_TEXT_CACHE_MB` changes the limit).
+**Read it from the service (the default).** A new research folder starts from the base's catalog: companies, filing records and the readings with their cited excerpts. Each filing has labels, a text hash and a length. The combined catalog is about 158 MB to download and 566 MB on disk. A filing's text is fetched from Stated's service the first time a session opens it, checked against the hash in the catalog, and kept beside the database in `text-cache`, which holds up to 1 GB before the texts read least recently are dropped (`STATED_TEXT_CACHE_MB` changes the limit).
 
 ```bash
 stated ui                           # the first run starts ~/Stated this way
@@ -43,9 +44,11 @@ What the service sees, and what it does not:
 curl -O https://data.statedlabs.com/base/base-2026.12.01.sqlite.zst
 zstd -d base-2026.12.01.sqlite.zst
 stated ui --base base-2026.12.01.sqlite
+# In another terminal, update the original filing snapshot before working offline.
+stated pull
 ```
 
-`zstd -d` checks the download as it unpacks it, and the `.zst` file can be deleted afterwards. The first run moves the unpacked file to `~/Stated/research.sqlite`, gives it a layer for your work and opens the app. Without the app, put the file where you want the database and run `stated --db FILE init`. A firm can also run the service for its own folders: `stated serve` over this file, with `STATED_SERVICE` set to its address on each machine (see [Serving a database](cli.md#serving-a-database)).
+`zstd -d` checks the download as it unpacks it, and the `.zst` file can be deleted afterwards. The first run moves the unpacked file to `~/Stated/research.sqlite`, gives it a layer for your work and opens the app. Without the app, put the file where you want the database and run `stated --db FILE init` followed by `stated --db FILE pull`. A firm can also run the service for its own folders: `stated serve` over this file, with `STATED_SERVICE` set to its address on each machine (see [Serving a database](cli.md#serving-a-database)).
 
 Either way `stated layers` lists your layer and the base with its version, and `STATED_SERVICE=0` turns reading from a service off. One limit for now: a research folder that already exists cannot be moved onto the base or from the catalog to the full file, so start a new one.
 
@@ -57,9 +60,11 @@ A search finds passages by meaning, which takes one call to embed the question w
 stated pull
 ```
 
-A new version is published each day there are new filings. `stated pull` reads the list of versions at `https://data.statedlabs.com/base/`, downloads what has been added since the version you hold, usually a few megabytes for a day, and adds it to the base in place: the new filings with their passages and embeddings, and any new companies. It checks each download, removes nothing and leaves your own layer as it is. With nothing newer it changes nothing, so it can be run as often as you like. `stated layers` shows the version you hold.
+One command updates the base. It checks each download, adds new filings and readings, and leaves your own work in place. A folder with the latest filings but no readings gets a one-time update of about 27 MB. The filing day shown by `stated layers` can stay the same. A repeat pull with no new material downloads only the version list.
 
-The list must describe a single chain from the first release. Each change has to match the listed hash, layer and version before Stated applies it. If a transfer fails, the command reports an error. Run it again to resume from the last complete change. A new `init --catalog` installs the research database only after all listed changes have succeeded, so you can retry with the same filename. When using a separate map, update the base first so the map can refer to newly filed documents.
+The filing list at `https://data.statedlabs.com/base/` describes one chain from the first release. The [first combined catalog and update](../stated/base.json) are pinned to the December 10 filing change. Later filing changes apply to the same base. A new catalog installation finishes all updates before the database appears.
+
+If a transfer fails, retry to resume from the last complete change. A conflicting definition or record in your own work stops that update without overwriting it. Keep the existing folder and use a fresh folder to inspect the published version.
 
 ## Find a company and its filings
 
@@ -85,10 +90,10 @@ A session opened at a cutoff sees a filing from the day the SEC accepted it, and
 
 - **An edge by itself.** Everything in the base layer is public, the same for every user, and drawn from documents that many data vendors already parse.
 - **Market data.** No prices, returns, volumes, corporate actions or index membership. `stated feature-table` writes one row per subject and day, ready to join to market data from your own provider.
-- **Figures as data.** Financial statements are in the filings as Markdown tables, for an agent to read. There are no reported figures as values; for a fundamentals history, use XBRL data or a fundamentals vendor, loaded with `stated ingest-table`.
+- **Complete financial statements as data.** Financial statements are in the filings as Markdown tables. For a fundamentals history, use XBRL data or a fundamentals vendor, loaded with `stated ingest-table`.
 - **Other issuers.** No companies that file only foreign forms (20-F, 40-F, 6-K), no private companies, and no subjects other than companies, such as markets, products or deals.
 - **Other documents.** No amended filings, exhibits other than exhibit 99, registration statements, insider trades, institutional holdings, earnings call transcripts, news or research. Images and charts in a filing are left out, as are exhibits filed as scans.
-- **Anything read for you.** No summaries, findings or models. The filings' text is the filers' own words and figures, and what they mean for a feature is for your sessions to work out.
+- **Complete relationship coverage.** A missing link can mean the company or date was never covered. Customer and deal readings cover selected Skyworks filings.
 
 The dataset's [known limits](https://statedlabs.com/data/#sec-filings) apply to the text and the labels here as they do there.
 

@@ -1,4 +1,4 @@
-"""Systematically load checked rows from published feature files into a map builder."""
+"""Systematically load checked rows from published feature files into the research graph."""
 
 from copy import copy
 import json

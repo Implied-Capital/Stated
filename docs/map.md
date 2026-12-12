@@ -1,6 +1,6 @@
 # The map: relationships and features whose value is a set
 
-Use `stated demo` for a small offline example. In `stated ui`, Map reads the relationships held in your folder, including any [map layer you attached](features.md#build-and-try-a-local-map-release). A new base catalog by itself has no feature readings.
+Open **Map** in `stated ui` to read the relationships in the [base](base-layer.md) alongside your own. Run `stated pull` in an older folder to get the published readings. Use `stated demo` for a small offline example.
 
 Search by company name, CIK or ticker. Tickers are labels on the latest visible filing carrying them. They can be missing or shared by multiple companies. Match the issuer by CIK. Follow a counterparty to see the reverse relationship at the same cutoff. Expand a claim to see its passage, publication time and original link where available. A catalog may have only the saved quotation. Browsing does not fetch the full document. Full feature history opens Features across all dates.
 
@@ -191,9 +191,9 @@ A session writes members with the calls it already uses for a value, the members
 
 Both apply the cutoff as every read does. A relationship that has since ended is still found at any date before the run that retired it, with the value it had then.
 
-## The map layer
+## Where the map lives
 
-The base layer stays filings and nothing else. A published map layer sits on top of it and holds what standing feature runs wrote for every covered company: the heads, their members and the Entities the runs created. A user's own layer sits on top of both, and a user's own relationship features write there.
+Published relationships belong to the same read-only base as the companies and documents they cite. Your own feature runs write to your workspace. Map reads both at the selected date.
 
 ## A single reading
 
@@ -212,4 +212,4 @@ In a first trial on five companies at two dates, single readings named the same 
 1. Relationships: the `with` link, the member attributes and their checks, and `stated relationships`.
 2. Sets: categories on a number feature, the head's checks, `stated members`, and the Features view opening a head to its members.
 3. The first relationship feature, business mix over a closed list of lines, run by sessions for a few companies, with its matching and its agreement between two runs measured.
-4. The single reading (built), then the same feature across the base's companies as the first content of the map layer.
+4. The single reading (built), then the same feature across the base's companies as part of the base.

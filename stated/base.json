@@ -1,0 +1,102 @@
+{
+  "layer": "base",
+  "version": "2026.12.10",
+  "content_sha256": "7464b56d9eae621c2624109ebf3e52df8e80e8ddd201013fbb5f8c6b888420c8",
+  "input_sha256": "a36ce67eebfaf048abd670eb98f12384182a2b526bdf137bbf80604bb7290b83",
+  "refresh": {
+    "version": "2026.12.10",
+    "file": "changes/base-2727cda1a5c930a4fb1101c0f0f820db1545cc64944c52b34feb79da74900d67.sqlite.gz",
+    "sha256": "2727cda1a5c930a4fb1101c0f0f820db1545cc64944c52b34feb79da74900d67",
+    "anchor": "70c43579-eeb0-4253-933a-6c4046604a9f",
+    "catalog": "catalog-11e9692480eebde1347a00f1304d759d59aa823e2ba38aa816e9ca2fb1657d31.sqlite.gz",
+    "catalog_sha256": "11e9692480eebde1347a00f1304d759d59aa823e2ba38aa816e9ca2fb1657d31"
+  },
+  "coverage": [
+    {
+      "feature": "organic_revenue_growth",
+      "through": "2026-12-10",
+      "companies": 1041,
+      "values": 5540,
+      "unknown": 85,
+      "members": 0,
+      "without_membership": [],
+      "filings": 9120,
+      "other_issuer_filings": [],
+      "text_bytes": 883367241,
+      "added": 11080,
+      "unchanged": 0,
+      "excluded_issuers": {
+        "0000034088": 4,
+        "0000093410": 5,
+        "0000704532": 6,
+        "0001433270": 5,
+        "0001515673": 6,
+        "0001583708": 6,
+        "0001711269": 5,
+        "0001755672": 5,
+        "0001792580": 5,
+        "0002082866": 5
+      },
+      "input_sha256": {
+        "release.json": "a76df0a23d7bbff735a7beb81d5ae367e6675a85e5ccf68b0ed50c304ff650d2",
+        "definition.json": "9abcb9c79b28e84fe9ae1ef8f41d350d533e3026dec808a99a8b55806b59d79f",
+        "members.json": "e9ab0d3938504b686dbc0702f7e74c404c7350d00d38b0a94494c04b5c56b982",
+        "values.parquet": "a2598be3c254c3dbb52f0005ef7b5bd488c11a5b99c0b9d4f55e4f40ba388f32"
+      },
+      "cik": null,
+      "source": "https://data.statedlabs.com/features/organic_revenue_growth/"
+    },
+    {
+      "feature": "business_mix",
+      "through": "2026-12-10",
+      "companies": 1490,
+      "values": 6490,
+      "unknown": 515,
+      "members": 12219,
+      "without_membership": [],
+      "filings": 5933,
+      "other_issuer_filings": [],
+      "text_bytes": 2916967937,
+      "added": 19513,
+      "unchanged": 0,
+      "excluded_issuers": {
+        "0000108772": 4,
+        "0001060224": 2,
+        "0001364479": 5,
+        "0001711269": 3,
+        "0001755672": 2
+      },
+      "input_sha256": {
+        "release.json": "cdbdd8f044e03784f5dd6cbae0ede4adea84507f75a127b2d0cfd1205b034c7c",
+        "definition.json": "5addca616d8235fcdca1fc3c4178a9901f8cfbe2e1329fec6e5a861bcbbeef2c",
+        "members.json": "5780c3d495bd2dbe125d0d92c61a6074338cc18cdda0b9152dee083d2b05ecd1",
+        "values.parquet": "cd9881a059d3a78594239fa2d12ecc2641940eaa359db2ec8f33a9bf41e28edd"
+      },
+      "cik": null,
+      "source": "https://data.statedlabs.com/features/business_mix/"
+    },
+    {
+      "curated": true,
+      "cik": "0000004127",
+      "source": "stated/skyworks.json",
+      "sha256": "286e6d632f32dc406b2df0ab70764fb21f72380b20fdacc755af8db6b3032a32",
+      "attribution": "Stated base layer, 2026.12.10 (https://statedlabs.com/data/, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/). Selected Markdown excerpts from Skyworks filings. Original links, byte ranges and document hashes below. The readings are a curated example.",
+      "companies": 1,
+      "values": 3,
+      "reading_dates": {
+        "proposed_acquisitions": [
+          "2025-10-28",
+          "2026-06-12"
+        ],
+        "customer_concentration": [
+          "2025-11-07"
+        ]
+      }
+    }
+  ],
+  "records_added": 30599,
+  "links_added": 92635,
+  "references": 16459,
+  "attribution": "Stated feature values and accounts, selected and converted to base records. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ Quoted filing excerpts link to the original documents.",
+  "filing_sha256": "d0f10a89cc2b9626bbf0cda0e3472de5a3ecfeb47ef3a585a48d3b1978f49be3"
+}

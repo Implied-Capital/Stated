@@ -61,6 +61,13 @@ def _listing(address, open_url):
         name, entries = listing["layer"], listing["versions"]
         if not isinstance(entries, list) or not entries or not isinstance(name, str) or not name.strip():
             raise ValueError
+        # The original filing publisher still serves the same daily chain to
+        # older clients. Pin the first combined catalog to that exact chain.
+        if address == BASE and name == "base":
+            release = json.loads(Path(__file__).with_name("base.json").read_bytes())
+            for entry in entries:
+                if entry["version"] == release["version"] and entry.get("sha256") == release["filing_sha256"]:
+                    entry.setdefault("refresh", release["refresh"])
         for entry in entries:
             if "refresh" in entry:
                 update = entry["refresh"]

@@ -376,7 +376,6 @@ function renderMap() {
   if (!result) note("Reading the map…");
   else if (result.error) note(result.error);
   else {
-    if (!result.attached) note("No sealed map attached. Only relationships held in this workspace can appear.");
     if (result.matches) {
       node.append(el("h1", { text: "Company map" }));
       if (!query) note("Search for a company to see its business lines and counterparties on the selected date.");

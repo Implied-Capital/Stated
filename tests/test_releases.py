@@ -15,7 +15,7 @@ from stated.cli import main
 from stated.demo import EXAMPLE
 from stated.features import derive
 from stated.base_release import build
-from stated.pull import pull, start_from_catalog
+from stated.pull import BASE, _listing, pull, start_from_catalog
 from stated.releases import read_release
 from stated.ui.server import App
 
@@ -345,6 +345,22 @@ class BaseReleaseTests(unittest.TestCase):
         self.assertEqual(value["value"], 4)
         with RecordStore(self.catalog, read_only=True) as source:
             self.assertFalse(source.list_features())
+
+    def test_default_catalog_pin_requires_the_exact_public_filing_chain(self):
+        release = json.loads(Path(EXAMPLE).with_name("base.json").read_bytes())
+        version = release["version"]
+        day = {"version": version, "file": "day.gz", "follows": "start", "sha256": release["filing_sha256"]}
+
+        def fetch(request, timeout):
+            return io.BytesIO(json.dumps({"layer": "base", "versions": [{"version": "start"}, day]}).encode())
+
+        self.assertNotIn("refresh", _listing("https://local.test/", fetch)[2][-1])
+        update = _listing(BASE, fetch)[2][-1]["refresh"]
+        self.assertEqual(update["version"], version)
+        self.assertIn(update["catalog_sha256"], update["catalog"])
+        self.assertIn(update["sha256"], update["file"])
+        day["sha256"] = "0" * 64
+        self.assertNotIn("refresh", _listing(BASE, fetch)[2][-1])
 
     def test_pull_after_newer_filing_day_preserves_full_documents_and_version(self):
         manifest = build(self.base, self.output, self.batches)

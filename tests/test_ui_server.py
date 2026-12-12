@@ -112,7 +112,6 @@ class ServerTests(unittest.TestCase):
                                         (2024, "TWO", set()), (2025, "TWO", {self.entity})]:
             status, data = self.call("GET", f"/api/map?date={year}-06-01&q={tickers}")
             self.assertEqual(status, 200)
-            self.assertFalse(data["attached"])
             self.assertEqual({item["id"] for item in data["matches"]}, expected)
         self.assertEqual(self.call("GET", "/api/map?id=" + self.entity)[0], 400)
         self.assertEqual(self.call("GET", "/api/map?date=2025-13-01&q=ONE")[0], 400)
@@ -128,7 +127,6 @@ class ServerTests(unittest.TestCase):
         def browse(params, day="2026-07-09"):
             status, data = self.call("GET", f"/api/map?date={day}&{params}", port=server.server_address[1])
             self.assertEqual(status, 200)
-            self.assertTrue(data["attached"])
             return data
 
         subject, = browse("q=Skyworks")["matches"]

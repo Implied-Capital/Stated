@@ -74,7 +74,11 @@ class DemoTests(unittest.TestCase):
             self.assertIn("announcing the execution", deal.citations[1]["quote"])
             self.assertEqual(early.read_feature(deal.set).every, "weekday")
         with RecordStore(path, as_of="2026-07-09", read_only=True) as later:
+            self.assertEqual([(layer.name, layer.writable) for layer in later.layers()],
+                             [("demo", True), ("base", False)])
+            self.assertEqual(later.read(SKYWORKS).layer, "base")
             target, = later.relationships(SKYWORKS, kind="acquisition_target")
+            self.assertEqual(later.read(target.id).layer, "base")
             self.assertEqual(target.id, series["members"][0]["id"])
             self.assertNotEqual(target.id, deal.id)
             terms = app.record(target.id)

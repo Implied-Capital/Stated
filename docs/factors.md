@@ -8,7 +8,7 @@ statistical question. The cards on the website use invented numbers.
 
 Use the [tables example](examples/tables/README.md#select-securities-before-a-close)
 to supply trading closes, membership and tradability. For this example use
-an installed [map](features.md#build-and-try-a-local-map-release) and put
+the [base with business mix](base-layer.md#keep-it-current) and put
 ten-digit CIKs in the membership file's `issuer_id` column.
 
 ```python
