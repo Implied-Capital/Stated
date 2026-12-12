@@ -13,6 +13,27 @@ from .store import RecordStore
 EXAMPLE = Path(__file__).with_name("skyworks.json")
 AUTHOR = "stated-example"
 
+RULES = (
+    " Use a count head and one dated member per counterparty. Link each member about this subject. "
+    "Use a stable kind:ENTITY_ID key and a with link for an identified party. Check the issuer by CIK "
+    "when available. For unresolved parties use a disclosure-specific key without a with link. Cite "
+    "exact supporting passages. Use updates for changes and retirements. The count equals the number "
+    "of standing members. With no disclosure and no prior reading give null. Preserve the latest "
+    "supported state when a later filing is silent."
+)
+
+
+def define_disclosure(db, key, *, start, author_id):
+    """Install one of the two example procedures in a fresh feature namespace."""
+    from .features import _day
+    _day(start, "start")
+    templates = json.loads(EXAMPLE.read_bytes())["features"]
+    if key not in templates:
+        raise ValueError(f"Choose a disclosure from {sorted(templates)}")
+    template = templates[key]
+    db.define_feature(author_id=author_id, key=key, type="count", instructions=template["instructions"] + RULES)
+    return db.schedule_feature(key, start=start, every=template["every"])
+
 
 def _base(path, example, version):
     writer = LayerWriter(path, name="base", version=version, author_id=AUTHOR)
@@ -37,8 +58,8 @@ def _map(work, example, citations, version):
     subject = example["companies"][example["subject"]][0]
     with RecordStore(path, layer="map") as builder:
         builder.attach_layer(work / "base.sqlite")
-        features = {key: builder.define_feature(author_id=AUTHOR, key=key, type="count", instructions=text).id
-                    for key, text in example["features"].items()}
+        features = {key: define_disclosure(builder, key, author_id=AUTHOR, start=template["start"]).id
+                    for key, template in example["features"].items()}
         previous = {}
         for row in example["readings"]:
             key, kind = row["feature"], row["kind"]
@@ -61,7 +82,7 @@ def _map(work, example, citations, version):
 def prepare(folder: Path) -> Path:
     """Keep the example separate from the configured workspace, including on repeat runs."""
     data = EXAMPLE.read_bytes()
-    version = "demo-" + sha256(data).hexdigest()[:16]
+    version = "demo-" + sha256(data + RULES.encode()).hexdigest()[:16]
     folder = folder.expanduser().resolve()
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "skyworks.sqlite"
