@@ -11,6 +11,7 @@ from stated import RecordStore
 from stated.exposures import ExposureSpec
 from stated.factor_reports import freeze, run
 from stated.factors import Experiment
+from stated.risk.map import generate
 from stated.risk.panel import panel
 from stated.risk.reports import save
 from stated.risk.scoring import Evaluation
@@ -82,6 +83,20 @@ def prepare(db, path, days):
     return mix, sector, size, inputs
 
 
+def display_inputs(db, session, days):
+    companies = {}
+    for i, security in enumerate(session.securities):
+        lines = []
+        for line in LINES:
+            record = db.read(session.diagnostics["readings"]["industry:" + line][security])
+            lines.append([line, round(record.attributes["value"] * 100), record.attributes["citations"][0]["quote"]])
+        companies[security] = {"ticker": security, "name": f"Issuer {i}", "sector": f"group_{i % 2}",
+                               "industry": "simulation", "as_of": "2024-12-31", "cap": i + 1,
+                               "reports": [["2024-12-30", lines]]}
+    return {"dates": [days[40], days[80], days[-1]], "companies": companies,
+            "mix_factors": ["industry:" + line for line in LINES]}
+
+
 def main(folder):
     folder.mkdir(parents=True)
     path = folder / "research.sqlite"
@@ -101,6 +116,9 @@ def main(folder):
         candidate = panel(db, industries=mix, styles={"size": size}, **inputs)
         report = save(path, baseline, candidate, rules, portfolios=BOOKS, label="Simulated revenue mix",
                       inputs={"seed": SEED, "sources": record["source_hashes"], "trial": trial.name})
+        metadata = display_inputs(db, candidate.sessions[0], days)
+        (folder / "display.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+        generate(report, metadata, folder / "risk-map")
     summary = json.loads((report / "summary.json").read_bytes())
     print(f"First factor return {first:.6f} · {len(days)} closes · Risk report {report}")
     for horizon in ("1", "21"):
