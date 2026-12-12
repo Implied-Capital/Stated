@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Stated is a point-in-time map of the economy that LLM agents build from documents: data, search, features, factors and a risk model you can backtest without lookahead bias.">
+<meta name="description" content="Explore dated company filings and cited features with Stated, an open-source map of the economy. Preview planned tools for factors and risk.">
 <title>Stated</title>
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -219,9 +219,13 @@ mark.on { background-size: 100% 100%; }
 .rec .v { font-size: 0.9375rem; line-height: 1.45; }
 .rec .v b { font-weight: 500; }
 .rec .src { grid-column: 2; font: 11.5px var(--mono); color: var(--faint); }
-.mix { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; gap: 6px 12px; align-items: center; }
-.mix i { display: block; height: 6px; border-radius: 3px; background: var(--hl-strong); width: calc(var(--w) * 100%); }
-.mix span:nth-child(3n) { font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
+.map-duo .card-head, .rec .k, .rec .src { color: var(--muted); }
+.rec .src a { text-underline-offset: 3px; }
+@media (max-width: 580px) {
+  .rec li { display: block; }
+  .rec .k, .rec .src { display: block; }
+  .rec .src { margin-top: 6px; line-height: 1.55; }
+}
 
 .tabs { display: flex; gap: 4px 36px; overflow-x: auto; margin-top: clamp(36px, 4.5vw, 56px); border-bottom: 1px solid var(--rule); }
 .tabs button { appearance: none; border: 0; background: none; cursor: pointer; padding: 0 0 16px; margin-bottom: -1px; border-bottom: 1px solid transparent; white-space: nowrap; font: 400 clamp(1.15rem, 1.6vw, 1.4rem) var(--sans); letter-spacing: -0.02em; color: var(--faint); transition: color 200ms ease, border-color 200ms ease; }
@@ -365,7 +369,7 @@ mark.on { background-size: 100% 100%; }
 
   <div class="hero-copy">
     <h1>A point-in-time map of the economy.</h1>
-    <p class="lede">LLM agents build it from documents, one dated and cited fact at a time. Use it for signals, factors and risk forecasts you can backtest without lookahead bias.</p>
+    <p class="lede">Agents read company documents and record dated values and relationships. Follow each reading back to its evidence.</p>
     <div class="actions">
       <a class="btn btn-light" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
       <a class="btn btn-glass" href="https://github.com/Implied-Capital/Stated">
@@ -380,21 +384,21 @@ mark.on { background-size: 100% 100%; }
 <section class="sec" id="map" aria-labelledby="map-label">
   <div class="sec-inner">
     <p class="label" id="map-label">The map</p>
-    <p class="statement">Systematic investing runs on numbers. But most of what is known about a company never becomes one: <mark>who it sells to</mark>, <mark>what it depends on</mark>, <mark>what it just changed</mark>. <span class="quiet">Sentiment scores and keyword counts capture how that language sounds, not what it says.</span> The map records what it says: every company, as it stood on any date.</p>
+    <p class="statement">A filing can tell you <mark>who a company sells to</mark>, <mark>what it depends on</mark> and <mark>what just changed</mark>. <span class="quiet">Stated turns those descriptions into values and relationships you can inspect as of a date.</span></p>
     <div class="duo map-duo">
       <div class="points">
-        <div class="point"><h3>Companies and their relationships</h3><p>Companies, what they sell, who buys from them and who supplies them, who owns them, the deals they have pending and the dates on their calendar.</p></div>
-        <div class="point"><h3>Every fact is dated and cited</h3><p>Each one carries the day it became public, the day it ended, and the sentence it rests on. Ask for the map as of any date and you get only what was known by then.</p></div>
-        <div class="point"><h3>Agents write it as documents come out</h3><p>Each fact is recorded from what was public that day, so nothing on the map knows what happened next.</p></div>
+        <div class="point"><h3>Explore the Skyworks example</h3><p>Open the offline demo with <code>stated demo</code>. Follow a customer or a pending deal back to its filing.</p></div>
+        <div class="point"><h3>Read at a cutoff</h3><p>The demo shows selected disclosures. Compare July 9, 2026 with October 27, 2025, before the deal was announced.</p></div>
+        <div class="point"><h3>Check the estimates</h3><p>The stored risk model assigned 75% of sales to wireless chips and 25% to analog and power chips. The <a href="features/#business-mix">published feature</a> assigned 100% to wireless. The 10-K describes the products without giving either split.</p></div>
       </div>
-      <div class="card" role="img" aria-label="Skyworks Solutions' record on the map as of 2026-07-09: its sales mix, a named customer and a pending acquisition, each with the filing it comes from">
+      <div class="card" role="group" aria-label="Skyworks Solutions disclosures visible by July 9, 2026">
       <div class="card-head"><span><b>SWKS</b>Skyworks Solutions</span><span class="asof">As of 2026-07-09</span></div>
       <ul class="rec">
         <li><span class="k">Sells</span>
-          <div class="v mix"><span>Wireless and connectivity chips</span><i style="--w:.75"></i><span>75%</span><span>Analog and power chips</span><i style="--w:.25"></i><span>25%</span></div>
-          <span class="src">10-K · Nov 7, 2025</span></li>
-        <li><span class="k">Customer</span><span class="v"><b>Apple</b>, 67% of revenue</span><span class="src">10-K · Nov 7, 2025 · “in the aggregate accounted for 67%”</span></li>
-        <li><span class="k">Deal</span><span class="v">Acquiring <b>Qorvo</b> for $32.50 in cash and 0.960 shares per share, pending</span><span class="src">8-K · Oct 28, 2025 · “$32.50 in cash and 0.960 of a Skyworks common share”</span></li>
+          <div class="v">Analog and mixed-signal semiconductors</div>
+          <span class="src"><a href="https://www.sec.gov/Archives/edgar/data/4127/000000412725000085/swks-20251003.htm">10-K · Nov 7, 2025 · Item 1</a></span></li>
+        <li><span class="k">Customer</span><span class="v"><b>Apple</b>, 67% of FY2025 net revenue including indirect sales</span><span class="src"><a href="https://www.sec.gov/Archives/edgar/data/4127/000000412725000085/swks-20251003.htm">10-K · Nov 7, 2025</a> · “in the aggregate accounted for 67%”</span></li>
+        <li><span class="k">Deal</span><span class="v">Proposed acquisition of <b>Qorvo</b> for $32.50 in cash and 0.960 Skyworks shares per eligible Qorvo share, subject to exceptions and withholding</span><span class="src">8-K · <a href="https://www.sec.gov/Archives/edgar/data/4127/000110465925102806/tm2529220d2_8k.htm">Terms, Oct 28, 2025</a> · <a href="https://www.sec.gov/Archives/edgar/data/4127/000110465926073096/tm2613769d1_8k.htm">Still proposed, Jun 12, 2026</a></span></li>
       </ul>
     </div>
     </div>
@@ -403,7 +407,7 @@ mark.on { background-size: 100% 100%; }
 
 <section class="sec" id="dates" aria-labelledby="dates-label">
   <div class="sec-inner">
-    <p class="label" id="dates-label">On any date</p>
+    <p class="label" id="dates-label">Risk model preview · 31 snapshots from a stored run</p>
     <div class="tm-top">
       <h2>Which stocks move together, and why.</h2>
       <p>Companies sit close to the stocks they are forecast to move with. Line color shows the reason for each link. Press play, or click a company.</p>
@@ -414,7 +418,7 @@ mark.on { background-size: 100% 100%; }
 
 <section class="sec" id="parts" aria-labelledby="parts-label">
   <div class="sec-inner">
-    <p class="label" id="parts-label">The parts</p>
+    <p class="label" id="parts-label">The parts · Illustrative examples</p>
     <h2>Take the whole map, or just the part you need.</h2>
     <div class="tabs" role="tablist" aria-labelledby="parts-label">
       <button type="button" role="tab" id="tab-data" aria-controls="panel-data" aria-selected="true">Data</button>
@@ -450,7 +454,7 @@ net sales in 2023 and 12% in 2022.</pre>
       <div class="panel duo" role="tabpanel" id="panel-search" aria-labelledby="tab-search">
         <div class="sec-copy">
           <h3>The passages that answer a question, as of any date.</h3>
-          <p>Ask in plain words, inside one company's documents or across all of them. You get the exact passages, each with its place in its document, and nothing published after your date.</p>
+          <p>Search in plain language across filings or within one company. Open a result at its exact location. The hosted service logs search questions.</p>
           <a class="more" href="search/">Try the open API →</a>
         </div>
         <div class="card" role="img" aria-label="Illustrative: a search for customers above ten percent of revenue as of 2024-08-06, returning three passages from three companies' filings">
@@ -465,7 +469,7 @@ net sales in 2023 and 12% in 2022.</pre>
       <div class="panel duo" role="tabpanel" id="panel-features" aria-labelledby="tab-features">
         <div class="sec-copy">
           <h3>If you can write it down, you can measure it.</h3>
-          <p>Write a feature the way you'd brief an analyst, and agents measure it for every company on every date, with the sentences behind each value. Or start with the ones we maintain.</p>
+          <p>Describe the feature, choose the companies and set the dates. Inspect each reading alongside its evidence, or start with our published examples.</p>
           <a class="more" href="features/">See the features →</a>
         </div>
         <div class="card" role="img" aria-label="Illustrative: a feature table with one row per company per day and a column for each feature">
@@ -484,8 +488,8 @@ net sales in 2023 and 12% in 2022.</pre>
       </div>
       <div class="panel duo" role="tabpanel" id="panel-factors" aria-labelledby="tab-factors">
         <div class="sec-copy">
-          <h3>Name a factor before returns can.</h3>
-          <p>A statistical model needs months of returns to tell a new factor from noise. Stated already knows which companies a theme applies to, because their documents say so. You can track the factor from the day it starts.</p>
+          <h3>Factors preview</h3>
+          <p>The planned report will compare a feature across companies and test it against returns and controls. The chart uses invented data.</p>
           <a class="more" href="factors/">How factors work →</a>
         </div>
         <div class="card" role="img" aria-label="Illustrative: once a theme starts moving stocks, a factor built from described exposures captures the shared movement within days, while a statistical factor estimated from returns alone takes most of a year to capture the same amount">
@@ -510,8 +514,8 @@ net sales in 2023 and 12% in 2022.</pre>
       </div>
       <div class="panel duo" role="tabpanel" id="panel-risk" aria-labelledby="tab-risk">
         <div class="sec-copy">
-          <h3>A risk model that can say why.</h3>
-          <p>Language says which companies are alike, and returns say how much it matters. Every evening Stated forecasts the covariance of your universe, and every stock's move is split into the market, its industry, its styles, its peers, its own news, and whatever none of those explain.</p>
+          <h3>Risk model preview</h3>
+          <p>The planned model combines dated company exposures with returns to forecast covariance. This example uses invented numbers to illustrate return attribution.</p>
           <a class="more" href="risk-model/">How the model works →</a>
         </div>
         <div class="card" role="img" aria-label="Illustrative: one stock's return on one day, minus 4.2 percent, split into market, industry, style, peers, own and unnamed pieces that add up to the return">
@@ -541,11 +545,11 @@ net sales in 2023 and 12% in 2022.</pre>
       </div>
       <div class="pit-copy">
         <p><b>LLMs know how history turned out.</b> Ask one to predict a bank's prospects in March 2023 and it may simply remember what happened next. That lookahead bias looks like alpha in a backtest and disappears in live trading.</p>
-        <p><b>So our agents never predict anything.</b> They describe a company as it stood on a date: guidance withdrawn, prices raised, a disclosure dropped. The forecasting is left to your models. And because knowing the ending doesn't help describe the starting point, every description is point-in-time by construction.</p>
+        <p><b>We ask agents to describe what the documents say.</b> Feature runs restrict evidence to the cutoff and turn off web access. A model may still remember later events, and a definition written in hindsight can favor a historical pattern. Inspect the sources, check availability times and test on later data.</p>
       </div>
     </div>
     <div class="pit" id="pit" tabindex="0" role="slider" aria-label="As-of date for Halcyon Bancorp's guidance stance">
-      <span class="pit-subject"><b>HLCN</b>Halcyon Bancorp · Guidance stance</span>
+      <span class="pit-subject"><b>HLCN</b>Halcyon Bancorp · Illustrative</span>
       <span class="pit-axis" aria-hidden="true"></span><span class="pit-past" aria-hidden="true"></span>
       <span class="pit-tick" aria-hidden="true"></span><span class="pit-now" aria-hidden="true"></span>
       <span class="pit-pill" aria-hidden="true">As of <span id="pit-date">2023-05-20</span></span>
@@ -565,8 +569,8 @@ net sales in 2023 and 12% in 2022.</pre>
   <canvas id="wall2" aria-hidden="true"></canvas>
   <div class="veil"></div>
   <div class="hero-copy">
-    <h2 id="closing-title">Everything an analyst reads, as point-in-time data.</h2>
-    <p class="lede">Open source, and it runs on the AI agents you already use.</p>
+    <h2 id="closing-title">Start with a filing you can check.</h2>
+    <p class="lede">Explore the offline demo for free. Use your own agent to run new features.</p>
     <div class="actions">
       <a class="btn btn-light" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
       <a class="btn btn-glass" href="https://github.com/Implied-Capital/Stated">View on GitHub</a>

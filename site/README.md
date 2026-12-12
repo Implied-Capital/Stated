@@ -8,11 +8,11 @@
 
 The icons sit beside it. `favicon.svg` and `favicon.ico` (16, 32 and 48 px) use a cut of the mark for small sizes, with the gap between the blocks widened to whole pixels so it stays open; the SVG turns light when the browser is in dark mode. `apple-touch-icon.png` (180 px) uses the mark unchanged.
 
-`task-design-lookahead-bias.pdf` is the paper "Describe, Don't Predict: Task Design as a Lever for Controlling Lookahead Bias" (December 2026), linked from the header of both pages and from the backtests section. `describe-dont-predict.pdf` is the earlier note "Describe, Don't Predict: LLM Agents as Point-in-Time State Builders" (Nov 4, 2026); no page links it now, and it stays at its address for links already shared.
+The homepage links `task-design-lookahead-bias.pdf` from the section on backtests. Keep `describe-dont-predict.pdf` for previously shared links.
 
-`robots.txt` lets every crawler and agent read the whole site, and `sitemap.xml` names its three pages. The file is there so a fetcher that asks for it first gets a plain yes; without it the host answers that request with an error now and then, which a careful fetcher takes as a no.
+`robots.txt` links to `sitemap.xml`. The sitemap lists the homepage and the five sections Data, Search, Features, Factors and Risk model. The last two are previews.
 
-The companies, filings and values in the page's examples are illustrative. The record card in the map section is the exception: it is Skyworks Solutions as of 2026-07-09. Its sales mix and the Qorvo deal come from the risk model's record, with the mix's two business lines given shorter names, and the Apple share from a feature run over semiconductor companies' annual reports.
+The Skyworks card links the product description and customer concentration to the November 2025 annual filing. The October 2025 announcement supplies the deal terms and the June 2026 filing supplies its last cited status. The stored 75/25 allocation and the published single-line classification are estimates. Use `stated demo` to check the customer and deal offline. The other homepage cards and the guidance slider are illustrative.
 
 `search/index.html` is the Search page, at `/search/`: the open search API of the base layer's service. Its example is a real question asked of the service as of two dates, with one sentence from each passage shown; redo it from the service if the example is changed.
 
