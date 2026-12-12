@@ -673,3 +673,67 @@ This is a shared movement with no economic label. Own risk is still the
 diagonal variance left to each security. Successive directions may represent
 different movements, especially when two principal components are close.
 Sign alignment cannot make their economic meaning stable.
+
+## Experimental joint losses from option quotes
+
+Use this Python-only forecast for research. The regular portfolio report
+keeps its calibrated marginal forecasts. The experiment changes both
+marginal distributions and dependence. It has not established reliable
+calibration of extreme monthly losses.
+
+```python
+from stated.risk.option_tails import Strip, option_risk
+
+# Synthetic inputs for two Forecast objects at the same close.
+front = Strip(daily.close, 6, .0012, .0010, .28)
+back = Strip(daily.close, 21, .0041, .0034, .42)
+model = option_risk(daily, monthly, 21, {"A": .6, "B": .4}, front, back)
+q, es = model.loss({"A": .5, "B": .5}).tail(.99)
+both = model.joint_probability({"A": 1.}, .10, {"B": 1.}, .10)
+```
+
+Supply a long-only benchmark proxy and forecasts in identical listing
+order, without the covariance option overlay. This calculation materializes
+both covariance matrices. Each strip takes the observation timestamp,
+remaining trading sessions, total strip variance, total at-the-money
+variance and optional skew. Use squared fractional returns to expiry.
+Positive skew here means higher implied volatility for puts. Use the log
+put/call IV ratio about one at-the-money standard deviation either side of
+the forward. Use actual quote timestamps on the closing UTC date. The
+near strip covers 3–10 sessions and the far strip 15–24. Optional
+`stocks={listing: strip}` accepts 3–11 sessions. Without a far strip the
+one-day model uses only the individual skew. Missing skews default to zero.
+
+Project the covariance Σ onto the benchmark weights a with loading
+b = Σa / √(a′Σa). Each state combines a market loss along b with residual
+covariance Σ − bb′. A shared normal shock shifts the conditional market
+loss and changes the variance of both components. Diagonal scaling of
+the residual covariance retains hedge signs and peer structure. A
+standardized multivariate t with seven degrees of freedom supplies the
+remaining shocks. Integrate over 15 normal quadrature nodes. Compute
+quantiles and ES from the whole mixture. Joint exceedance uses the
+conditional t distribution in each state.
+
+The benchmark variance signal is the geometric mean of the two implied
+variance rates with a 15% discount. Shrink its ratio to native variance
+halfway toward one in log space. The strip premium over at-the-money
+variance informs uncertainty in log variance. The skew influences the
+direction of the market shock. Individual updates subtract the implied
+market adjustment interpolated to the stock tenor and attenuate the
+remainder for partial horizon coverage. These are research assumptions.
+[Schindelhauer and Zhou](https://www.dnb.nl/publicaties/publicaties-onderzoek/working-paper-2018/value-at-risk-prediction-using-option-implied-risk-measures/)
+motivate testing option information. Their results do not establish these
+coefficients or a universal mapping from option prices to probabilities.
+
+For a 21-session forecast, pass `history=History(known, losses, residual,
+multiplier)` from the same module to pool equally with historical shocks.
+Supply at least 2,000 paired, completed windows. Divide each market loss
+by its opening projected market standard deviation. Pair it with the mean
+across names of summed squared daily market residuals divided by opening
+projected residual variance. Use the common variance multiplier from
+`monthly.variance_multipliers` at the current close. The caller must
+construct these series point in time and timestamp the latest input.
+The model centers market shocks and retains their within-bin variance
+and associated residual energy in 20 bins with finer tails. Overlapping
+observations share shocks. The [Bank of England study of filtered historical simulation](https://www.bankofengland.co.uk/-/media/boe/files/working-paper/2015/filtered-historical-simulation-value-at-risk-models-and-their-competitors.pdf)
+gives background on scaling historical returns by forecast volatility.
