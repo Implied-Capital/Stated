@@ -1,0 +1,7 @@
+security_id,date,tradable,available
+listing-A,2026-01-02,true,2026-01-02T15:00:00Z
+listing-B,2026-01-02,true,2026-01-02T15:00:00Z
+listing-A,2026-01-05,true,2026-01-05T15:00:00Z
+listing-B,2026-01-05,false,2026-01-05T15:00:00Z
+listing-C,2026-01-05,true,2026-01-05T21:00:00Z
+listing-A,2026-01-06,true,2026-01-06T15:00:00Z

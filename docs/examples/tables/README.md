@@ -1,6 +1,6 @@
 # Dated tables for a small universe
 
-These five CSVs are synthetic. They show how to keep issuers, securities and trading sessions separate. They require no data provider, credentials or model calls. Run this example from the checkout after installing Stated. It creates a temporary workspace, reads a supplied calendar and two other releases, then prints seven rows.
+These seven CSVs are synthetic. They show how to keep issuers, securities and trading sessions separate. They require no data provider, credentials or model calls. Run this example from the checkout after installing Stated. It creates a temporary workspace, reads a supplied calendar and two other releases, then prints seven rows.
 
 ```bash
 python - <<'PY'
@@ -16,8 +16,9 @@ with TemporaryDirectory() as tmp, RecordStore(Path(tmp) / "prices.sqlite") as db
         return db.ingest_table(description=name, table_text=text, author_id="example",
                                attributes={"published": published}).id
 
+    membership = load("membership", "2026-01-02T21:10:00Z")
     rows = observations(db, calendar=load("calendar", "2025-12-31"),
-                        membership=load("membership", "2026-01-02T21:10:00Z"),
+                        membership=membership,
                         returns=load("returns", "2026-01-06T22:00:00Z"),
                         convention="total_simple_usd")
     for row in rows:
@@ -40,3 +41,30 @@ The first two rows belong to the same issuer and different listings. A return of
 The membership and return availability fields take the later of the row and Source timestamps. A date without a time only establishes a day. The reader includes a security from the first session in its interval on or after membership became known. Intraday use still requires comparing the timestamp to your cutoff. The reader aligns one release of each table. Reopen the appropriate release for each cutoff when using multiple vintages.
 
 The return file here is a retrospective release on January 6. Its earlier observations were unavailable from that file before then. Preserve actual release timestamps, including on backfills. For daily return observations use this reader rather than carrying a value forward from a prior session. The output covers data alignment only. It does not estimate factor returns or forecast risk.
+
+## Select securities before a close
+
+Use [closes.csv](closes.csv) for an explicit trading calendar, including early closes.
+Give each close a time zone and use its UTC date as the session date. Supply
+[tradability.csv](tradability.csv) separately. These synthetic flags are scheduled
+in advance. The reader takes the later of each row and its Source release time.
+
+Insert these lines after the print loop inside the same `with` block as the first example.
+
+```python
+from stated.market import decisions
+
+rows = decisions(db, calendar=load("closes", "2025-12-31"),
+                 membership=membership,
+                 tradability=load("tradability", "2025-12-31"))
+for row in rows:
+    print(row.close, row.security_id, row.excluded)
+```
+
+The membership file arrived after the January 2 close, so the first decision
+is January 5. A qualifies on both remaining days. B cannot trade on January 5
+and leaves the universe on January 6. C has a flag exactly at the first decision
+close and no flag at the second. Both give `unknown_tradability`. Only a
+`true` flag known strictly before that session's close qualifies. A date
+without a time can establish availability from the next day onward. No flag
+carries forward, and a later return cannot change the selection.
