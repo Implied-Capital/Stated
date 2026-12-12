@@ -187,6 +187,7 @@ Start a dedicated map builder from the [catalog or full base](base-layer.md#star
 ```bash
 stated --db builder.sqlite init --catalog --layer map
 stated --db builder.sqlite import-release organic_revenue_growth --cik 0000080424 --dry-run
+stated --db builder.sqlite check-release organic_revenue_growth --cik 0000080424 --scope all
 stated --db builder.sqlite import-release organic_revenue_growth --cik 0000080424
 stated --db builder.sqlite values organic_revenue_growth
 stated --db builder.sqlite feature-table --feature organic_revenue_growth --from 2026-10-22 --to 2026-10-22 --out pg.csv
@@ -197,6 +198,19 @@ The October 22 row in the December 10, 2026 release has value `0.04`, basis `com
 The dry run resolves CIKs and filings in the installed `base` layer and reports the total bytes of distinct cited texts, before caching or compression. A different filing CIK is flagged, not treated as proof that the two issuers are the same. With a catalog, import opens each needed filing through the configured service, which sees the filing IDs. A full local base needs no network. Omit `--cik` to load all companies; check the dry run first as this can require gigabytes of text.
 
 Import checks each quoted passage against the base's original Markdown bytes, not a file with an added metadata header. A quote without offsets must occur exactly once. Missing or ambiguous identities, unsupported quotes and conflicting values fail the import without partial graph writes. Repeating it adds no versions. These are supplied readings, not a schedule for new agent runs. Use the Features view or [export the map over its base](cli.md#commands) to share it.
+
+### Find evidence problems before a bulk import
+
+```bash
+stated --db builder.sqlite import-release organic_revenue_growth --dry-run
+stated --db builder.sqlite check-release organic_revenue_growth --scope exceptions > exceptions.json
+```
+
+The dry run estimates uncompressed text volume for all distinct filings (`text_bytes`) and the subset with missing offsets or a different filing CIK (`exception_text_bytes`). The second command opens the graph read-only. It checks only the affected citations, using the same text access and strict matching rules as an import. Use `--scope all` to check every citation, including each member's evidence. A passage on both a head and a member counts twice.
+
+Inspect `scope`, `checked` and `failures` together. For each failed passage the report gives the company CIK, reading date, member if present, zero-based index within its evidence list, filing identifiers and error. The command exits with status 1 if any selected passage fails. Correct the release at its source and repeat the check. Invalid release metadata or unresolved identities can stop the check before it reads text.
+
+`evidence_ok` applies only to the selected passages. Review `other_issuer_filings` and `without_membership` separately even when every quote matches. A shared document can mention several issuers.
 
 ## Build and try a local map release
 

@@ -627,6 +627,11 @@ class RecordStore:
         from .release_import import import_release
         return import_release(self, directory, cik=cik, dry_run=dry_run)
 
+    def check_release(self, directory: str | Path, *, scope: str, cik: str | None = None) -> dict:
+        """Read and check published evidence without importing it. Choose exceptions or all passages."""
+        from .release_import import check_release
+        return check_release(self, directory, scope=scope, cik=cik)
+
     def list_features(self, *, replaced: bool = False) -> tuple["FeatureDefinition", ...]:
         """The current feature definitions by key; with `replaced`, every definition."""
         from .features import list_definitions
