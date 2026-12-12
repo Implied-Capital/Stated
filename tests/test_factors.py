@@ -223,3 +223,30 @@ class PanelTests(unittest.TestCase):
             panel(self.db, industries={"first": self.control, "second": self.control}, styles={}, **self.inputs)
         with self.assertRaisesRegex(ValueError, "outside"):
             panel(self.db, industries={"invalid": self.weight}, styles={}, **self.inputs)
+
+    def test_matched_counts_include_absent_listings_and_unknown_exposures(self):
+        first = estimate(self.db, self.spec, **self.inputs)[0]
+        spec = self.series("alternate", 2*self.x)
+        trial = estimate(self.db, replace(self.spec, candidate=spec), **self.inputs)[0]
+        obs = trial.observations[0]
+        missing = replace(obs, sample=replace(obs.sample, exposure=None))
+        reread = replace(trial, observations=(missing, *trial.observations[2:]))
+        paired = validate(first, self.spec, seed=38, trials=3, reread=reread)["reread"]
+        self.assertEqual((paired["original_used"], paired["absent"], paired["unknown"], paired["matched"]),
+                         (20, 1, 1, 18))
+        self.assertAlmostEqual(paired["original"]["factor_return"], .013)
+        self.assertAlmostEqual(paired["reread"]["factor_return"], .0065)
+        with self.assertRaisesRegex(ValueError, "duplicate security"):
+            validate(first, self.spec, seed=38, trials=3, reread=replace(trial, observations=(obs, obs)))
+
+    def test_alternate_readings_keep_separate_evidence_in_the_export(self):
+        alternate = self.series("alternate", 2*self.x)
+        plan = freeze(self.db, self.spec, holdout="2026-01-06", seed=38, trials=3)
+        folder = run(self.db, plan, reread=alternate, **self.inputs)
+        summary = json.loads((folder / "trial.json").read_text())
+        self.assertEqual(summary["reread_written"], self.db.read_feature(alternate.feature).written_at)
+        with (folder / "exposures.csv").open() as file:
+            row = next(csv.DictReader(file))
+        self.assertNotEqual(row["reading_id"], row["reread_id"])
+        self.assertEqual(self.db.read(row["reread_id"]).attributes["value"], float(row["reread_exposure"]))
+        self.assertEqual(row["reread_available"], "2026-01-02T15:00:00Z")

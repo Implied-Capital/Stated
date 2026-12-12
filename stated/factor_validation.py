@@ -73,23 +73,31 @@ def _matched(sample, reread, *, controls, normalize):
     if reread is None:
         return {"unrun": "no_independent_reading"}
     alternate = {obs.sample.security_id: obs.sample for obs in reread.observations}
+    if len(alternate) != len(reread.observations):
+        raise ValueError("duplicate security in reread")
     matched, other = [], []
+    absent, unknown = 0, 0
     for row in sample:
         second = alternate.get(row.security_id)
-        if second is None or second.exposure is None:
+        if second is None:
+            absent += 1
+            continue
+        if second.exposure is None:
+            unknown += 1
             continue
         if replace(second, exposure=row.exposure) != row:
             raise ValueError("a reread must use the same returns, weights and controls")
         matched.append(row)
         other.append(second)
+    counts = {"original_used": len(sample), "absent": absent, "unknown": unknown, "matched": len(matched)}
     if not matched:
-        return {"unrun": "no_matched_readings", "matched": 0}
+        return counts | {"unrun": "no_matched_readings"}
 
     def outcome(rows):
         result = fit(rows, controls=controls, normalize=normalize)
         return {"failure": result.failure, "factor_return": result.factor_return, "incremental_r2": result.incremental_r2}
 
-    return {"matched": len(matched), "original": outcome(matched), "reread": outcome(other)}
+    return counts | {"original": outcome(matched), "reread": outcome(other)}
 
 
 def validate(day, experiment, *, seed, trials=99, sector=None, reread=None):

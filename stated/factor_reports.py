@@ -43,24 +43,32 @@ def _export(folder, days, plan, definition, reread):
         writer = csv.writer(file)
         writer.writerow(["close", "return_date", "security_id", "issuer_id", "membership_row", "tradability_row",
                          "exposure", "reason", "subject_id", "reading_id", "reading_date", "available", "member_id",
-                         "weight", "weight_reading", "return", "return_row", "return_known", "controls", "control_readings"])
+                         "weight", "weight_reading", "return", "return_row", "return_known", "controls", "control_readings",
+                         "reread_exposure", "reread_reason", "reread_id", "reread_available"])
         for day in days:
             period = "holdout" if day.return_date >= plan.holdout else "development"
             period_counts[period] += 1
+            alternate = reread.get(day.return_date)
+            candidates = ({obs.sample.security_id: obs.candidate for obs in alternate.observations}
+                          if alternate else {})
             diagnostic = validate(day, plan.experiment, seed=plan.seed, trials=plan.trials, sector=plan.sector,
-                                  reread=reread.get(day.return_date))
+                                  reread=alternate)
             metrics.append({"decision_date": day.decision_date, "return_date": day.return_date, "period": period,
                             "predates_definition": day.decision_date < definition.written_at[:10],
                             "excluded": day.excluded, "fit": asdict(day.result), "validation": diagnostic})
             for item in day.observations:
                 row = item.candidate
                 decision = row.decision
+                second = candidates.get(decision.security_id)
                 writer.writerow([decision.close, day.return_date, decision.security_id, decision.issuer_id,
                                  decision.membership_row, decision.tradability_row, row.value, row.reason, row.subject_id,
                                  row.reading_id, row.reading_date, row.available, row.member_id, item.sample.weight,
                                  item.weight.reading_id if item.weight else None, item.sample.outcome,
                                  item.return_row, item.return_known, json.dumps(item.sample.controls),
-                                 json.dumps([control.reading_id for control in item.controls])])
+                                 json.dumps([control.reading_id for control in item.controls]),
+                                 second.value if second else None, second.reason if second else None,
+                                 (second.member_id or second.reading_id) if second else None,
+                                 second.available if second else None])
     with (folder / "returns.csv").open("w", encoding="utf-8", newline="") as file:
         fields = ["decision_date", "return_date", "period", "predates_definition", "eligible", "covered", "used",
                   "factor_return", "incremental_r2", "overlap_r2", "failure"]
@@ -99,6 +107,7 @@ def run(store, plan: Plan, *, calendar, membership, tradability, returns, conven
             if reread is not None:
                 spec = replace(reread, feature=store.read_feature(reread.feature).id)
                 summary["reread"] = asdict(spec)
+                summary["reread_written"] = store.read_feature(spec.feature).written_at
                 other = replace(plan.experiment, candidate=spec)
                 alternative = {day.return_date: day for day in estimate(store, other, **inputs, convention=convention)}
             summary.update(_export(folder, days, plan, definition, alternative))
