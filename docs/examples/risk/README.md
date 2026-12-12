@@ -46,3 +46,37 @@ also removes a real source of variation in this simulation. This comparison
 cannot isolate the effect of adding revenue shares while keeping sector.
 The longer windows overlap heavily. These retrospective results check the
 software and say nothing about forecast performance in actual markets.
+
+## Local map files
+
+The same command writes `display.json` and a new `risk-map/` directory.
+The [generator](../../../stated/risk/map.py) converts three saved one-day
+forecasts into the website's file format. It writes a company index, a
+snapshot per date and 16 shards of simulated sales disclosures. To repeat
+the export from the checkout into another new directory, run
+
+```python
+import json
+from pathlib import Path
+from stated.risk.map import generate
+
+root = Path("simulated-market")
+report, = (root / "research.sqlite.risk").iterdir()
+generate(report, json.loads((root / "display.json").read_bytes()), root / "second-map")
+```
+
+Company metadata uses stable listing IDs and a fixed capitalization in
+billions known by the first close. Supply the first eligible date for each
+sales report, whole percentages and a distributable excerpt. Only include
+facts and names cleared for the entire intended audience. Shards are public
+to anyone who can read the directory, including entries for later dates.
+
+Coordinates are the two leading axes of centered forecast correlation,
+scaled separately for each date. Direction can change. Volatility uses 252
+sessions per year. Own share divides specific by total variance. Each link
+sums positive within-group covariance divided by the pair's forecast
+volatilities, excluding market and cross-group terms. Its five slots are
+industry, style, mix, deal and other. Ranking keeps the strongest eight at
+either endpoint. These descriptive strengths can differ from correlation.
+This example contains no deals. The website's 31 historical snapshots use
+a different stored model run with inputs outside this checkout.

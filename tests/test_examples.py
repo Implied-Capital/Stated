@@ -114,3 +114,33 @@ class RiskExampleTests(unittest.TestCase):
         moves = json.loads((report / f"{day}-moves.json").read_bytes())["attribution"]
         for row in moves.values():
             self.assertAlmostEqual(sum(row["contributions"].values()), row["return"])
+
+        from stated.risk.map import generate
+        output = folder / "risk-map"
+        index = json.loads((output / "index.json").read_bytes())
+        self.assertEqual(len(index["dates"]), 3)
+        self.assertEqual(index["companies"][0][0], "S00")
+        self.assertEqual(len(list(output.glob("mix-*.json"))), 16)
+        reports = json.loads((output / "mix-00.json").read_bytes())
+        self.assertEqual(set(reports), {"0", "16"})
+        self.assertEqual(sum(line[1] for line in reports["0"][0][1]), 100)
+        self.assertIn("Issuer 0", reports["0"][0][1][0][2])
+        for day in index["dates"]:
+            data = json.loads((output / f"{day}.json").read_bytes())
+            self.assertEqual(data["date"], day)
+            self.assertEqual(len(data["nodes"]), 32)
+            self.assertTrue(data["links"])
+            for i, x, y, cap, vol, own in data["nodes"]:
+                self.assertLessEqual(max(abs(x), abs(y)), 1000)
+                self.assertTrue(0 <= own <= 100 and vol > 0 and cap > 0)
+            for i, j, industry, style, mix, deal, other, overlap, common in data["links"]:
+                self.assertTrue(0 <= i < j < 32)
+                self.assertEqual((industry, deal, other, common), (0, 0, 0, 2))
+                self.assertTrue(0 <= overlap <= 100 and style + mix > 0)
+        metadata = json.loads((folder / "display.json").read_bytes())
+        with self.assertRaises(FileExistsError):
+            generate(report, metadata, output)
+        metadata["companies"]["S00"]["as_of"] = "2026-01-01"
+        with self.assertRaisesRegex(ValueError, "future company facts"):
+            generate(report, metadata, folder / "failed")
+        self.assertFalse((folder / "failed").exists())
