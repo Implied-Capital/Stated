@@ -83,10 +83,34 @@ def _selloffs(sessions, closes, baseline):
     return np.convolve(shocks, np.ones(5))[:len(shocks)] > 1.5 * math.sqrt(5)
 
 
-def _loss_checks(pairs):
+def _underestimation_e(observations, horizon):
+    """Fixed-endpoint e-value for understated breach frequency or excess loss."""
+    if not observations:
+        return None
+    # At the null each signal has conditional expectation at most one.
+    # A bet b on a breach corresponds to a .01 + .99*b alternative rate.
+    stakes = np.array([.0025, .01, .04])
+    days, hits, excess = np.asarray(observations).T
+    signals = np.column_stack((100 * hits, excess))
+    increments = np.log1p((signals[:, :, None] - 1) * stakes)
+    # Only multiply over disjoint windows. Preserve calendar offsets even
+    # on sparse stress dates. Empty paths keep their initial value of one.
+    capital = np.zeros((horizon, 2, len(stakes)))
+    np.add.at(capital, days.astype(int) % horizon, increments)
+    log_mean = np.logaddexp.reduce(capital.ravel()) - math.log(capital.size)
+    return math.exp(min(log_mean, math.log(1e100)))
+
+
+def _loss_checks(pairs, horizon):
     hits = prior = calibrated = 0
     pinball = brier = excess = expected = 0.
-    for forecast, loss in pairs:
+    observations = []
+    for i, forecast, loss in pairs:
+        if not math.isfinite(loss):
+            # Dropping a missing outcome can select on the loss itself.
+            # Use the smallest possible evidence against the forecast.
+            observations.append((i, 0., 0.))
+            continue
         q, es = forecast.tail(.99)
         prior += not forecast.fitted
         calibrated += bool(forecast.calibrated)
@@ -95,21 +119,24 @@ def _loss_checks(pairs):
         brier += (forecast.probability(.05) - (loss > .05)) ** 2
         excess += max(0., loss - q)
         expected += .01 * (es - q)
-    n = len(pairs)
+        observations.append((i, loss > q, max(0., loss - q) / (.01 * (es - q))))
+    n = sum(math.isfinite(loss) for _, _, loss in pairs)
     return dict(paired=n, prior=prior, calibrated=calibrated, breaches=hits,
                 pinball=pinball/n if n else None, brier=brier/n if n else None,
-                excess_ratio=excess/expected if expected > 0 else None)
+                excess_ratio=excess/expected if expected > 0 else None, missing=len(pairs)-n,
+                underestimation_e=_underestimation_e(observations, horizon))
 
 
 def _tail_scores(tails, books, starts, horizon, returns, selloffs):
     rows = []
     for j, book in enumerate(books):
-        paired = [(i, -float(r)) for i, r in zip(starts, returns[:, j])
-                  if math.isfinite(r) and all(paths[book][horizon][i] is not None for paths in tails.values())]
+        scheduled = [(i, -float(r)) for i, r in zip(starts, returns[:, j])
+                     if all(paths[book][horizon][i] is not None for paths in tails.values())]
         for model, paths in tails.items():
-            pairs = [(paths[book][horizon][i], loss) for i, loss in paired]
-            stress = [pair for pair, (i, _) in zip(pairs, paired) if selloffs[i]]
-            rows.append(dict(book=book, model=model, **_loss_checks(pairs), stress=_loss_checks(stress)))
+            pairs = [(i, paths[book][horizon][i], loss) for i, loss in scheduled]
+            stress = [pair for pair in pairs if selloffs[pair[0]]]
+            rows.append(dict(book=book, model=model, **_loss_checks(pairs, horizon),
+                             stress=_loss_checks(stress, horizon)))
     return rows
 
 

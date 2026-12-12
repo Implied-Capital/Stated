@@ -143,7 +143,7 @@ The [risk model](docs/risk-statistics.md) estimates how much individual stocks m
 
 Save forecasts for the next trading day and the next 21 trading days. Open **Risk** to inspect a company or pair, see how the model breaks down a realized return and compare forecasts against the same subsequent returns.
 
-For fixed portfolios, Risk also shows [experimental value at risk and expected shortfall](docs/risk-statistics.md#portfolio-losses), the probability of losing more than 5% and how often subsequent losses exceeded 99% VaR.
+For fixed portfolios, Risk also shows [experimental value at risk and expected shortfall](docs/risk-statistics.md#portfolio-losses) and the probability of losses above a selected threshold. Check how often and how far subsequent losses exceeded 99% VaR, both overall and after market selloffs.
 
 Run `python docs/examples/risk/main.py` after installing the risk extra to try the full model on invented inputs. The [comparison example](docs/examples/risk/) creates a factor report and two sets of risk forecasts for 32 simulated companies. Run it from a checkout in an environment with the supported Python and SQLite versions.
 

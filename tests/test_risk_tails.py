@@ -137,3 +137,24 @@ class PortfolioTests(unittest.TestCase):
         self.assertEqual(row["breaches"], 1)
         self.assertEqual(row["stress"]["paired"], 0)
         self.assertIsNone(row["stress"]["excess_ratio"])
+
+    def test_evidence_keeps_overlapping_windows_and_missing_losses_separate(self):
+        from stated.risk.scoring import _loss_checks, _underestimation_e
+        # A single crash appears in 21 monthly windows. Each offset sees it once.
+        hit = (True, 100.)
+        single = _underestimation_e([(0, *hit)], 1)
+        cluster = [(i, *hit) for i in range(21)]
+        self.assertAlmostEqual(_underestimation_e(cluster, 21), single)
+        self.assertGreater(_underestimation_e(cluster, 1), 1e10)
+        self.assertAlmostEqual(_underestimation_e([(20, *hit)], 21), (20 + single)/21)
+        # Stress dates 21 closes apart belong to one path even with a gap.
+        double = _underestimation_e([(0, *hit), (1, *hit)], 1)
+        self.assertAlmostEqual(_underestimation_e([(2, *hit), (23, *hit)], 21), (20 + double)/21)
+        no_hit = _underestimation_e([(0, False, 0.)], 1)
+        self.assertAlmostEqual(.99 * no_hit + .01 * single, 1.)
+        self.assertLessEqual(_underestimation_e(cluster*100, 1), 1.001e100)
+        law = Loss(.0001, .01, 6., 0., 260)
+        check = _loss_checks([(0, law, .1), (1, law, np.nan)], 1)
+        self.assertEqual(check["paired"], 1)
+        self.assertEqual(check["missing"], 1)
+        self.assertLess(check["underestimation_e"], _loss_checks([(0, law, .1)], 1)["underestimation_e"])

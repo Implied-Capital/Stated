@@ -444,6 +444,36 @@ of the full prior universe. Require all five estimates and a sum above
 1.5 × √5. A late return may count as an outcome but cannot define a selloff.
 The selloff cutoff labels an evaluation subset and never switches the model.
 
+### Evidence of underestimated losses
+
+For a fixed book, evaluation period, horizon and subset of closes, the
+[e-backtest](https://sas.uwaterloo.ca/~wang/papers/2025Wang-Wang-Ziegel-MS.pdf)
+checks two conditional bounds together. The probability of exceeding VaR is
+at most 1%, and expected loss in excess of that threshold is at most
+0.01 × (ES − VaR). The second bound concerns the pair of forecasts.
+It does not isolate a mistake in ES.
+
+Use two signals X, the breach indicator times 100 and positive excess loss
+divided by its forecast amount. Each has conditional expectation at most
+one under these bounds. For each signal and stake b in 0.0025, 0.01 and
+0.04, multiply 1 + b(X − 1) across nonoverlapping windows. The stakes
+represent modest to large departures, equivalent for breaches to rates
+of about 1.25%, 2% and 5%. Average the products over signals, stakes and
+all horizon offsets. Keep the original session indices even when examining
+only selloffs. An empty offset contributes one. For an issued pair with
+a missing outcome use zero for both signals, the most conservative values.
+The other scores omit missing outcomes. Computation uses logs and caps the
+reported e-value at 10¹⁰⁰.
+
+This average has expectation at most one for a fixed endpoint under the
+conditional bounds, including conditional on the preceding realized history.
+No independence across offsets is needed. By Markov's inequality, a value of
+20 or more has probability at most 5% for one prespecified comparison.
+This guarantee requires honest prospective selection, including the book,
+model, endpoints and subset. Do not apply it to the largest value after
+scanning rows or changing the endpoint. A low value may reflect very little
+data. It gives no assurance against overestimating risk.
+
 ## Save a local comparison
 
 ```python

@@ -949,16 +949,20 @@ function renderRisk() {
       })));
     if (scores.portfolios?.tails) {
       const checks = stress => trialTable(
-        ["Portfolio", "Model", "Matched", "Prior only", "Calibrated", "99% breaches", "Rate", "Excess ratio", "Quantile loss", "5% Brier score"],
+        ["Portfolio", "Model", "Matched", "Prior", "Calibrated", "Breaches", "Rate", "Excess ratio", "E-value", "Quantile loss", "5% Brier"],
         scores.portfolios.tails.map(row => {
           const r = stress ? row.stress : row;
           return [row.book, row.model, r.paired, r.prior, r.calibrated, r.breaches,
-            r.paired ? pct(r.breaches / r.paired) : "—", fmt(r.excess_ratio), fmt(r.pinball), fmt(r.brier)];
+            r.paired ? pct(r.breaches / r.paired) : "—", fmt(r.excess_ratio), fmt(r.underestimation_e), fmt(r.pinball), fmt(r.brier)];
         }));
       node.append(el("h2", { text: "Portfolio loss checks" }), checks(false));
       note("Target breach rate 1%. Lower quantile loss and Brier score are better. The Brier score checks the chance of losing more than 5%.");
       if (scores.portfolios.tails[0]?.stress) {
         note("The excess ratio compares total losses beyond 99% VaR with the amount implied by ES. Above 1 means the model underestimated the excess.");
+        if ("underestimation_e" in scores.portfolios.tails[0]) {
+          note("High e-values flag repeated or severe losses beyond VaR. A value of 20 is a 5% warning for a single preselected test. " +
+            "Retrospective choices and scanning rows invalidate that guarantee. Low values cannot establish accuracy.");
+        }
         node.append(el("h2", { text: "After market selloffs" }), checks(true));
         note("Same checks on closes when the past five market moves, scaled by their prior baseline volatility, sum to a loss above 1.5 × √5.");
       }
