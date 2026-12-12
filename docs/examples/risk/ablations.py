@@ -12,6 +12,7 @@ from stated.risk.scoring import Evaluation
 from stated.demo import define_disclosure
 from stated.disclosures import record_disclosure
 from stated.risk.deals import deals
+from stated.risk.events import Results, schedules
 from stated.risk.structure import Pair, customers, revenue
 
 
@@ -38,6 +39,19 @@ def relationships(db, path, days):
            terms | {"status": "terminated", "resolved": days[100]})
 
 
+def notices(db, days, base):
+    key = "next_results_session"
+    db.define_feature(key=key, instructions="Next trading session affected by announced results.",
+                      type="date", author_id="simulation")
+    rows = [f"I1,{i},{days[i-4]}T14:00:00Z,{days[i]}" for i in range(8, len(days), 10)]
+    table = db.ingest_table(description="Simulated announcements",
+                            table_text="issuer,period,available,session\n" + "\n".join(rows) + "\n",
+                            attributes={"published": "2024-12-31T00:00:00Z"}, author_id="simulation")
+    db.import_feature(key, table.id, author_id="simulation", identity={"issuer": "issuer"}, period="period",
+                      value="session", published="available")
+    return schedules(db, base, key, calendar=days, identity="issuer")
+
+
 def main(folder):
     folder.mkdir(parents=True)
     path = folder / "research.sqlite"
@@ -48,11 +62,14 @@ def main(folder):
         relationships(db, path, days)
         prices = {(day, "S03"): (60, day + "T20:00:00Z") for day in days}
         base = panel(db, industries={"sector": sector}, styles={"size": size}, **inputs)
+        events = notices(db, days, base)
         for label, candidate in [
             ("Revenue", revenue(db, base, mix)),
             ("Similarity", revenue(db, base, mix, similarity=True)),
             ("Customer", customers(db, base, {"sales": Pair("I1", "I2")}, identity="issuer")),
             ("Deal", deals(db, base, {"offer": Pair("I3", "I4")}, prices=prices, identity="issuer")),
+            ("Results", Results(events, {})),
+            ("Results with peers", Results(events, {"S01": ["S02"]})),
         ]:
             report = save(path, base, candidate, rules, portfolios=BOOKS, label=label,
                           inputs={"seed": SEED, "tables": inputs, "mix": mix["Power"].feature})

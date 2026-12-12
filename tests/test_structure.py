@@ -124,3 +124,45 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(panel.sessions[0].diagnostics["missing"]["deal:stock:AB"]["b"], "incomplete_terms")
         np.testing.assert_array_equal(panel.sessions[1].exposures[:, 1:], [[0, 0], [0, 1], [0, 0]])
         np.testing.assert_array_equal(panel.sessions[2].exposures[:, 1:], [[1, 0], [1, 0], [0, 0]])
+
+    def test_announced_results_revisions_horizons_and_estimated_spillover(self):
+        from stated.risk.events import Results, schedules
+        definition = self.db.define_feature(key="results", type="date", instructions="Next session.", author_id="test")
+        days = [s.close[:10] for s in self.panel.sessions]
+
+        def announce(day, target, old=None, late=False):
+            with RecordStore(self.path, as_of=day) as db:
+                stamp = day + ("T21:30:00Z" if late else "T14:00:00Z")
+                text = "Results expected on " + target
+                source = db.ingest_source(description="Notice", document_text=text,
+                                          attributes={"published": stamp}, author_id="test")
+                record = {"ref": "v", "kind": "Variable", "text": text,
+                          "attributes": {"feature": definition.id, "key": "results", "value": target},
+                          "citations": [{"source_id": source.id, "quote": text}]}
+                links = [{"from_id": "v", "to_id": self.issuers[0], "relation": "about"}]
+                if old:
+                    links.append({"from_id": "v", "to_id": old, "relation": "updates"})
+                return db.contribute(records=[record], links=links, author_id="test").records["v"].id
+
+        def run(panel):
+            scheduled = schedules(self.db, panel, definition.id, calendar=days)
+            return list(Results(scheduled, {"a": ["b"]}).forecasts())
+
+        initial = announce(days[0], days[2])
+        before = run(self.panel)
+        revision = announce(days[1], days[3], initial, late=True)
+        next_notice = announce(days[3], days[4], revision)
+        after = run(self.panel)
+        self.assertEqual([f.export() for f in before[:4]], [f.export() for f in after[:4]])
+        self.assertEqual(after[0].diagnostics["active_events"], [])
+        self.assertEqual(after[1].diagnostics["active_events"], ["a"])
+        self.assertEqual(after[2].diagnostics["events"]["a"]["reading"], initial)
+        self.assertEqual(after[4].diagnostics["events"]["a"]["reading"], revision)
+        self.assertEqual(after[6].diagnostics["readings"]["results:a"]["b"], next_notice)
+        self.assertEqual(after[6].diagnostics["event_observations"], 2)
+        self.assertGreater(after[6].diagnostics["event_variance"], 0)
+        self.assertGreater(after[6].diagnostics["spillover"], 0)
+        self.assertEqual(after[8].diagnostics["schedule_gaps"]["a"], "unknown_or_elapsed")
+        self.assertTrue(all(np.linalg.eigvalsh(f.covariance()).min() >= -1e-12 for f in after))
+        prefix = run(replace(self.panel, sessions=self.panel.sessions[:3]))
+        self.assertEqual([f.export() for f in prefix], [f.export() for f in after[:6]])
