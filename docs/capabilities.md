@@ -41,14 +41,19 @@ and twelve curated readings of filings from seven companies, plus the acquisitio
 | Organic revenue growth | 5,541 readings for 1,041 issuers | P&G's October 22 value of 4% became available at 20:10:33 UTC, after a 20:00 close. |
 | Business mix | 6,490 readings for 1,490 issuers and 12,219 member rows | Compare Disney's fiscal 2025 allocation with the published members. Skyworks has a separate inferred classification. |
 | Customer concentration | Four readings covering five customers | Apple accounted for 67% of Skyworks’ fiscal 2025 revenue. NVIDIA and Broadcom left three customers unnamed. |
-| Acquisition filings | 1,631 readings for 805 filers | 632 observations identify events at 434 filers. Buyer and target can report the same deal. |
+| Acquisition filings | 1,632 readings for 805 filers | 632 observations identify events at 434 filers. Buyer and target can report the same deal. |
 | Proposed acquisitions | Eight readings covering four proposals | Microsoft and Chevron closed their deals. Adobe’s deal was terminated. The latest Skyworks reading still describes a proposal. |
 
 The initial [acquisition history](map.md#acquisition-filings) spans April 25, 2018
 through November 30, 2026. It uses selected 8-Ks near merger communications
 and subsequent reports by targets. Seventeen failed readings were excluded.
-Of 1,592 checked readings, 974 found no event. A further 39 readings through
-December 11 identified five agreement reports and nine closing reports.
+Of 1,592 checked readings, 974 found no event. A supplemental keyword search through
+December 11 added 39 readings, including five agreement reports and nine
+closing reports. With the [form rules](map.md#acquisition-filings) and
+filings through December 11, the publisher finalized December 1–10 and
+added one reading. A December 7 Form 425 put GameStop's December 8
+8-K and earnings release on the reading list. The reader found no new
+deal in those documents.
 The sample is incomplete. A missing filing cannot establish that a deal
 never occurred. For 128 readings, input documents span more than one UTC
 date and the reading becomes available on the later day.

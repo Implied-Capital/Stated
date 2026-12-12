@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Added the historical SEC form and pending-target selection rules to the risk extra. Daily acquisition readings use those rules and record the triggering form for announcements.
 - Added cited acquisition filings to the base, Map and risk inputs, including events reported by targets.
 
 - Added dated examples to Map for Skyworks, Cirrus Logic, NVIDIA and Microsoft. Customer percentages retain the filing’s approximation qualifier.

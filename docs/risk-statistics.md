@@ -136,6 +136,55 @@ bounds model use and says nothing about the legal outcome. Use
 reading may first be usable after the initial filing, because the reader
 also saw later material.
 
+### Reproduce the acquisition screen
+
+Install the risk extra. The [selector](../stated/risk/acquisition_candidates.py)
+takes filing metadata, a mapping from SEC accession to the document IDs
+of the report and its exhibits, and the first and last membership dates
+for each CIK. Use Eastern calendar days for membership. Include all
+matching forms and reports in the lookback, even when the catalog lacks
+their text. Those matches can affect later selections.
+
+This example uses invented identifiers. The form on Tuesday selects
+Monday's report. The report cannot enter a form-selected signal before
+Tuesday's filing.
+
+```python
+from datetime import date, datetime
+from stated.risk.acquisition_candidates import Filing, announcements
+
+cik = "0000000001"
+reports = [
+    Filing(cik, "0000000001-26-000001", "8-K",
+           datetime.fromisoformat("2026-01-05T20:00:00Z"), frozenset({"1.01"})),
+    Filing(cik, "0000000001-26-000002", "425",
+           datetime.fromisoformat("2026-01-06T15:00:00Z")),
+]
+catalog = {reports[0].accession: ["report", "exhibit"]}
+membership = {cik: (date(2025, 1, 1), date(2026, 1, 31))}
+job, = announcements(reports, catalog, membership)
+assert job.key == "0000000001_20260106"
+assert job.documents == ("report", "exhibit")
+assert job.selection()["trigger"]["published"] == "2026-01-06T15:00:00Z"
+```
+
+For follow-ups, pass `followups` the reports, catalog, trading dates,
+target windows and the set of announcement keys already read, including
+readings where the result was `none`. Build the windows with
+`target_windows(readings(db), market.dates)` from the readings known
+so far. To reproduce a security panel's price eligibility, use
+`deals[["cik", "start", "end"]].itertuples(index=False, name=None)`
+from the `episodes` example instead. Recompute after each batch because
+a termination can remove later reports from the list.
+
+The historical replay used the original membership, filing metadata,
+document catalog and final target windows. All 1,440 announcement keys
+and 132 final follow-up keys matched, including the document IDs for
+each. An additional 37 follow-ups had been read in earlier rounds before
+the windows changed. Those readings explain why the original run had
+1,609 results before validation. The replay checks which documents were
+selected. It does not measure the accuracy of the interpretations.
+
 The [research scorecard](../stated/risk/scorecard.py) includes individual
 stocks, benchmarks, share-class pairs, hedges, the joint return distribution
 and other portfolios. It uses non-overlapping 21-session windows, summing
