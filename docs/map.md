@@ -34,6 +34,26 @@ stated --db research.sqlite run-features customer_concentration proposed_acquisi
 
 The count is the number of standing members. A missing reading leaves the date pending. A first reading with no disclosure gives an unknown count. Explicit absence gives zero. A customer with a reported share of zero still counts. An anonymous customer has no link to an inferred company. A proposed deal stands until the evidence supports closing or termination. Check the cited text yourself. These are instructions for the reader, and automatic citation checks cannot establish that the reader understood the filing.
 
+### Replay a checked reading
+
+The [demo loader](../stated/demo.py) uses `stated.disclosures.record_disclosure` for a systematic replay. Call it in date order from a feature run with a store opened at its cutoff. The example below assumes a customer identified by `buyer_id`, a disclosure document and an exact passage. Use the full record IDs.
+
+```python
+from stated.disclosures import record_disclosure
+
+with RecordStore("research.sqlite", as_of=cutoff) as db:
+    record_disclosure(db, "customer_concentration", subject_id, author_id="annual-run",
+                      text="Annual concentration disclosure.", changes=[{
+                          "other_id": buyer_id, "text": summary,
+                          "citations": [{"source_id": filing_id, "quote": passage}],
+                          "attributes": {"named": True, "period": fiscal_year, "value": share}
+                      }])
+```
+
+Give every changed member a complete reading, including its qualifiers. For an unnamed customer use a disclosure-specific `label` instead of `other_id` and set `named` to false. Use `changes=[]` with `unknown=True` for a first unknown reading. A count of zero requires evidence, supplied as `citations` on the call when there are no member changes.
+
+For `proposed_acquisitions`, give `announced`, `status` (`proposed`), and the disclosed terms in `cash_per_share`, `currency` and `shares_per_share`. A change to `closed` or `terminated` needs a matching proposal, a `resolved` date by the cutoff and a separate source published on or after that date. Verify that its passage confirms resolution. Omitted members keep their prior readings. The helper writes all changes and the new count together, linking each member to its own previous version. Read both directions with `relationships` and inspect ended versions with `members`.
+
 ## How relationships are stored
 
 A feature writes one value per subject and date. A set also has members, each a dated Variable with its own quantity, citations and links to the parties.
