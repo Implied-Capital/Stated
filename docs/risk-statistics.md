@@ -278,3 +278,40 @@ Both horizons use the terms then known. No resolution date is inferred.
 No consideration is imputed for missing legs, contingent payments, collars
 or currencies other than USD. Restrict the experiment to fixed terms.
 The model does not estimate completion odds or the probability of payment.
+
+## Announced results
+
+Define a date feature for the **next trading session affected by results**.
+Record the session implied by a public announcement and the exchange's
+calendar. Use the following session for an after-close release. Record
+unknown when the timing is insufficient, and cite each revision. The
+[simulation](examples/risk/ablations.py) imports dated notices from a table.
+
+```python
+from stated.risk.events import Results, schedules
+scheduled = schedules(db, baseline, "next_results_session", calendar=days, identity="issuer")
+direct = Results(scheduled, {})
+with_peers = Results(scheduled, {"S01": ["S02"]}, prior_count=10)
+```
+
+Use the complete calendar known before the experiment, including the next
+21 sessions. Restrict the panel to consecutive closes on it. Peer lists use
+preselected **security** IDs. A schedule change takes effect only after its
+public evidence. An elapsed date, unavailable notice, ambiguous issuer or
+date outside the calendar adds no event. Diagnostics expose these gaps and
+the remaining calendar length. Only the next event per issuer is modeled.
+
+For each prior scheduled one-day event with a timely return, pool squared
+return minus the preceding model variance. Shrink the mean toward zero with
+ten zero observations by default and floor it at zero. Estimate spillover
+from the excess return cross-product over the preceding covariance, pooled
+and divided by reporting companies' squared returns for matched pairs.
+Clip to ±1 and shrink toward zero by the same prior count. Each eligible
+event adds one independent common shock over horizons containing its session.
+The reporter loads with one and nominated peers with the estimated coefficient.
+Open the results exposure in Risk for the dated schedule evidence.
+
+These are scheduled windows, even when an announcement ultimately moves.
+This estimate can double-count variance already absorbed by the base model.
+It pools different companies and events and ignores differences in their
+scale. Use it as an experimental comparison. No model predicts the results.

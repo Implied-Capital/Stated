@@ -111,3 +111,14 @@ process. This is a check on adding irrelevant information.
 
 The customer component was mixed and the deal component lost across all
 four comparisons. Neither is enabled by default.
+
+Issuer 1 also announces simulated results four sessions in advance every ten
+sessions. Adding a schedule alone or with a nominated peer gave mixed results.
+
+| Added component | 1-day securities | 1-day books | 21-day securities | 21-day books |
+| --- | ---: | ---: | ---: | ---: |
+| Scheduled results | +0.000091 (0.000111) | +0.002624 (0.001084) | −0.000084 (0.000083) | −0.000746 (0.000645) |
+| Results with peers | +0.000098 (0.000114) | +0.001844 (0.000759) | −0.000082 (0.000082) | −0.000511 (0.000437) |
+
+Both increased one-day loss. The 21-day changes were small compared with
+their uncertainty. These comparisons use the same conventional baseline.
