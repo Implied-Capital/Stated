@@ -224,6 +224,12 @@ In a first trial on five companies at two dates, single readings named the same 
 
 ### Acquisition filings
 
+Run `stated pull`, then open **Map** and search for Activision Blizzard
+as of January 20, 2022. Open **Acquisition filings** to see the target's
+report of its sale to Microsoft. Change the date to January 17 to check
+that the announcement is still hidden. **Features** lists each filer's
+history, including reports where the reader found no event.
+
 `acquisition_filings` records what a company reported about an acquisition in
 selected 8-Ks and exhibits. Both buyers and targets file reports. An
 agreement, offer, change of terms, termination or completion is an event.

@@ -34,14 +34,24 @@ exclude installation unless stated. A live answer or reading can cost money.
 
 The [base](../stated/base.json) through December 11, 2026 includes these readings.
 Counts include unknown values. The data comes from Stated’s [published features](https://statedlabs.com/features/)
-and twelve curated readings of filings from seven companies.
+and twelve curated readings of filings from seven companies, plus the acquisition filing history.
 
 | Family | Available sample | Verification |
 | --- | --- | --- |
 | Organic revenue growth | 5,541 readings for 1,041 issuers | P&G's October 22 value of 4% became available at 20:10:33 UTC, after a 20:00 close. |
 | Business mix | 6,490 readings for 1,490 issuers and 12,219 member rows | Compare Disney's fiscal 2025 allocation with the published members. Skyworks has a separate inferred classification. |
 | Customer concentration | Four readings covering five customers | Apple accounted for 67% of Skyworks’ fiscal 2025 revenue. NVIDIA and Broadcom left three customers unnamed. |
+| Acquisition filings | 1,631 readings for 805 filers | 632 observations identify events at 434 filers. Buyer and target can report the same deal. |
 | Proposed acquisitions | Eight readings covering four proposals | Microsoft and Chevron closed their deals. Adobe’s deal was terminated. The latest Skyworks reading still describes a proposal. |
+
+The initial [acquisition history](map.md#acquisition-filings) spans April 25, 2018
+through November 30, 2026. It uses selected 8-Ks near merger communications
+and subsequent reports by targets. Seventeen failed readings were excluded.
+Of 1,592 checked readings, 974 found no event. A further 39 readings through
+December 11 identified five agreement reports and nine closing reports.
+The sample is incomplete. A missing filing cannot establish that a deal
+never occurred. For 128 readings, input documents span more than one UTC
+date and the reading becomes available on the later day.
 
 The December 10 source files contain 5,592 growth readings and 6,506 business mix readings.
 We left out 52 growth and 16 business mix readings across 13 issuers because

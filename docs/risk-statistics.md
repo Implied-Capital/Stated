@@ -112,6 +112,30 @@ and units. Keep dates and security order aligned across all inputs.
   panel row and end it at the first row where those terms no longer apply.
   Use `episodes` to derive these from readings or supply episodes directly.
 
+To use the [acquisition filings](map.md#acquisition-filings) in the base,
+open your database at the last date you want to include. The panel's
+company IDs must be ten-digit SEC CIKs. Supply unadjusted `prices` by
+`security_id` and `date` with a `close` column, and company metadata
+with `cik`, `name` and `former_names` (a JSON array of objects with a
+`name`, or an empty array encoded as `"[]"`).
+
+```python
+from stated import RecordStore
+from stated.risk.acquisitions import readings, episodes
+
+with RecordStore("research.sqlite", as_of="2026-11-30", read_only=True) as db:
+    filings = readings(db)
+deals = episodes(market, filings, prices=prices, meta=companies)
+```
+
+Pass `deals` to `MainModel`. The reporting company must be the target
+of a signed agreement to start a period under the default settings.
+A later amendment can change the terms. The default 500-session limit
+bounds model use and says nothing about the legal outcome. Use
+`record_id` to inspect the exact evidence behind an input. A combined
+reading may first be usable after the initial filing, because the reader
+also saw later material.
+
 The [research scorecard](../stated/risk/scorecard.py) includes individual
 stocks, benchmarks, share-class pairs, hedges, the joint return distribution
 and other portfolios. It uses non-overlapping 21-session windows, summing

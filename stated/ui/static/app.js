@@ -359,6 +359,25 @@ function mapClaim(item, company) {
   return claim;
 }
 
+function acquisitionFiling(item) {
+  const events = { agreement: "Agreement", offer: "Offer", change: "Terms changed",
+    ended: "Deal ended", completed: "Deal closed" };
+  const buyer = item.acquirer || "Unknown buyer", target = item.target || "Unknown target";
+  const title = [item.accepted.slice(0, 10), events[item.event], buyer + " → " + target].join(" · ");
+  const details = el("details", { class: "claim" }, [el("summary", { text: title })]);
+  const terms = [];
+  if (Number.isFinite(item.cash_per_share)) terms.push("$" + item.cash_per_share + " cash");
+  if (Number.isFinite(item.exchange_ratio)) terms.push(item.exchange_ratio + " buyer shares");
+  if (Number.isFinite(item.stock_value_per_share)) terms.push("$" + item.stock_value_per_share + " in stock");
+  if (terms.length) details.append(el("p", { text: terms.join(item.choice ? " or " : " plus ") + " per target share" }));
+  if (item.other) details.append(el("p", { text: item.other }));
+  if (item.expected_close) details.append(el("p", { text: "Expected at filing · " + item.expected_close }));
+  details.append(el("small", { text: "Filer role · " + (item.role === "none" ? "unclear" : item.role) +
+    " · Available " + item.accepted }));
+  for (const citation of item.citations) details.append(mapPassage(citation));
+  return details;
+}
+
 function renderMap() {
   const { result, query, date, history } = mapState;
   const node = el("div", { class: "features map" });
@@ -425,6 +444,11 @@ function renderMap() {
         if (group.length) node.append(el("h2", { text: title }), ...group.map((item) => mapClaim(item, result.id)));
       }
       if (result.more) note("Showing the first 200 relationships.");
+      if (result.acquisitions?.length) {
+        node.append(el("h2", { text: "Acquisition filings" }));
+        note("Events reported by this company. Open a filing to see the terms and evidence.");
+        node.append(...result.acquisitions.map(acquisitionFiling));
+      }
       if (result.excerpts.length) {
         node.append(el("h2", { text: "Source excerpts" }));
         for (const excerpt of result.excerpts) {

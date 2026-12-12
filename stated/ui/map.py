@@ -125,6 +125,26 @@ def _disclosure(store, relationship):
     return {field: attrs[field] for field in fields if field in attrs}
 
 
+def _events(store, identity):
+    """Filing observations stay separate from the count of still-pending targets."""
+    from ..acquisition_filings import KEY
+
+    try:
+        store.read_feature(KEY)
+    except KeyError:
+        return []
+    items = []
+    for value in store.feature_values(KEY, entity_id=identity).values:
+        record = store.read(value["id"])
+        if record.layer != "base" or record.author_id != "stated-acquisitions":
+            continue
+        for event in record.attributes["events"]:
+            if event["event"] != "none":
+                citations = [_evidence(store, record.attributes["citations"][i]) for i in event["evidence"]]
+                items.append({**event, "citations": citations})
+    return sorted(items, key=lambda item: item["accepted"], reverse=True)
+
+
 def browse(path, date, query="", identity=""):
     with RecordStore(path, as_of=_day(date, "date"), read_only=True) as store:
         result = {"date": date}
@@ -151,4 +171,4 @@ def browse(path, date, query="", identity=""):
                                      "units": definition.units})
         return result | {"id": entity.id, "name": entity.text, "cik": entity.attributes.get("cik"),
                          "relationships": items, "coverage": coverage, "more": len(rows) > 200,
-                         "excerpts": _excerpts(store, entity.id)}
+                         "excerpts": _excerpts(store, entity.id), "acquisitions": _events(store, entity.id)}
