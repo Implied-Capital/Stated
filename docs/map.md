@@ -8,6 +8,20 @@ The selected date limits the evidence shown. A reading can be older than that da
 
 **Source excerpts** shows short passages independently of feature readings. In the demo, open Products to read Item 1 of the November 7, 2025 annual report. A loader can include a passage as a local Source of up to 4,096 UTF-8 bytes with an `excerpt_title` attribute and an `about` link to the company. The view shows the latest 20 eligible passages. Both the Source and its link must be visible at the cutoff.
 
+### Read the company view
+
+**Revenue classified** is the share covered by the business mix estimates.
+The share can be less than 100%. Expand **Evidence and reading** for the
+original member key, explanation and quoted text. A company's product
+description alone does not establish a revenue split.
+
+**Customers disclosed** counts standing customer relationships. Open a row
+to check sales channels and the fiscal period. An anonymous customer can
+have a share without an identity link. **Pending acquisitions** counts
+standing proposals. Terms are per eligible target share in either direction.
+Missing amounts stay unknown. Check the cited agreement for exceptions,
+withholding and other qualifications.
+
 ## Try the two disclosure definitions
 
 The offline demo holds three curated readings for one issuer, each with a verified passage. It has no ongoing feed. If you have an older demo, use `stated demo --folder ~/Stated-demo-2` to keep both versions.

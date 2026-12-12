@@ -310,20 +310,52 @@ function mapPassage(citation) {
     el("p", { text: citation.quote || "Source passage unavailable at this date." }), source]);
 }
 
+function mapTerms(disclosure) {
+  const terms = [];
+  const cash = disclosure.cash_per_share ?? disclosure.cash_usd_per_share;
+  if (Number.isFinite(cash)) {
+    const amount = cash.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 12 });
+    terms.push([disclosure.currency, amount, "cash"].filter(Boolean).join(" "));
+  }
+  if (Number.isFinite(disclosure.shares_per_share)) {
+    const shares = disclosure.shares_per_share.toLocaleString("en-US",
+      { minimumFractionDigits: 3, maximumFractionDigits: 12 });
+    terms.push(shares + " buyer shares");
+  }
+  return terms.length ? terms.join(" + ") + " per eligible target share" : "";
+}
+
 function mapClaim(item, company) {
   const incoming = item.subject_id !== company;
   const other = incoming ? item.subject_id : item.other_id;
   const name = incoming ? item.subject : item.other;
+  const disclosure = item.disclosure || {};
+  const unresolved = disclosure.named === false ? "Anonymous customer" : "Unresolved counterparty";
+  const label = item.member ? item.member.replaceAll("_", " ") : [unresolved, disclosure.label].filter(Boolean).join(" · ");
   const link = other ? mapButton(name, () => loadMap(mapState.query, mapState.date, [...mapState.history, other]))
-    : el("span", { text: item.member || "Unresolved counterparty" });
-  const details = el("details", {}, [el("summary", { text: item.text })]);
+    : el("span", { text: label });
+  const details = el("details", {}, [el("summary", { text: "Evidence and reading" }), el("p", { text: item.text })]);
+  if (item.member) details.append(el("small", { text: "Member key · " + item.member }));
+  if (Array.isArray(disclosure.channels) && disclosure.channels.length) {
+    details.append(el("small", { text: "Sales channels · " + disclosure.channels.join(", ") }));
+  }
   if (!item.citations.length) details.append(el("p", { class: "muted", text: "No passage attached." }));
   for (const citation of item.citations) details.append(mapPassage(citation));
   details.append(mapButton("Full feature history · all dates", () => openSeries(item.set, item.subject_id)));
   const units = item.kind === "business_mix" || item.units === "share of revenue" ? "fraction" : item.units;
-  const value = item.value === null ? "No quantity given" : shown(item.value, units);
-  return el("article", { class: "claim" }, [el("div", { class: "claim-line" }, [link, value,
-    el("span", { class: "muted", text: item.kind.replaceAll("_", " ") + " · " + item.as_of })]), details]);
+  const deal = item.kind === "acquisition_target";
+  const amount = item.value === null ? "Quantity unknown" : shown(item.value, units);
+  const value = deal ? disclosure.status || "Status unknown" : amount;
+  const kind = deal && incoming ? "buyer" : item.kind === "business_mix" ? "estimated share" : item.kind.replaceAll("_", " ");
+  const line = el("div", { class: "claim-line" }, [link, value,
+    el("span", { class: "muted", text: [kind, disclosure.period, item.as_of].filter(Boolean).join(" · ") })]);
+  const claim = el("article", { class: "claim" }, [line]);
+  if (deal) {
+    const announced = disclosure.announced && "Announced " + disclosure.announced;
+    claim.append(el("p", { text: [announced, mapTerms(disclosure) || "Terms unknown"].filter(Boolean).join(" · ") }));
+  }
+  claim.append(details);
+  return claim;
 }
 
 function renderMap() {
@@ -357,10 +389,16 @@ function renderMap() {
     } else {
       node.append(el("h1", { text: result.name }));
       note([result.cik && "CIK " + result.cik, "As of " + date].filter(Boolean).join(" · "));
+      const coverage = el("div", { class: "stats" });
+      const labels = new Map([["customer_concentration", "Customers disclosed"],
+        ["business_mix", "Revenue classified"], ["proposed_acquisitions", "Pending acquisitions"]]);
       for (const head of result.coverage) {
         const value = head.value === null ? "Unknown" : inUnits(head.value, head.feature === "business_mix" ? "fraction" : head.units);
-        note(`${head.feature.replaceAll("_", " ")} · ${value} on ${head.date}`);
+        coverage.append(el("div", { class: "count" }, [
+          el("span", { text: labels.get(head.feature) || head.feature.replaceAll("_", " ") }),
+          el("b", { text: value }), el("span", { text: head.date })]));
       }
+      if (result.coverage.length) node.append(coverage);
       if (!result.relationships.length) note("No standing relationships at this date.");
       for (const [title, test] of [["Business lines", (item) => item.kind === "business_mix"],
         ["Outgoing", (item) => item.kind !== "business_mix" && item.subject_id === result.id],

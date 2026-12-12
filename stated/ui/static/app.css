@@ -24,6 +24,9 @@ button { cursor: pointer; background: #FFFFFF; border: 1px solid var(--ink); pad
 .map input[type=search] { flex: 1; }
 .map form button { background: var(--ink); color: white; }
 .map .claim { border-top: 1px solid var(--line); padding-top: 12px; }
+.map .claim-line { flex-wrap: wrap; gap: 4px 16px; }
+.map .claim > p { margin-top: 5px; font-size: 14px; }
+.map .claim summary { margin-bottom: 6px; color: var(--mute); }
 .map .claim-line > :first-child { font-weight: 600; }
 .map .claim-line .muted { margin-left: auto; }
 .map details { margin-top: 8px; font-size: 14px; }

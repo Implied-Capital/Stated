@@ -84,6 +84,19 @@ def _excerpts(store, identity):
     return excerpts
 
 
+def _disclosure(store, relationship):
+    """Select display fields from the standing version, including on reverse traversal."""
+    fields = {
+        "acquisition_target": ("status", "announced", "cash_per_share", "cash_usd_per_share",
+                               "currency", "shares_per_share"),
+        "customer": ("named", "label", "period", "channels"),
+    }.get(relationship.kind)
+    if fields is None:
+        return {}
+    attrs = store.read(relationship.id).attributes
+    return {field: attrs[field] for field in fields if field in attrs}
+
+
 def browse(path, date, query="", identity=""):
     with RecordStore(path, as_of=_day(date, "date"), read_only=True) as store:
         attached = any(layer.name == "map" and not layer.writable for layer in store.layers())
@@ -97,6 +110,7 @@ def browse(path, date, query="", identity=""):
         for relationship in rows[:200]:
             item = asdict(relationship)
             item["feature"] = store.read_feature(relationship.set).key
+            item["disclosure"] = _disclosure(store, relationship)
             item["citations"] = [_evidence(store, citation) for citation in relationship.citations]
             items.append(item)
         coverage = []
