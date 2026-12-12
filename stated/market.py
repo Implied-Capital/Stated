@@ -8,12 +8,16 @@ from .table_features import _availability, _rows, _stamp
 
 
 @dataclass(frozen=True)
-class Observation:
+class Membership:
     date: str
     security_id: str
     issuer_id: str
     membership_row: int
     membership_known: str
+
+
+@dataclass(frozen=True)
+class Observation(Membership):
     return_row: int | None
     return_value: float | None
     return_known: str | None
@@ -61,10 +65,7 @@ def _intervals(store, membership):
     return groups
 
 
-def observations(store, *, calendar, membership, returns, convention):
-    """One row per active security and session. Retain missing observations and both availability bounds."""
-    if not isinstance(convention, str) or not convention.strip():
-        raise ValueError("give a return convention")
+def _calendar(store, calendar):
     days = set()
     for number, row, known in _table(store, calendar, ("date",)):
         day = _day(row["date"], f"calendar row {number}")
@@ -75,7 +76,31 @@ def observations(store, *, calendar, membership, returns, convention):
         if known[:10] > day:
             raise ValueError(f"calendar row {number} was released after its session")
         days.add(day)
-    groups = _intervals(store, membership)
+    return days
+
+
+def _members(store, days, membership):
+    sessions = sorted(days)
+    result = []
+    for security, intervals in _intervals(store, membership).items():
+        for start, number, end, issuer, known in intervals:
+            for day in sessions:
+                if day >= start and day >= known[:10] and (not end or day < end):
+                    result.append(Membership(day, security, issuer, number, known))
+    return sorted(result, key=lambda item: (item.date, item.security_id))
+
+
+def memberships(store, *, calendar, membership):
+    """List the active security to issuer mappings known by the end of each supplied day."""
+    return _members(store, _calendar(store, calendar), membership)
+
+
+def observations(store, *, calendar, membership, returns, convention):
+    """One row per active security and session. Retain missing observations and both availability bounds."""
+    if not isinstance(convention, str) or not convention.strip():
+        raise ValueError("give a return convention")
+    days = _calendar(store, calendar)
+    members = _members(store, days, membership)
     readings = {}
     for number, row, known in _table(store, returns, ("date", "security_id", "return", "convention", "available")):
         day = _day(row["date"], f"returns row {number}")
@@ -99,15 +124,12 @@ def observations(store, *, calendar, membership, returns, convention):
             except ValueError:
                 raise ValueError(f"invalid return on row {number}") from None
         readings[key] = (number, value, known)
-    sessions = sorted(days)
     result = []
-    for security, intervals in groups.items():
-        for start, number, end, issuer, known in intervals:
-            for day in sessions:
-                if day >= start and day >= known[:10] and (not end or day < end):
-                    observation = readings.pop((day, security), (None, None, None))
-                    result.append(Observation(day, security, issuer, number, known, *observation))
+    for member in members:
+        observation = readings.pop((member.date, member.security_id), (None, None, None))
+        result.append(Observation(member.date, member.security_id, member.issuer_id, member.membership_row,
+                                  member.membership_known, *observation))
     if readings:
         key = min(readings)
         raise ValueError(f"returns row {readings[key][0]} has no known membership for {key}")
-    return sorted(result, key=lambda item: (item.date, item.security_id))
+    return result

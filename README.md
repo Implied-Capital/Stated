@@ -93,6 +93,8 @@ The app's Ask view takes a question, an optional date and how long to spend: one
 
 [Run a three-company example](docs/examples/feature-run/) to see the difference between a new value, a confirmation and the time its evidence became public. The example can replay frozen responses offline or use a signed-in harness.
 
+[Build a two-year panel](docs/examples/feature-run/#combine-tables-and-reports) from the same reports and dated tables, then check a historical Ask answer against both sources.
+
 A feature is a question you would put to an analyst, written once and answered for every subject on every date you schedule. The answer is a typed value (a number, a count, yes or no, or one of a fixed set of categories) that describes the subject as it stood on that date. Agents never forecast: they describe, from what was published by then, and the predicting is left to your models. The [feature guide](docs/features.md) explains why that keeps hindsight out and how to write features that need real analysis.
 
 ```bash
