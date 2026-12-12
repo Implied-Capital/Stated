@@ -12,6 +12,7 @@ except ImportError:
     np = None
 else:
     from stated.factors import Experiment, estimate
+    from stated.factor_validation import validate
 
 
 @unittest.skipIf(np is None, "install the factors extra")
@@ -101,3 +102,41 @@ class PanelTests(unittest.TestCase):
                 estimate(self.db, bad, **self.inputs)
         with self.assertRaisesRegex(ValueError, "predates"):
             estimate(self.db, self.spec, **(self.inputs | {"returns": self.outcomes(time="20:59:59")}))
+
+    def test_seeded_permutations_and_two_way_split(self):
+        spec = replace(self.spec, normalize=True)
+        first, second, failed = estimate(self.db, spec, **self.inputs)
+        report = validate(first, spec, seed=100, trials=39, sector=0)
+        self.assertEqual(validate(first, spec, seed=100, trials=39, sector=0), report)
+        self.assertEqual(report["reread"], {"unrun": "no_independent_reading"})
+        self.assertEqual(report["permutations"]["tail_fraction"], 1 / 40)
+        self.assertEqual(report["permutations"]["sectors"], 2)
+        self.assertEqual(report["permutations"]["failures"], {})
+        self.assertNotEqual(validate(first, spec, seed=101, trials=39, sector=0)["permutations"]["null"],
+                            report["permutations"]["null"])
+        forward, reverse = report["split"]
+        self.assertEqual((forward["train"], forward["test"]), (reverse["test"], reverse["train"]))
+        for fold in forward, reverse:
+            self.assertLess(fold["augmented_error"], fold["baseline_error"])
+            self.assertAlmostEqual(fold["augmented_error"], 0)
+        self.assertEqual(validate(second, spec, seed=0)["permutations"]["unrun"], "no_sector_control")
+        self.assertEqual(validate(failed, spec, seed=0)["unrun"], "insufficient_observations")
+
+    def test_random_exposure_and_matched_alternative_with_missing_readings(self):
+        first, second, _ = estimate(self.db, self.spec, **self.inputs)
+        random = np.random.default_rng(430)
+        tails = []
+        for i in range(6):
+            alt = replace(self.spec, candidate=self.series(f"random_{i}", random.normal(size=len(self.ids))))
+            trial = estimate(self.db, alt, **self.inputs)[0]
+            tails.append(validate(trial, alt, seed=78, sector=0, trials=39)["permutations"]["tail_fraction"])
+        self.assertGreater(np.median(tails), 0.2)
+        with self.assertRaisesRegex(ValueError, "same interval"):
+            validate(first, self.spec, seed=1, reread=second)
+        with self.assertRaisesRegex(ValueError, "separate definition"):
+            validate(first, self.spec, seed=1, reread=first)
+        reduced = replace(trial, observations=trial.observations[3:])
+        matched = validate(first, self.spec, seed=1, reread=reduced)["reread"]
+        self.assertEqual(matched["matched"], 17)
+        self.assertAlmostEqual(matched["original"]["factor_return"], 0.013)
+        self.assertLess(matched["reread"]["incremental_r2"], matched["original"]["incremental_r2"])
