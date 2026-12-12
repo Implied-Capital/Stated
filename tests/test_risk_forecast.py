@@ -120,3 +120,53 @@ class ForecastTests(unittest.TestCase):
                                    observed - prior.exposures @ coefficients)
         self.assertGreater(rows["S2"]["variances"]["peers"], 0)
         self.assertNotEqual(rows["S2"]["cross_terms"]["market/peers"], 0)
+
+    def test_held_out_comparison_pairs_security_ids_and_fixed_portfolios_at_both_horizons(self):
+        from stated.risk.scoring import Evaluation, compare
+        forecasts = self.forecasts(self.sessions)
+        alternative = [replace(f, securities=f.securities[::-1], exposures=f.exposures[::-1],
+                               specific_variance=f.specific_variance[::-1]) for f in forecasts]
+        rules = Evaluation(self.sessions[10].close[:10], self.sessions[-1].close[:10], min_obs=10)
+        books = {"pair": {"S0": 0.5, "S2": -0.5}}
+        result = compare(forecasts, alternative, self.sessions, rules, portfolios=books)
+        json.dumps(result, allow_nan=False)
+        for horizon, days in (("1", 69), ("21", 49)):
+            for family, size in (("securities", 20), ("portfolios", 1)):
+                score = result[horizon][family]
+                paired = score["candidate_minus_baseline"]
+                self.assertEqual(paired["paired"], days * size)
+                self.assertAlmostEqual(paired["mean_diff"], 0)
+                self.assertEqual(score["baseline"]["scored"], score["candidate"]["scored"])
+                self.assertIsNotNone(score["candidate"]["calibration_pooled"])
+        self.assertEqual(result["21"]["portfolios"]["lags"], 20)
+        short = replace(rules, last_outcome=self.sessions[14].close[:10])
+        sample = compare(forecasts, alternative, self.sessions, short)
+        self.assertIn("unrun", sample["21"])
+        self.assertIsNone(sample["1"]["securities"]["candidate_minus_baseline"]["se"])
+
+    def test_missing_prices_or_one_forecast_remove_both_scores(self):
+        from stated.risk.scoring import Evaluation, compare
+        forecasts = self.forecasts(self.sessions)
+        sessions = self.sessions[:5]
+        rules = Evaluation(sessions[0].close[:10], sessions[-1].close[:10])
+        sessions[-1] = replace(sessions[-1], returns={})
+        result = compare(forecasts, forecasts[2:], sessions, rules)["1"]["securities"]
+        self.assertEqual(result["missing_forecasts"], 1)
+        self.assertEqual(result["baseline"]["scored"], 40)
+        self.assertEqual(result["candidate"]["scored"], 40)
+        with self.assertRaisesRegex(ValueError, "one forecast"):
+            compare(forecasts, forecasts * 2, sessions, rules)
+
+    def test_paired_scores_require_consistent_units_and_use_the_full_covariance(self):
+        from stated.risk.scoring import Evaluation, compare
+        forecasts = self.forecasts(self.sessions[:2])
+        a = forecasts[0]
+        w = np.array([1., -1.] + [0.] * 18)
+        variance = w @ a.covariance() @ w
+        realized = sum(w[i] * self.sessions[1].returns[s][0] for i, s in enumerate(a.securities))
+        rules = Evaluation(a.close[:10], self.sessions[1].close[:10])
+        scores = compare([a], [a], self.sessions, rules, portfolios={"pair": {"S0": 1, "S1": -1}})
+        self.assertAlmostEqual(scores["1"]["portfolios"]["baseline"]["loss"],
+                               np.log(variance) + realized ** 2 / variance)
+        with self.assertRaisesRegex(ValueError, "convention"):
+            compare([a], [replace(a, diagnostics={"convention": "excess"})], self.sessions, rules)
