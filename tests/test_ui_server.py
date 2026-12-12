@@ -109,6 +109,16 @@ class ServerTests(unittest.TestCase):
             self.assertEqual([item["id"] for item in found["relationships"]], [record.id for record in standing])
         customer, = [item for item in found["relationships"] if item["kind"] == "customer"]
         self.assertEqual(customer["value"], 0.67)
+        self.assertEqual(customer["disclosure"], {"period": "FY2025", "named": True,
+                                                  "channels": ["direct", "distributors", "contract manufacturers"]})
+        deal, = [item for item in found["relationships"] if item["kind"] == "acquisition_target"]
+        self.assertEqual(deal["disclosure"], {"status": "proposed", "announced": "2025-10-28",
+                                             "cash_usd_per_share": 32.5, "currency": "USD", "shares_per_share": 0.96})
+        self.assertEqual(browse("id=" + deal["other_id"])["relationships"], [deal])
+        announcement, = browse("id=" + subject["id"], "2025-10-28")["relationships"]
+        self.assertEqual(announcement["disclosure"], deal["disclosure"])
+        self.assertEqual(announcement["as_of"], "2025-10-28")
+        self.assertNotIn("June", announcement["text"])
         quote, = customer["citations"]
         self.assertIn("67%", quote["quote"])
         self.assertEqual((quote["form"], quote["published"]), ("10-K", "2025-11-07T21:08:12Z"))

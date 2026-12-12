@@ -6,6 +6,7 @@ from stated import RecordStore
 from stated.demo import define_disclosure
 from stated.disclosures import record_disclosure
 from stated.relationships import members
+from stated.ui.map import browse
 
 
 CUSTOMERS = "customer_concentration"
@@ -62,6 +63,22 @@ class DisclosureTests(unittest.TestCase):
                          {self.first: 0, None: 0.21})
         self.assertEqual(third.relationships(self.first)[0].subject_id, self.subject)
         self.assertEqual(second.relationships(self.subject), ())
+        result = browse(self.path, third.as_of, identity=self.subject)
+        labels = {item["other_id"]: item["disclosure"] for item in result["relationships"]}
+        self.assertEqual(labels[None], {"named": False, "label": "2024 Customer A", "period": "2024"})
+        self.assertEqual(labels[self.first], {"named": True, "period": "2024"})
+
+    def test_reverse_deal_view_keeps_zero_and_does_not_fill_in_terms(self):
+        day = self.day("2025-03-01")
+        evidence = self.cite(day, "The offer includes no cash. Other terms are undisclosed.")
+        attrs = {"cash_per_share": 0, "currency": "EUR", "status": "proposed", "announced": day.as_of}
+        self.write(day, DEALS, [{"other_id": self.first, "text": "The offer includes no cash.",
+                                 "attributes": attrs, "citations": [evidence]}])
+        result = browse(self.path, day.as_of, identity=self.first)
+        deal, = result["relationships"]
+        self.assertEqual(deal["disclosure"], attrs)
+        self.assertNotIn("shares_per_share", deal["disclosure"])
+        self.assertEqual(deal["subject_id"], self.subject)
 
     def test_two_deals_resolve_independently_and_only_with_dated_evidence(self):
         first = self.day("2024-01-01")
