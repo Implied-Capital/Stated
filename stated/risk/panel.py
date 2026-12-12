@@ -1,7 +1,8 @@
 """Build conventional risk inputs from trading calendars, dated mappings, returns and features."""
 
 from collections import defaultdict
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import asdict, dataclass, replace
 
 import numpy as np
 
@@ -15,9 +16,21 @@ class Panel:
     factors: tuple[str, ...]
     blocks: tuple[str, ...]
     sessions: tuple[Session, ...]
+    components: tuple[dict, ...] = ()
+
+    def extend(self, component, **changes):
+        """Keep the construction order, even when an optional input has no eligible readings."""
+        return replace(self, components=(*self.components, component), **changes)
 
     def forecasts(self, *, config=None):
-        return walk_forward(self.sessions, factors=self.factors, blocks=self.blocks, config=config)
+        for forecast in walk_forward(self.sessions, factors=self.factors, blocks=self.blocks, config=config):
+            settings = dict(forecast.settings, components=deepcopy(list(self.components)))
+            yield replace(forecast, settings=settings)
+
+
+def _specs(store, names, specs):
+    return {name: dict(asdict(spec), definition_id=store.read_feature(spec.feature).id)
+            for name, spec in zip(names, specs, strict=True)}
 
 
 def _style(column):
@@ -76,4 +89,5 @@ def panel(store, *, calendar, membership, tradability, returns, convention,
                        "unclassified": [s for s, total in zip(securities, totals) if total == 0],
                        "convention": convention, "issuers": [selected[i].issuer_id for i in indices]}
         sessions.append(Session(close.isoformat().replace("+00:00", "Z"), securities, x, outcomes[day], diagnostics))
-    return Panel(factors, blocks, tuple(sessions))
+    columns = _specs(store, factors[1:], (*industries.values(), *styles.values()))
+    return Panel(factors, blocks, tuple(sessions), ({"kind": "dated_features", "columns": columns},))

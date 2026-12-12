@@ -1,10 +1,11 @@
 """Switchable revenue and named counterparty loadings for a dated risk panel."""
 
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 
 import numpy as np
 
+from .panel import _specs
 from ..exposures import exposures
 from ..features import _available, _values
 from ..market import Decision, _before
@@ -12,7 +13,7 @@ from ..relationships import _members
 from ..table_features import _entities
 
 
-def _extend(panel, names, block, build):
+def _extend(panel, names, block, build, component):
     if not names or len(set(names)) != len(names) or set(names).intersection(panel.factors):
         raise ValueError("supply new, distinct factors")
     sessions = []
@@ -24,8 +25,8 @@ def _extend(panel, names, block, build):
         x = np.zeros((len(session.securities), len(names)))
         build(session, info, x)
         sessions.append(replace(session, exposures=np.column_stack((session.exposures, x)), diagnostics=info))
-    return replace(panel, sessions=tuple(sessions), factors=panel.factors + tuple(names),
-                   blocks=panel.blocks + (block,) * len(names))
+    return panel.extend(component, sessions=tuple(sessions), factors=panel.factors + tuple(names),
+                        blocks=panel.blocks + (block,) * len(names))
 
 
 def revenue(store, panel, lines, *, similarity=False):
@@ -62,13 +63,19 @@ def revenue(store, panel, lines, *, similarity=False):
                     for name in names:
                         info["missing"][name].setdefault(security, "incomplete_or_empty_mix")
 
-    return _extend(panel, names, "peers" if similarity else "industry", build)
+    component = {"kind": "similarity" if similarity else "revenue", "columns": _specs(store, names, lines.values())}
+    return _extend(panel, names, "peers" if similarity else "industry", build, component)
 
 
 @dataclass(frozen=True)
 class Pair:
     subject: str
     other: str
+
+
+def _pairs(store, feature, identity, pairs):
+    return {"kind": feature, "definition_id": store.read_feature(feature).id, "identity": identity,
+            "pairs": {key: asdict(pair) for key, pair in pairs.items()}}
 
 
 def _relationships(store, feature, identity):
@@ -142,4 +149,5 @@ def customers(store, panel, pairs: dict[str, Pair], *, identity="id"):
             for i in (supplier, customer):
                 info["readings"][name][session.securities[i]] = member["id"]
 
-    return _extend(panel, names, "peers", build)
+    component = _pairs(store, "customer_concentration", identity, pairs)
+    return _extend(panel, names, "peers", build, component)

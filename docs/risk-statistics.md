@@ -78,6 +78,21 @@ must be finite. The factor covariance must be symmetric and positive
 semidefinite to absolute tolerance 1e-12. The specific variances must be
 nonnegative.
 
+The `stated-factor-v1` label identifies the common factor engine. For
+forecasts from a Panel, inspect `settings["components"]` in order to see
+how the inputs were constructed. Dated industry, style and revenue columns
+retain their exposure settings and definition IDs. Named relationships
+record the directed pairs and identity field. A schedule records the date
+definition, and a residual component records its window. These choices
+remain visible on dates without a qualifying reading. Event forecasts
+also specify their prior and peer list.
+
+Hand-built panels start with an empty component list. Direct
+`walk_forward` calls only receive arrays and omit that field. Keep the
+input versions and construction rules with the experiment in either
+case. Older exports used the label `stated-conventional-v1` even for
+expanded panels. The old label alone cannot identify a baseline.
+
 Default factor variances use 40- and 500-update half-lives. Specific
 variances use 60 and 500. Correlations use 250 with 20% shrinkage toward
 block averages and a 0.05 eigenvalue floor before renormalization. The
