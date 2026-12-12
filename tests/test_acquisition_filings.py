@@ -72,6 +72,18 @@ class FilingTests(unittest.TestCase):
         self.assertIn("$52.00", event["citations"][0]["quote"])
         self.assertFalse(result["relationships"])
 
+    def test_same_passage_reported_twice_appears_once_but_a_new_term_is_distinct(self):
+        from stated.ui.map import browse
+
+        repeated = self.row | dict(key="0000000001_20260102f")
+        revised = self.row | dict(key="0000000001_20260102", event="change", choice=True)
+        self.publish(self.row, repeated, revised)
+        events = browse(self.path, "2026-01-02", identity=self.company)["acquisitions"]
+        self.assertCountEqual([e["event"] for e in events], ["agreement", "change"])
+        with RecordStore(self.path, read_only=True) as db:
+            value, = db.feature_values(KEY).values
+            self.assertEqual(len(db.read(value["id"]).attributes["events"]), 3)
+
     def test_risk_reads_target_events_from_their_latest_input(self):
         try:
             from stated.risk.acquisitions import readings

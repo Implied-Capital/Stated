@@ -228,7 +228,16 @@ Run `stated pull`, then open **Map** and search for Activision Blizzard
 as of January 20, 2022. Open **Acquisition filings** to see the target's
 report of its sale to Microsoft. Change the date to January 17 to check
 that the announcement is still hidden. **Features** lists each filer's
-history, including reports where the reader found no event.
+history, including reports where the reader found no event. When an announcement
+and a follow-up use the same passage, terms and availability time, Map shows
+a single entry. The feature retains both readings.
+
+The daily screen looks for merger language in new 8-Ks and exhibits under
+items 1.01, 1.02, 2.01, 7.01 and 8.01. The historical screen instead started
+from merger communications near an 8-K and then followed targets. The two
+screens can miss different transactions. Compare the original evidence
+before interpreting a change in the number of reports. A late arrival for
+an already screened day needs a separate check.
 
 `acquisition_filings` records what a company reported about an acquisition in
 selected 8-Ks and exhibits. Both buyers and targets file reports. An
