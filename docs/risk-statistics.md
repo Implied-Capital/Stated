@@ -368,6 +368,48 @@ of days with matches. It is unavailable for fewer than ten days or as many
 lags as observations. Check coverage and dispersion before interpreting a
 difference, especially for sparse families and overlapping outcomes.
 
+## Portfolio losses
+
+Install the risk extra. Pass fixed books to `reports.save` for the local Risk view
+or read a loss distribution for each close in Python.
+
+```python
+from stated.risk.tails import portfolio_risk
+
+books = {"spread": {"A": 0.5, "B": -0.5}}
+paths = portfolio_risk(panel.forecasts(), panel.sessions, books)
+loss = paths["spread"][1][-1]  # last close, next session. Use 21 for the longer horizon.
+if loss is not None:
+    var, expected_shortfall = loss.tail(.99)
+    print(var, expected_shortfall, loss.probability(.05), loss.fitted)
+```
+
+Loss is the negative of the fixed-weight additive return. A 99% VaR of 0.02
+means the model assigns a 1% chance to losing more than 2% of the capital
+base used for the weights. Expected shortfall averages the worst 1%.
+Shorts retain their signs. Missing positions or invalid variance give no estimate.
+
+Each horizon uses its own covariance forecast, including peer correlations.
+`variance` retains that portfolio variance. `scale` is the adjusted standard
+deviation of a zero-mean [skewed Student t](https://users.ssc.wisc.edu/~behansen/papers/ier_94.pdf).
+The fit uses past portfolio losses divided by their preceding forecast volatility.
+Recent volatility surprises, selloffs in the holdings and how much positions
+moved together during declines adjust the scale. This models stress separately
+for each book. It cannot give joint loss probabilities across books.
+
+Every 126 sessions, fit up to 3,780 completed windows using returns known
+at their own closes. Array inputs assume prices available at the close.
+The 21-day fit downweights overlap and adjusts for persistent scale errors
+with a 504-session half-life. Before 252 usable windows or without variation,
+the prior alone applies (symmetric t, six degrees of freedom). The short
+simulated comparison uses this prior throughout.
+
+Treat extreme probabilities as experimental extrapolations. Even 252 overlapping
+21-day windows contain very few independent losses. The held-out checks include
+prior forecasts and use final observations. Quantile loss penalizes both overly
+wide and overly narrow thresholds. The Brier score averages squared probability
+errors for losses above 5%. Lower scores are better on the same sample.
+
 ## Save a local comparison
 
 ```python

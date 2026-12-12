@@ -874,6 +874,8 @@ class FactorModel:
             pairs = Mk.T @ Mk
             S = (Z.T @ Z) / np.maximum(pairs, 1.0)
             M = S + Xs[us] @ V @ Xs[us].T - (Qu[us] * g) @ Qu[us].T
+            # Roundoff in the factor solve can make the same hedge depend on listing order.
+            M = (M + M.T) * .5
             sd = np.sqrt(np.clip(np.diag(M), 0.2, None))
             C = np.where(pairs >= cfg.peer_min_obs, M / np.outer(sd, sd), 0.0)
             np.fill_diagonal(C, 1.0)

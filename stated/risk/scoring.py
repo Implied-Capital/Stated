@@ -51,7 +51,28 @@ def _score(a, b, realized, rules, horizon):
             "candidate_minus_baseline": clean(diebold_mariano(right, left, lags)), "lags": lags}
 
 
-def compare(baseline, candidate, sessions, rules: Evaluation, *, portfolios=None):
+def _tail_scores(tails, books, starts, horizon, returns):
+    rows = []
+    for j, book in enumerate(books):
+        paired = [(i, -float(r)) for i, r in zip(starts, returns[:, j])
+                  if math.isfinite(r) and all(paths[book][horizon][i] is not None for paths in tails.values())]
+        for model, paths in tails.items():
+            hits = prior = 0
+            pinball = brier = 0.
+            for i, loss in paired:
+                forecast = paths[book][horizon][i]
+                q, _ = forecast.tail(.99)
+                prior += not forecast.fitted
+                hits += loss > q
+                pinball += (.99 if loss > q else -.01) * (loss - q)
+                brier += (forecast.probability(.05) - (loss > .05)) ** 2
+            n = len(paired)
+            rows.append(dict(book=book, model=model, paired=n, prior=prior, breaches=hits,
+                             pinball=pinball/n if n else None, brier=brier/n if n else None))
+    return rows
+
+
+def compare(baseline, candidate, sessions, rules: Evaluation, *, portfolios=None, tails=None):
     """QLIKE on individual listings and optionally fixed, caller-supplied portfolios."""
     first = _day(rules.first_close, "first close")
     last = _day(rules.last_outcome, "last outcome")
@@ -105,5 +126,7 @@ def compare(baseline, candidate, sessions, rules: Evaluation, *, portfolios=None
                                                   sum(w * moves[s] for s, w in weights.items()))
             scores[family] = _score(*sample, rules, horizon) | {"missing_forecasts": missing_forecasts,
                                                                "scheduled": len(starts), "universe": len(books)}
+            if family == "portfolios" and tails:
+                scores[family]["tails"] = _tail_scores(tails, books, starts, horizon, sample[2])
         results[str(horizon)] = scores
     return results
