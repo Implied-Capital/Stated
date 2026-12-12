@@ -118,3 +118,38 @@ The stored center and scale apply to the candidate only.
   column rank. The augmented fit needs at least one residual degree of
   freedom. A smallest-to-largest singular value ratio below 1e-8 after
   column scaling signals an unstable fit.
+
+## Estimate daily returns
+
+Use one Source per table and a convention matching the supplied daily
+returns. The date in the return table names the ending close. The date
+of the exposure, membership, weight and tradability is the preceding
+close in the supplied calendar. Include the first decision date in that
+calendar. This example uses the wireless exposure above and a separate
+security-level control from the [tables example](examples/tables/).
+
+```python
+from stated.factors import Experiment, estimate
+
+size = ExposureSpec("size_z", by="security_id", identity="security_id")
+experiment = Experiment(wireless, controls=(size,))
+days = estimate(db, experiment, calendar=calendar_id, membership=membership_id,
+                tradability=tradability_id, returns=returns_id,
+                convention="total_simple_usd")
+for day in days:
+    fit = day.result
+    print(day.return_date, fit.eligible, fit.covered, fit.used,
+          fit.factor_return, fit.incremental_r2, fit.failure)
+```
+
+Give `weight` another exposure for dated positive weights, or omit it for
+equal weighting. Use `Experiment(wireless, residual_returns=True)` with
+an externally residualized return Source and its convention instead of
+supplying controls. Stated cannot verify how those residuals were produced.
+
+An exiting listing stays in its final interval. Supply a delisting return
+where appropriate. A missing return reduces the paired sample. Extra
+returns outside the selected universe cannot introduce a listing.
+`day.excluded` counts tradability exclusions and `day.observations`
+retains the exposure, controls, weight and outcome locator for each eligible
+security. The final close has no subsequent return in this calendar.

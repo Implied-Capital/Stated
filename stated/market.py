@@ -161,12 +161,9 @@ def decisions(store, *, calendar, membership, tradability):
     return result
 
 
-def observations(store, *, calendar, membership, returns, convention):
-    """One row per active security and session. Retain missing observations and both availability bounds."""
+def _returns(store, days, returns, convention):
     if not isinstance(convention, str) or not convention.strip():
         raise ValueError("give a return convention")
-    days = _calendar(store, calendar)
-    members = _members(store, days, membership)
     readings = {}
     for number, row, known in _table(store, returns, ("date", "security_id", "return", "convention", "available")):
         day = _day(row["date"], f"returns row {number}")
@@ -190,6 +187,14 @@ def observations(store, *, calendar, membership, returns, convention):
             except ValueError:
                 raise ValueError(f"invalid return on row {number}") from None
         readings[key] = (number, value, known)
+    return readings
+
+
+def observations(store, *, calendar, membership, returns, convention):
+    """One row per active security and session. Retain missing observations and both availability bounds."""
+    days = _calendar(store, calendar)
+    members = _members(store, days, membership)
+    readings = _returns(store, days, returns, convention)
     result = []
     for member in members:
         observation = readings.pop((member.date, member.security_id), (None, None, None))
