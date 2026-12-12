@@ -9,7 +9,7 @@ source "$work/env/bin/activate"
 uv build --python "$VIRTUAL_ENV/bin/python" --out-dir "$work/dist"
 cp -R tests "$work/"
 mkdir -p "$work/docs/examples"
-cp -R docs/examples/tables "$work/docs/examples/"
+cp -R docs/examples/tables docs/examples/feature-run "$work/docs/examples/"
 cd "$work"
 wheel=(dist/*.whl)
 
