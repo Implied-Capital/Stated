@@ -427,6 +427,60 @@ unresolved customers and inactive links add no loading. The diagnostics
 record the reason or the cited member ID. No future pair selection or
 automatic inference from anonymized disclosures is performed.
 
+## Calibrate joint return scenarios
+
+Use a common set of simulated outcomes to estimate losses across several
+portfolios. Reconcile those draws with the terminal losses observed on
+individual names, groups and hedges. The first book defines the market
+signal. Choose all calibration books before evaluating performance.
+
+```python
+import numpy as np
+from stated.risk.calibration import portfolio_calibration
+
+names = ("A", "B", "C")
+books = [dict.fromkeys(names, 1/3), {"A": 1}, {"B": 1}, {"C": 1}, {"A": .5, "C": -.5}]
+fit = portfolio_calibration(model.forecasts(), model.sessions, names, books, horizon=21)
+# Each row is one supplied 21-session return scenario in names order.
+adjusted = fit.apply(scenarios)
+loss = -(adjusted @ np.array([.5, 0., -.5]))
+var99 = np.quantile(loss, .99, method="inverted_cdf")
+es99 = var99 + 100 * np.maximum(loss - var99, 0).mean()
+both = ((adjusted[:, 0] < -.02) & (adjusted[:, 1] < -.02)).mean()
+```
+
+Use the same cutoff, horizon and fractional return convention for the sample
+and the fit. Supply at least 100 draws, with many more for extreme tails.
+If using arrays directly, `fit_calibration(returns, covariance, weights, horizon)`
+takes close-by-security returns, covariance matrices in close order with
+both horizons per close (1 then 21) and one row per book in security order.
+Slice inputs through the forecast close. Each return ends at its row's close.
+
+The dated API starts again after an uncovered name, missing return or
+return unavailable at its own close. Both APIs require 126 warmup closes
+and at least 504 completed windows, and retain up to 3,780 windows.
+Use fixed books with nonzero projected variance and variation in both
+the historical outcomes and the supplied draws.
+
+Each book's scale responds to trailing squared surprises, signed market
+moves and recent volatility relative to the forecast. A penalized Student
+likelihood shares information across books, discounting overlapping labels
+by the horizon. Filtered historical quantiles adjust scenario ranks. Beyond
+the outer 1% or ten observations per side, whichever is larger, the target
+keeps the original standardized tail spacings.
+
+A single least-squares adjustment reconciles the targets. It gives less
+weight to overlapping books and estimates sensitive to reweighting
+63-session blocks. `fit.sensitivity` reports the approximate variability
+of log scale from this calculation. It excludes uncertainty in the base
+model and the tail sample. These are experimental estimates.
+
+The output has zero sample mean. It preserves exact linear identities
+across holdings. It can change variance, correlations, individual ranks
+and discrete event sizes. Apply it to ordinary fixed-weight return sums
+before imposing any explicit event assumptions. Reprice every book on
+the same adjusted draws.
+
 ## Pending acquisitions
 
 ```python
