@@ -132,3 +132,7 @@ svg.series .null { text-anchor: middle; font-size: 11px; }
 .flow .part .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .flow .part b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .flow .part.rest .name, .flow .part.rest b { font-weight: 400; font-size: 12px; }
+
+.risk-controls { display: flex; flex-wrap: wrap; gap: 16px; }
+.risk-controls label { display: grid; gap: 5px; color: var(--mute); font-size: 13px; }
+.risk-controls select { height: 34px; padding: 0 10px; max-width: 280px; color: var(--ink); background: white; border: 1px solid var(--line); }

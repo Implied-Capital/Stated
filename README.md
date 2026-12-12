@@ -186,7 +186,7 @@ What exists today:
 
 What is being worked on: a first run of a dynamic-model feature against a static template, quarterly updates as filings land, runs across many companies and years, and measuring how much hindsight still leaks into values.
 
-Data, Search, Ask and Features are available today. **Factors and Risk are previews.** The optional [risk statistics](docs/risk-statistics.md) can estimate a shrunk sample covariance and score supplied forecasts. The [factor reports](docs/factors.md) and conventional forecasts use supplied inputs. Map-based forecasts and independent validation remain open.
+Data, Search, Ask and Features are available today. **Factors and Risk are previews.** The optional [risk statistics](docs/risk-statistics.md) can estimate a shrunk sample covariance and score supplied forecasts. The local UI opens [factor reports](docs/factors.md) and [risk comparisons](docs/risk-statistics.md#save-a-local-comparison) from supplied inputs. Map-based forecasts and independent validation remain open.
 
 ## Contributing
 
