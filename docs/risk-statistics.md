@@ -486,6 +486,18 @@ of the full prior universe. Require all five estimates and a sum above
 1.5 × √5. A late return may count as an outcome but cannot define a selloff.
 The selloff cutoff labels an evaluation subset and never switches the model.
 
+For each 21-session book, Risk also groups breaches whose realized return
+windows overlap, joining chains of overlaps. It reports the largest group
+by total excess loss, including its share of the entire period's excess.
+Its dates run from the first realized return through the final outcome.
+A single shock can create many breaches. A cluster can also contain more
+than one shock. These groups do not count independent events.
+
+The rate range scores every 21st forecast close, starting separately at
+each of the 21 offsets. Missing outcomes leave gaps in that calendar.
+The range covers offsets with at least one matched outcome. It describes
+sensitivity to the starting date, with no confidence guarantee.
+
 ### Evidence of underestimated losses
 
 For a fixed book, evaluation period, horizon and subset of closes, the

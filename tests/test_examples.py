@@ -114,6 +114,9 @@ class RiskExampleTests(unittest.TestCase):
         checks = summary["scores"]["1"]["portfolios"]["tails"]
         self.assertEqual([row["breaches"] for row in checks], [1, 1, 0, 0])
         self.assertTrue(all(row["paired"] == row["prior"] == 81 for row in checks))
+        monthly = summary["scores"]["21"]["portfolios"]["tails"]
+        self.assertTrue(all(row["overlap"]["offsets"] == 21 for row in monthly))
+        self.assertTrue(all(row["overlap"]["groups"] <= row["breaches"] for row in monthly))
         last = json.loads((report / f"{summary['dates'][-1]}-21.json").read_bytes())
         self.assertGreater(last["portfolio_risk"]["candidate"]["spread"]["var_es"]["99"][0], 0)
         self.assertNotIn("breaches", last["portfolio_risk"]["candidate"]["spread"])

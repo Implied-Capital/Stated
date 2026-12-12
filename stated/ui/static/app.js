@@ -869,11 +869,13 @@ function renderRisk() {
       render();
     });
     let calibrated = false;
+    let monthly = false;
     for (const [book, weights] of Object.entries(report.portfolios)) {
       for (const model of ["baseline", "candidate"]) {
         const r = data.portfolio_risk[model][book];
         const probability = r?.loss_probabilities?.[threshold] ?? r?.above_5pct;
         if (r?.calibrated) calibrated = true;
+        if (r?.monthly_weight) monthly = true;
         const name = el("span", { text: book, title: Object.entries(weights).map(([s, w]) => s + " " + pct(w)).join(", ") });
         rows.push([name, model, ...(r ? [fmt(r.variance), pct(r.scale), pct(r.var_es["95"][0]),
           pct(r.var_es["99"][0]), pct(r.var_es["99"][1]), probability < .000005 ? "<0.001%" : pct(probability),
@@ -888,6 +890,9 @@ function renderRisk() {
       (horizon === "21" ? " The fit windows overlap." : ""));
     if (calibrated) {
       note("The second count shows past forecasts used to calibrate tail probabilities after market and portfolio moves.");
+    }
+    if (monthly) {
+      note("The 21-day fit blends past portfolio losses with a volatility forecast that reacts more strongly to market declines. The adjustment depends on the portfolio’s signed market exposure.");
     }
   }
   if (a) {
@@ -965,6 +970,18 @@ function renderRisk() {
         }
         node.append(el("h2", { text: "After market selloffs" }), checks(true));
         note("Same checks on closes when the past five market moves, scaled by their prior baseline volatility, sum to a loss above 1.5 × √5.");
+      }
+      if (scores.portfolios.tails[0]?.overlap) {
+        const rows = scores.portfolios.tails.map(({ book, model, overlap }) => {
+          const { groups, largest, offsets, min_rate, max_rate } = overlap;
+          return [book, model, groups, largest ? largest.first + " → " + largest.last : "—",
+            largest?.breaches, largest ? pct(largest.share) : "—",
+            offsets ? pct(min_rate) + " – " + pct(max_rate) : "—"];
+        });
+        node.append(el("h2", { text: "Do breaches cluster in time?" }),
+          trialTable(["Portfolio", "Model", "Clusters", "Largest by excess loss", "Breaches in cluster", "Share of excess", "Rate range"], rows));
+        note("Across all closes, overlapping 21-day breaches form a cluster. Dates span the realized returns. Share of excess is the cluster’s fraction of all loss beyond VaR.");
+        note("Rate range shows how often losses exceeded VaR when scoring every 21st close, varying the start date. It is not a confidence interval.");
       }
       note("Few independent extreme losses can make comparisons unreliable, especially with overlapping 21-day returns.");
     }

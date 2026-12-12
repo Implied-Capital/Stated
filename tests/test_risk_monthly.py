@@ -76,3 +76,22 @@ class MonthlyTests(unittest.TestCase):
             self.assertEqual(full[book][21][:1030], prefix[book][21])
             self.assertEqual(full[book][21][:1030], changed[book][21][:1030])
         self.assertEqual(changed["long"][21][1030].monthly_weight, 0.)
+
+    def test_cluster_uses_outcome_dates_and_original_calendar_offsets(self):
+        from datetime import datetime
+        from stated.risk.scoring import _overlap_checks
+
+        closes = [datetime(2020, 1, 1) + timedelta(days=i) for i in range(100)]
+        # The third window overlaps the second but not the first. The last
+        # starts exactly where the third ends, so no realized moves coincide.
+        windows = [(0, .01), (20, .02), (21, 0.), (40, .03), (61, .04)]
+        check = _overlap_checks(windows, 21, closes)
+        self.assertEqual(check["groups"], 2)
+        self.assertEqual(check["largest"]["breaches"], 3)
+        self.assertEqual(check["largest"]["first"], "2020-01-02")
+        self.assertEqual(check["largest"]["last"], "2020-03-02")
+        self.assertAlmostEqual(check["largest"]["share"], .6)
+        self.assertEqual(check["offsets"], 3)
+        self.assertEqual((check["min_rate"], check["max_rate"]), (.5, 1.))
+        self.assertIsNone(_overlap_checks([], 21, closes)["min_rate"])
+        self.assertIsNone(_overlap_checks([(8, 0.)], 21, closes)["largest"])
