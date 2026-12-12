@@ -1,14 +1,15 @@
+"""Deal terms, revisions, resolutions and price-dependent covariance for pending transactions."""
+
 from __future__ import annotations
 
 import json
+import re
 from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 
-from riskmodel import paths
-from riskmodel.model.panel import Panel
-from riskmodel.record.deals import same_company
+from .universe import Panel
 
 EASTERN = ZoneInfo("America/New_York")
 _SUFFIX = {"inc", "incorporated", "corp", "corporation", "co", "company", "ltd", "limited", "plc", "llc", "lp", "the", "holdings", "holding",
@@ -31,8 +32,11 @@ def same_company(a: str | None, b: str | None) -> bool:
     if len(short) == 1:
         return short[0] == long[0]
     return short[:2] == long[:2] or sum(w in long for w in short) >= len(short) - (len(short) > 2)
+
 def first_close(dates: np.ndarray, accepted: pd.Timestamp) -> int:
     """Row of the first close at or after `accepted` (Eastern)."""
+    if accepted.tzinfo is not None:
+        accepted = accepted.tz_convert(EASTERN)
     day = np.datetime64(accepted.date())
     row = int(np.searchsorted(dates, day))
     if row < len(dates) and dates[row] == day and accepted.hour >= 16:
@@ -45,8 +49,6 @@ def _has_terms(r) -> bool:
 
 
 def segments(g: pd.DataFrame, rows: list[int], T: int, max_days: int, starts: tuple, followups: bool) -> list[dict]:
-
-
     out: list[dict] = []
     cur = None
     for k, r in enumerate(g.itertuples()):
@@ -87,8 +89,9 @@ def segments(g: pd.DataFrame, rows: list[int], T: int, max_days: int, starts: tu
     return out
 
 
-def episodes(panel: Panel, readings: pd.DataFrame, max_days: int = 500, offers: bool = False, followups: bool = True) -> pd.DataFrame:
+def episodes(panel: Panel, readings: pd.DataFrame, *, prices, meta, max_days: int = 500, offers: bool = False, followups: bool = True) -> pd.DataFrame:
     """One row per target security and deal, on the panel's rows. `end` is exclusive."""
+    prices = prices.copy()
     prices["date"] = pd.to_datetime(prices["date"]).to_numpy().astype("datetime64[D]")
     close = prices.pivot_table(index="date", columns="security_id", values="close", aggfunc="last")
     close = close.reindex(index=pd.Index(panel.dates.astype("datetime64[D]")), columns=pd.Index(panel.sec_ids)).to_numpy()
@@ -96,8 +99,6 @@ def episodes(panel: Panel, readings: pd.DataFrame, max_days: int = 500, offers: 
     cols_of: dict[str, list[int]] = {}
     for j, c in enumerate(panel.company):
         cols_of.setdefault(c, []).append(j)
-    traded = np.isfinite(panel.ret)
-    last_row = np.array([np.nonzero(traded[:, j])[0][-1] if traded[:, j].any() else -1 for j in range(panel.S)])
     T = panel.T
     starts = ("agreement", "offer") if offers else ("agreement",)
     out = []
@@ -115,9 +116,9 @@ def episodes(panel: Panel, readings: pd.DataFrame, max_days: int = 500, offers: 
                     live = [j for j in cols_of[hits[0]] if panel.member[start - 1, j]]
                     acq = max(live, key=lambda j: np.nan_to_num(panel.cap[start - 1, j]))
             for j in cols_of.get(cik, []):
-                if last_row[j] < start or not np.isfinite(close[base, j]):
+                if not np.isfinite(close[base, j]):
                     continue
-                out.append({"col": j, "cik": cik, "key": r.key, "event": r.event, "start": start, "end": min(s["stop"], last_row[j] + 1),
+                out.append({"col": j, "cik": cik, "key": r.key, "event": r.event, "start": start, "end": s["stop"],
                             "cash": r.cash_per_share, "ratio": r.exchange_ratio, "stock_value": r.stock_value_per_share,
                             "choice": bool(r.choice), "other": r.other, "acquirer": s["acquirer"], "acq_col": acq,
                             "base": base, "p_pre": float(close[base, j]), "close_by": r.close_by})
@@ -135,8 +136,6 @@ def pending(panel: Panel, ep: pd.DataFrame) -> np.ndarray:
 
 
 class DealLayer:
-
-
     PI_BANDS = (0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.98)
 
     def __init__(self, panel: Panel, ep: pd.DataFrame, prior_var: float = 5e-4, prior_days: float = 500.0,
@@ -222,7 +221,6 @@ class DealLayer:
         self.v_pi = (prior_var * prior_days + np.cumsum(sq)) / (prior_days + np.cumsum(n))
         self.v_band = (self.v_pi[:, None] * noise_prior_days + np.cumsum(sq_b, axis=0)) / (noise_prior_days + np.cumsum(n_b, axis=0))
         self.live = np.isfinite(self.pi)
-
 
         self.rho = np.zeros(T)
         if common:

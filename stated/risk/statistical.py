@@ -1,12 +1,14 @@
+"""Statistical forecast benchmark from returns."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 import numpy as np
 
-from riskmodel.model import shrinkage
-from riskmodel.model.engine import Peers, Sigma
-from riskmodel.model.panel import Panel
+from . import shrinkage
+from .engine import Peers, Sigma
+from .universe import Panel
 
 
 class StatisticalExposures:
@@ -29,7 +31,6 @@ class StatConfig:
     window: int = 1260
     refresh: int = 21
     min_days: int = 60
-
 
     min_share: float = 0.0
     hl_fast: float = 12.0
@@ -63,7 +64,6 @@ class StatisticalModel:
     def set_issuers(self, issuer: np.ndarray) -> None:
         pass
 
-
     def _mix(self, fast: np.ndarray, slow: np.ndarray, h: int) -> np.ndarray:
         """Variance over the next h days from the fast and slow means."""
         phi = 0.5 ** (1.0 / self.cfg.hl_revert)
@@ -76,7 +76,6 @@ class StatisticalModel:
         v = self._mix(fast, slow, h)
         known = self.n_obs[idx] >= self.cfg.min_days
         if known.any() and not known.all():
-
             edges = np.quantile(X[known, 0], [1 / 3, 2 / 3])
             bucket = np.searchsorted(edges, X[:, 0])
             for b in range(3):
@@ -90,7 +89,6 @@ class StatisticalModel:
         if self.m_den[1] <= 0:
             return h * 1e-4
         return float(self._mix(self.m_num[0] / self.m_den[0], self.m_num[1] / self.m_den[1], h))
-
 
     def forecast(self, idx: np.ndarray, X: np.ndarray, h: int = 1, n_events: np.ndarray | None = None) -> Sigma:
         d = self._variances(idx, X, h)

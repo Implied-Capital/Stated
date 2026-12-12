@@ -1,8 +1,10 @@
+"""Market, industry and capitalization-neutral style exposures."""
+
 from __future__ import annotations
 
 import numpy as np
 
-from riskmodel.model.panel import Panel
+from .universe import Panel
 
 
 def standardize(raw: np.ndarray, cap: np.ndarray, member: np.ndarray, clip: float = 3.0) -> np.ndarray:

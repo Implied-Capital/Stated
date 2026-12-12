@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from riskmodel.model.engine import Sigma
+from .engine import Sigma
 
 
 PIECES = ("market", "industry", "style", "unnamed", "peers", "own")

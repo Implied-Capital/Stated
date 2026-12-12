@@ -1,9 +1,11 @@
+"""Common, seeded test portfolios for comparing risk forecasts."""
+
 from __future__ import annotations
 
 import numpy as np
 
-from riskmodel.model.exposures import standardize
-from riskmodel.model.panel import Panel
+from .styles import standardize
+from .universe import Panel
 
 N_RANDOM, RANDOM_SIDE = 500, 40
 BOOKS_PER_GROUP, GROUP_SIDE = 20, 10

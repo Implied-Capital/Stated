@@ -1,3 +1,5 @@
+"""Translate dated option observations into adjustments to forecast variance."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -8,24 +10,19 @@ import pandas as pd
 
 @dataclass
 class OptionConfig:
-
-
     w_spec: float = 0.3
     w_market: float = 0.3
     w_spill: float = 0.0
     w_event: float = 0.5
 
-
     clean_below: float = 0.02
     priced_above: float = 0.9
-
 
     dates: bool = False
     dates_window: int = 750
     dates_refit: int = 21
     dates_min_fit: int = 1500
     share_classes: bool = False
-
 
     k_factor: float = 0.0
     k_spec: float = 0.0
@@ -39,7 +36,6 @@ class OptionConfig:
     premium_prior: float = 0.9
     phi_prior: float = 0.38
     phi_half_life: float = 250.0
-
 
     input: str = "strip"
 
@@ -66,7 +62,6 @@ class OptionLayer:
         self.cfg = cfg or OptionConfig()
         self.S, self.bench_row = n_securities, index_weights_row
 
-
         self.schedule = None
         self._seen: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
         self._rule: np.ndarray | None = None
@@ -75,7 +70,14 @@ class OptionLayer:
         self.dev = np.zeros(n_securities)
         self.read_before = np.zeros(n_securities, dtype=bool)
         cols = ["tau", "u_row", "col", "n_days", "nu_fair", "rv", "rv_first", "events_after", "event_today"]
-        w = windows[cols + (["atm_total_var"] if self.cfg.input != "strip" else [])].copy()
+        w = windows[cols + (["atm_total_var"] if self.cfg.input != "strip" else [])].reset_index(drop=True)
+        for key in ("tau", "col", "u_row", "n_days"):
+            if not pd.api.types.is_integer_dtype(w[key]) or w[key].isna().any():
+                raise ValueError("give integer option dates and security indices")
+        if (not w.tau.isin(range(n_rows)).all() or not w.col.isin(range(n_securities + 1)).all()
+                or (w.u_row < w.tau + w.n_days - 1).any() or (w.n_days < 1).any()
+                or not np.isfinite(w.nu_fair).all() or (w.nu_fair <= 0).any()):
+            raise ValueError("invalid option window or expiry before the end of the observation")
         w["is_index"] = w.col == n_securities
         if self.cfg.input != "strip":
             atm = w.atm_total_var.where(np.isfinite(w.atm_total_var) & (w.atm_total_var > 0))
@@ -84,7 +86,6 @@ class OptionLayer:
             w["nu_fair"] = np.where(w.is_index, w.nu_fair, other)
             w = w[cols + ["is_index"]]
         self.by_tau = {int(t): g for t, g in w.groupby("tau")}
-
 
         self.premium = {}
         for flag in (False, True):
@@ -194,7 +195,6 @@ class OptionLayer:
             return out
         nu = g.nu_fair.to_numpy()
 
-
         ix = usable & g.is_index.to_numpy()
         if ix.any() and cfg.w_market > 0:
             path = model.daily_paths(idx, X, H, bench_w[None, :], overlay=False)["portfolio"][0]
@@ -205,7 +205,6 @@ class OptionLayer:
             k = model.names.index("market")
             model.f_var[k] *= np.exp(cfg.w_market * mg)
             out["market_gap"] = mg
-
 
         where = np.full(self.S + 1, -1)
         where[idx] = np.arange(len(idx))
@@ -219,11 +218,8 @@ class OptionLayer:
         fac, spec = cf[p, f - 1], cs[p, f - 1]
         implied_total = self.premium[False][t] * nu[st] - self.phi(False) * day1[st]
         if self.schedule is None:
-            inside = g.events_after.to_numpy()[st]
-            clean, priced = inside == 0, inside == 1
+            raise ValueError("option windows require an as-of announcement schedule")
         else:
-
-
             chance = self.schedule.chance(t, idx[p], f)
             if cfg.dates:
                 ordinary = fac * np.exp(model.log_f[idx][p]) + spec * np.exp(model.log_s[idx][p])
@@ -242,8 +238,6 @@ class OptionLayer:
         gap_total = np.clip(np.log(np.maximum(implied_total, 0.1 * have_total) / have_total), -cfg.max_log_gap, cfg.max_log_gap)
         total_gap = np.where(has, np.bincount(p[clean], weights=(gap_total * f)[clean], minlength=len(idx)) / np.maximum(den, 1e-12), 0.0)
         if cfg.share_classes and model.issuer is not None:
-
-
             code = np.unique(model.issuer[idx], return_inverse=True)[1]
             read = np.bincount(code, weights=has.astype(float))[code]
             total = np.bincount(code, weights=np.where(has, stock_gap, 0.0))[code]
@@ -263,7 +257,6 @@ class OptionLayer:
                 self.read_before[who] = True
                 self._set_overlay(model)
             out["stocks"], out["mean_gap"] = int(has.sum()), mean_gap
-
 
         ev = priced & (cfg.w_event > 0)
         if ev.any():

@@ -1,20 +1,21 @@
+"""Industry membership from classification codes and weighted business lines."""
+
 from __future__ import annotations
 
 import numpy as np
 
-from riskmodel.model import settings
-from riskmodel.record.mix import BusinessMix
+from .business import BusinessMix
 
 
 class GradedExposures:
-    def __init__(self, base, weight: float = 1.0, map: str = "majority", shuffled: str | None = None,
+    def __init__(self, base, mix: BusinessMix, weight: float = 1.0, map: str = "majority", shuffled: str | None = None,
                  refresh: int = 21, floor: float = 0.0, seed: int = 0):
         """`base` is the StandardExposures the row would otherwise use. `floor` is the smallest share of
         revenue outside a company's own code that moves anything: below it the company keeps its code."""
         self.base, self.panel = base, base.panel
         self.names, self.blocks, self.peer_parents = base.names, base.blocks, base.peer_parents
         self.weight, self.map, self.refresh, self.floor = float(weight), map, int(refresh), float(floor)
-        self.mix = BusinessMix(self.panel, **settings.RECORD_V1["mix"])
+        self.mix = mix
         self.cols = np.nonzero(np.array(self.blocks) == "industry")[0]
         self.onehot = base.onehot
         self.perm = np.arange(self.panel.S)

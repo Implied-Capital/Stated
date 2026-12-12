@@ -1,6 +1,8 @@
+"""Named parameters for the risk model and its optional inputs."""
+
 from __future__ import annotations
 
-from riskmodel.model.engine import Config
+from .engine import Config
 
 TUNED_V1 = dict(
     hl_level_spec=2,
@@ -34,7 +36,7 @@ TAILS_V1 = dict(tails="all", knot=2.0)
 
 
 RECORD_V1 = dict(
-    mix=dict(model="haiku", blend=0.5),
+    mix=dict(blend=0.5),
     exposures=dict(use_groups=False, customers=True),
     engine=dict(ev_blocks=("line", "customer")),
 )
@@ -81,5 +83,12 @@ MOVES_V1 = dict(move_cuts=(2.0, 5.0))
 
 
 def tuned(engine: int = 2, **overrides) -> Config:
-
     return Config(**{**TUNED_V1, **(ENGINE_V2 if engine >= 2 else {}), **overrides})
+
+
+def main(**overrides) -> Config:
+    """Parameters of the current model. Post-release size buckets are opt-in."""
+    defaults = {**BLOCK_V2, **PAIRS_V1, **CORRECT_V1, **RELEASE_V1, **AMENDMENT_V1,
+                **NEW_STOCKS_V1, **PEERS_V3, **REACH_V1, **MOVES_V1,
+                "xc_blocks": ("industry",), "peer_blocks": ("industry",)}
+    return tuned(**(defaults | overrides))

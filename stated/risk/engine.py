@@ -1,3 +1,5 @@
+"""Factor covariance, specific risk, class and peer correlations and event responses."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -5,9 +7,16 @@ from dataclasses import dataclass, field
 import numpy as np
 import warnings
 
-from scipy import sparse
+from . import shrinkage
 
-from riskmodel.model import shrinkage
+
+def _logdet(matrix):
+    # Some LAPACK builds set floating-point flags even on finite, positive results.
+    with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+        sign, value = np.linalg.slogdet(matrix)
+    if sign != 1 or not np.isfinite(value):
+        raise ValueError("expected a finite log determinant of a positive definite matrix")
+    return float(value)
 
 
 def lam(half_life: float) -> float:
@@ -36,16 +45,13 @@ class Config:
     init_spec_vol: float = 0.02
     new_stock_shrink_days: float = 20.0
 
-
     new_level: bool = False
-
 
     new_level_pairs: bool = False
     new_level_edges: tuple = (20, 60, 120)
     new_level_clip: float = 50.0
     new_level_prior: float = 200.0
     new_level_burn: int = 70
-
 
     hl_level_spec: float = 0.0
     hl_level_long: float = 500.0
@@ -55,30 +61,24 @@ class Config:
     block_revert: tuple[tuple[str, float], ...] = ()
     level_clip: float = 10.0
 
-
     unexp_window: int = 0
     unexp_max: int = 10
     unexp_margin: float = 1.1
     unexp_min_obs: int = 30
     unexp_floor: float = 0.3
 
-
     unexp_scale: float = 1.0
-
 
     unexp_past: int = 0
     unexp_half_life: float = 0.0
-
 
     uncorrelated_blocks: tuple = ()
     hl_corr_long: float = 0.0
     revert_corr: float = 10.0
     learn_slow_corr: bool = False
 
-
     spec_update: str = "em"
     out_cap: float = 0.8
-
 
     pair_prior_rho: float = 0.0
     pair_clip: float = 25.0
@@ -94,19 +94,14 @@ class Config:
     ev_stock_decay: float = 1.0
     ev_clip: float = 15.0
 
-
     ev_level_memory: float = 0.0
-
 
     ev_long: float = 0.0
 
-
     ev_long_common: float = 0.0
-
 
     pair_release_own: float = 1.0
     ev_level_clip: float = 50.0
-
 
     ev_after: int = 0
     ev_after_prior: float = 100.0
@@ -114,52 +109,40 @@ class Config:
     ev_after_clip: float = 30.0
     ev_after_own: bool = True
 
-
     ev_after_cuts: tuple = ()
     ev_after_deals: bool = True
-
 
     move_cuts: tuple = ()
     move_bands: tuple = (1, 3, 10)
     move_prior: float = 100.0
 
-
     peer_blocks: tuple = ()
     peer_shrink: float = 0.3
     peer_shrink_far: float = 1.0
-
 
     peer_keep_noise: float = 0.0
     peer_keep_noise_far: float = -1.0
     peer_keep_floor: float = 0.1
 
-
     peer_keep_noise_cross: float = 0.0
-
 
     peer_line_near: bool = False
     peer_keep_noise_close: float = 0.0
     peer_keep_noise_close_far: float = 0.0
     peer_line_mean: float = 0.0
 
-
     peer_apart_mean: float = 0.0
     peer_refresh: int = 21
     peer_min_obs: int = 120
 
-
     peer_release: float = 0.0
     peer_release_cap: float = 0.5
 
-
     peer_release_rise: float = 0.0
-
 
     peer_release_adds: bool = False
 
-
     peer_release_own: float = 0.0
-
 
     leftover_weight: float = 0.0
     leftover_window: int = 1250
@@ -168,7 +151,6 @@ class Config:
     xc_blocks: tuple = ()
     xc_tau: float = 0.3
     xc_drift: float = 0.0
-
 
     ev_blocks: tuple = ()
     horizons: tuple[int, ...] = (1, 21)
@@ -207,6 +189,7 @@ class Peers:
             vals.append(block(R, np.outer(s[pos], s[pos])).ravel())
         rest = np.nonzero(alone)[0]
         rows, cols = np.concatenate(rows + [rest]), np.concatenate(cols + [rest])
+        from scipy import sparse
         return sparse.csr_matrix((np.concatenate(vals + [alone_value[rest]]), (rows, cols)), shape=(n, n))
 
     def cov(self, d: np.ndarray) -> "sparse.csr_matrix":
@@ -221,7 +204,7 @@ class Peers:
         Dinv = self._sparse(d, lambda R, ss: np.linalg.inv(R) / ss, 1.0 / d)
         logdet = 0.0
         for _, R in self.blocks:
-            logdet += float(np.linalg.slogdet(R)[1])
+            logdet += _logdet(R)
         return Dinv, logdet
 
     def matrices(self, d: np.ndarray) -> tuple:
@@ -280,12 +263,12 @@ class Sigma:
         if self.R is None:
             own = (W * W) @ self.d
         elif len(W) < 8:
+            from scipy import sparse
             own = np.einsum("np,pn->p", self._cov() @ W.T, W)
         else:
-
-
             if self._Sd is None:
                 self._Sd = self._cov().toarray()
+            from scipy import sparse
             own = np.einsum("np,pn->p", np.ascontiguousarray((sparse.csr_matrix(W) @ self._Sd).T), W)
         return np.einsum("pk,kl,pl->p", B, self.F, B) + own
 
@@ -298,7 +281,6 @@ class Sigma:
         return Sigma(idx=self.idx, X=self.X * s[:, None], F=self.F, d=self.d * s * s, horizon=self.horizon, R=self.R)
 
     def _inner(self) -> np.ndarray:
-
         if self._M is None:
             self._M = np.linalg.inv(np.linalg.inv(self.F) + self.X.T @ self._dsolve_x())
         return self._M
@@ -332,7 +314,7 @@ class Sigma:
             rd, logdet_d = Dinv @ r, np.log(d).sum() + logdet_r
         A = np.linalg.inv(self.F) + X.T @ Xd
         b = X.T @ rd
-        logdet = logdet_d + np.linalg.slogdet(self.F)[1] + np.linalg.slogdet(A)[1]
+        logdet = logdet_d + _logdet(self.F) + _logdet(A)
         quad = r @ rd - b @ np.linalg.solve(A, b)
         return float(logdet / len(r)), float(quad / len(r))
 
@@ -359,7 +341,6 @@ class FactorModel:
     def __init__(self, names: list[str], blocks: list[str], n_securities: int, cfg: Config | None = None):
         self.cfg = cfg or Config()
         self.names, self.blocks = list(names), np.asarray(blocks)
-
 
         self.log_f = np.zeros(n_securities)
         self.log_s = np.zeros(n_securities)
@@ -430,7 +411,6 @@ class FactorModel:
         for block, hl in self.cfg.block_revert:
             self.revert_f[self.blocks == block] = hl
 
-
     def _clean(self, M: np.ndarray) -> np.ndarray:
         """A second-moment matrix of standardized factor returns as a correlation matrix: shrunk
         toward block averages if asked, and with a floor on its eigenvalues."""
@@ -438,7 +418,6 @@ class FactorModel:
         C = M / np.outer(sd, sd)
         a = self.cfg.corr_shrink
         if a > 0:
-
             P = self._pool
             n = P.sum(axis=0)
             total, count = P.T @ C @ P, np.outer(n, n)
@@ -555,7 +534,6 @@ class FactorModel:
         sd = np.sqrt(v)
         return self.correlation(h) * np.outer(sd, sd)
 
-
     def _start_new(self, idx: np.ndarray) -> None:
         """Give securities seen for the first time the median variance of the names already known."""
         new = idx[np.isnan(self.s_var[idx])]
@@ -612,7 +590,6 @@ class FactorModel:
             slow = self.level_s_long * self.s_long[idx]
             ok = np.isfinite(slow) & (slow > 0)
             if self.cfg.ev_long_common > 0 and ok.any():
-
                 shift = float(np.mean(np.log(slow[ok])) - np.mean(np.log(d1[ok])))
                 d1 = d1 * np.exp(self.cfg.ev_long_common * shift)
             if self.cfg.ev_long > 0:
@@ -688,7 +665,6 @@ class FactorModel:
         k = self.days - self.last_move[idx]
         size = self.move_size[idx]
 
-
         z2 = u * u / np.maximum(d - lever, 0.2 * d)
         ok = np.isfinite(z2) & calm
         after = ok & (k >= 1) & (k <= bands[-1])
@@ -709,7 +685,6 @@ class FactorModel:
             return d
         xi, _ = self.event_var(idx, self._event_base(X, base if h == 1 else self.baseline_var(idx, 1), idx))
         return d + n_events * xi
-
 
     def unexplained(self, idx: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Loadings Q (n, m) and variances g (m,) of the block, in standardized units.
@@ -741,8 +716,6 @@ class FactorModel:
         W, n = Eu.shape
         gamma = n / W
         if long is not None:
-
-
             w = 0.5 ** (np.arange(W)[::-1] / cfg.unexp_half_life)
             w /= w.sum()
             Eu = Eu * np.sqrt(w * W)[:, None]
@@ -763,7 +736,6 @@ class FactorModel:
             out = (Q, ell * cos2 * cfg.unexp_scale)
         self._unexp_cache = (self.days, idx.copy(), out)
         return out
-
 
     def set_issuers(self, issuer: np.ndarray) -> None:
         """Integer issuer code of every security. Securities with the same code are classes of one issuer."""
@@ -822,7 +794,6 @@ class FactorModel:
             own, k = self.pair_own_share(code), None if sigma.kappa is None else float(np.mean(sigma.kappa[pos]))
             rho = self._class_rho(1.0 - own, k)
             if level is not None:
-
                 rho += (1.0 if k is None else min(k, 1.0) ** 2) * own * (1.0 - 1.0 / float(level[pos].mean()))
             P[pos, j] = np.sqrt(rho * sigma.d[pos])
             d[pos] = sigma.d[pos] * (1.0 - rho)
@@ -830,7 +801,6 @@ class FactorModel:
         Fa[:K, :K] = sigma.F
         Fa[K:, K:] = np.eye(len(groups))
         return Sigma(idx=sigma.idx, X=np.hstack([sigma.X, P]), F=Fa, d=d, horizon=sigma.horizon, R=sigma.R)
-
 
     def set_peer_parents(self, parents: list) -> None:
         """A parent label for every factor column (a line's group, an industry's sector). Stocks whose
@@ -891,7 +861,6 @@ class FactorModel:
         Qu = Q[first]
         main_u, label_u = main[first], label[first]
 
-
         close_u = None
         if cfg.peer_line_near and self.peer_close is not None:
             close_u = np.asarray(self.peer_close[np.ix_(idx[first], idx[first])], dtype=float)
@@ -942,7 +911,6 @@ class FactorModel:
             mu = cfg.peer_line_mean * g
             told = g > 0.0
             if cfg.peer_apart_mean != 0.0 and near is not None:
-
                 has = np.diag(close_u)[us] > 0.0
                 apart = near & has[:, None] & has[None, :]
                 mu = mu + cfg.peer_apart_mean * (1.0 - g) * apart
@@ -979,8 +947,6 @@ class FactorModel:
             parts.append((us, Ru))
             in_block[us] = True
         if cfg.peer_keep_noise_cross > 0 and cfg.peer_keep_noise > 0 and ok_unit.sum() >= 2:
-
-
             us = np.nonzero(ok_unit)[0]
             C = np.clip(measured(us), -1.0, 1.0)
             Ra = C * by_size(C, cfg.peer_keep_noise_cross)
@@ -997,14 +963,10 @@ class FactorModel:
             blocks, parts = [(idx[pos], np.searchsorted(us, unit[pos]), Ra, codes[pos])], [(us, Ra)]
             in_block[us] = True
         if cfg.leftover_weight > 0 and self.days >= cfg.leftover_min_days:
-
-
             Lu = by_issuer(self.l_buf)
             days = min(self.days, Lu.shape[0])
             us = np.nonzero(np.isfinite(Lu).sum(axis=0) >= cfg.leftover_min_share * days)[0]
             if len(us) >= 50:
-
-
                 Z = np.nan_to_num(Lu[:, us])
                 S = Z.T @ Z / days
                 sd = np.sqrt(np.clip(np.diag(S), 1e-6, None))
@@ -1062,14 +1024,11 @@ class FactorModel:
             kt, more = ku, None
             G = np.zeros((len(pos), len(ann)))
             if len(ann) and cfg.peer_release > 0:
-
-
                 Rp = np.maximum(Ru[:, ann], 0.0)
                 reach = np.minimum(cfg.peer_release + cfg.peer_release_rise * Rp, 1.0)
                 Vp = reach * Rp * ku[:, None] * (ju[ann] / np.maximum(ku[ann], 1e-6))[None, :]
                 Vp[ann, np.arange(len(ann))] = 0.0
                 if cfg.peer_release_adds:
-
                     added = np.sqrt(rho)[:, None] * Vp[unit]
                     through = (added * added).sum(axis=1)
                     more = 1.0 + (1.0 + cfg.peer_release_own) * through
@@ -1081,7 +1040,6 @@ class FactorModel:
                     kt = np.sqrt(np.maximum(ku * ku - (Vp * Vp).sum(axis=1), 0.0))
                 G = np.sqrt(rho)[:, None] * Vp[unit]
             if len(ann):
-
                 col = np.full(len(Ru), -1)
                 col[ann] = np.arange(len(ann))
                 mine = col[unit] >= 0
@@ -1092,7 +1050,6 @@ class FactorModel:
                 R = R + G @ G.T
             np.fill_diagonal(R, 1.0)
             if more is not None:
-
                 if cfg.peer_release_own > 0 and count.max() > 1:
                     R = R + np.outer(shared, shared) * (unit[:, None] == unit[None, :])
                 np.fill_diagonal(R, more)
@@ -1104,7 +1061,6 @@ class FactorModel:
             out.append((pos, R))
         return Peers(out) if out else None
 
-
     def _corrected(self, idx: np.ndarray, X: np.ndarray) -> np.ndarray:
         """Described exposures with each stock's learned sensitivity applied to the corrected blocks."""
         if not self._xc.any():
@@ -1115,8 +1071,6 @@ class FactorModel:
 
     def set_deals(self, phi0: np.ndarray | None, phia: np.ndarray | None = None, acq: np.ndarray | None = None,
                   jump: np.ndarray | None = None, keep_overlay: bool = True, common: float = 0.0) -> None:
-
-
         self.deals = None if phi0 is None else (phi0, phia, acq, jump)
         self.deals_keep_overlay = keep_overlay
         self.deals_common = float(common)
@@ -1208,7 +1162,6 @@ class FactorModel:
             local[pos] = -1
         F = sig.F
         if np.any(load > 0):
-
             K = F.shape[0]
             F = np.zeros((K + 1, K + 1))
             F[:K, :K], F[K, K] = sig.F, h
@@ -1223,8 +1176,6 @@ class FactorModel:
         if self.deals is None:
             return self._with_overlay(sig, lf, ls)
         if self.deals_keep_overlay:
-
-
             return self._with_deals(self._with_overlay(sig, lf, ls), h)
 
         live = (self.deals[0][idx] != 1.0) | (self.deals[3][idx] > 0)
@@ -1232,7 +1183,6 @@ class FactorModel:
 
     def _with_overlay(self, sig: Sigma, lf: np.ndarray, ls: np.ndarray) -> Sigma:
         if np.any(lf != 0.0) or np.any(ls != 0.0):
-
             K = len(self.names)
             mult = np.hstack([np.repeat(np.exp(0.5 * lf)[:, None], K, axis=1),
                               np.repeat(np.exp(0.5 * ls)[:, None], sig.X.shape[1] - K, axis=1)])
@@ -1314,7 +1264,6 @@ class FactorModel:
         lever = np.einsum("nk,kl,nl->n", X, V, X)
         df = float(np.trace(V @ (X.T @ Xd)))
 
-
         sd_prev = np.sqrt(np.diag(Psi))
         psi = np.diag(Psi)
         if cfg.var_update == "em":
@@ -1344,13 +1293,10 @@ class FactorModel:
             self.corr_long = (1 - lcl) * self.corr_long + lcl * moment
         self._corr_cache = None
 
-
         if cfg.spec_update == "out":
             h = np.minimum(lever / d, cfg.out_cap)
             spread = d / (1.0 - h)
             if self._xc.any():
-
-
                 m = self._xc
                 own = np.einsum("nk,nk->n", X[:, m], (X @ V)[:, m])
                 bundle = (X[:, m] @ f[m] - own * u / (d * (1.0 - h))) / (1.0 + self.xc[idx])
@@ -1358,7 +1304,6 @@ class FactorModel:
                 S = spread + P * bundle * bundle
                 gain = P * bundle / S
                 surprise = np.clip(u / (1.0 - h), -cfg.clip_spec * np.sqrt(S), cfg.clip_spec * np.sqrt(S))
-
 
                 learn_it = calm.copy()
                 for _, pos in self._class_groups(idx):
@@ -1373,7 +1318,6 @@ class FactorModel:
         n = self.s_obs[idx]
         level = None
         if cfg.new_level:
-
             age, late = self._age(idx)
             level = self._age_level(idx, 1)[0]
             bucket = np.searchsorted(np.asarray(cfg.new_level_edges), age, side="right")
@@ -1387,7 +1331,6 @@ class FactorModel:
         lsl = np.maximum(lam(cfg.hl_spec_long), 1.0 / (n + cfg.new_stock_shrink_days))
         low = cfg.var_floor_vol**2
         if scale is not None:
-
             forget = 1.0 - 1.0 / cfg.ev_after_memory
             size = self.release_size[idx]
             for b in range(len(self.after_num)):
@@ -1399,7 +1342,6 @@ class FactorModel:
                         self.after_den[b, k - 1] = forget ** m.sum() * self.after_den[b, k - 1] + m.sum()
             eu2 = eu2 / scale
         if cfg.ev_after > 0 and cfg.ev_after_cuts and event.any():
-
             z2 = (eu2_raw / d)[event]
             self.release_size[idx[event]] = np.where(np.isfinite(z2), np.searchsorted(np.asarray(cfg.ev_after_cuts, dtype=float), z2, side="right"), 0)
         self.s_var[idx] = np.where(calm, np.maximum((1 - ls) * self.s_var[idx] + ls * eu2, low), self.s_var[idx])
@@ -1410,11 +1352,8 @@ class FactorModel:
             np.minimum.at(self.iss_first, self.issuer[idx], self.first_seen[idx])
         groups = self._class_groups(idx)
         if groups:
-
-
             z = u / np.sqrt(d)
             if level is not None and cfg.new_level_pairs:
-
                 z = u / np.sqrt(d - d_base * (1.0 - 1.0 / level))
             keep = 0.5 ** (1.0 / cfg.hl_pair)
             self.pool_num *= keep
@@ -1442,7 +1381,6 @@ class FactorModel:
         self.days += 1
 
         if event.any():
-
             ratio = np.clip((eu2_raw[event] - d_base[event]) / pooled[event], -1.0, cfg.ev_clip)
             who = idx[event]
             self.ev_sum[who] = cfg.ev_stock_decay * self.ev_sum[who] + ratio
@@ -1457,7 +1395,6 @@ class FactorModel:
                 step = n_e / (self.ev_level_n + n_e) * (float(seen.mean()) - 1.0)
                 self.ev_level = float(np.clip(self.ev_level * (1.0 + step), 0.25, 4.0))
                 self.ev_level_n = min(self.ev_level_n + n_e, cfg.ev_level_memory)
-
 
         cap = cfg.level_clip**2
         if cfg.hl_level_spec > 0:

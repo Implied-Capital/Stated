@@ -1,15 +1,15 @@
+"""Research scorecard for held-out returns, common test portfolios and full covariance."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 
-from riskmodel import paths
-from riskmodel.model.engine import Config, FactorModel
-from riskmodel.model.panel import Panel
-from riskmodel.scorecard import stats
-from riskmodel.scorecard.portfolios import Portfolios
+from .engine import Config, FactorModel
+from .universe import Panel
+from . import stats
+from .portfolios import Portfolios
 
 LONG_H = 21
 
@@ -28,15 +28,16 @@ class Run:
     dispersion: np.ndarray | None = None
     extras: dict[str, np.ndarray] = field(default_factory=dict)
 
+
 def run_model(panel: Panel, exposures, cfg: Config, portfolios: Portfolios, name: str,
               start: int = 0, score_from: int | None = None, end: int | None = None,
               hedges: bool = True, log=None, events: np.ndarray | None = None,
               path_h: int = 0, path_cols: np.ndarray | None = None, option_layer=None,
               option_cut: np.ndarray | None = None, reference: tuple | None = None, model=None,
               deal_layer=None, deal_cut: np.ndarray | None = None, peer_lines=None, peer_close=None,
-              ledger=None, schedule=None) -> Run:
-
-
+              schedule=None) -> Run:
+    if schedule is None and ((events is not None and cfg.use_events) or option_layer is not None):
+        raise ValueError("supply the schedule known at each close separately from realized events")
     T, S = panel.T, panel.S
     end = T - 1 if end is None else min(end, T - 1)
     score_from = start if score_from is None else score_from
@@ -45,7 +46,6 @@ def run_model(panel: Panel, exposures, cfg: Config, portfolios: Portfolios, name
     model.set_issuers(np.unique(panel.company, return_inverse=True)[1])
     if getattr(exposures, "peer_parents", None) is not None:
         model.set_peer_parents(exposures.peer_parents)
-
 
     ref_expo, ref_model = None, None
     if reference is not None:
@@ -72,7 +72,6 @@ def run_model(panel: Panel, exposures, cfg: Config, portfolios: Portfolios, name
     if reading is not None:
         ids["optioned"], ids["unoptioned"] = ids["single"], ids["single"]
 
-
     if deal_cut is not None:
         ids["deal"] = ids["single"]
         ids["minvarx"] = ["minvarx"]
@@ -87,7 +86,6 @@ def run_model(panel: Panel, exposures, cfg: Config, portfolios: Portfolios, name
     run.f = np.full((T, K), np.nan, dtype=np.float32)
     run.f_vol = np.full((T, K), np.nan, dtype=np.float32)
     run.dispersion = np.full(T, np.nan)
-
 
     if path_h:
         cols = np.arange(S) if path_cols is None else np.asarray(path_cols)
@@ -118,12 +116,9 @@ def run_model(panel: Panel, exposures, cfg: Config, portfolios: Portfolios, name
             deal_layer.apply(t, model)
 
         if option_layer is not None:
-
             bw = portfolios.weights(t, idx)["benchmark"][option_layer.bench_row]
             option_layer.apply(t, model, idx, X, bw)
-            n1 = None if has_event is None or not use_events else has_event[t + 1:t + 2, idx].sum(axis=0)
-            if n1 is not None and schedule is not None:
-                n1 = schedule.expected(t, idx, 1)
+            n1 = schedule.expected(t, idx, 1) if use_events else None
             sig1 = model.forecast(idx, X, 1, n1)
             sv1 = sig1.stock_var()
             option_layer.remember_day(idx, sv1, float(sig1.portfolio_var(bw)[0]))
@@ -148,15 +143,13 @@ def run_model(panel: Panel, exposures, cfg: Config, portfolios: Portfolios, name
             for h, r in windows:
                 n_act = None if has_event is None else has_event[t + 1:t + 1 + h, idx].sum(axis=0)
 
-                n_ev = n_act if schedule is None or n_act is None else schedule.expected(t, idx, h)
+                n_ev = schedule.expected(t, idx, h) if use_events else None
                 more = {}
                 if after_days and use_events and n_act is not None and h > 1:
-
-
                     def coming(m: int) -> np.ndarray:
                         if m < 1:
                             return np.zeros(len(idx))
-                        return has_event[t + 1:t + 1 + m, idx].sum(axis=0) if schedule is None else schedule.expected(t, idx, m)
+                        return schedule.expected(t, idx, m)
                     more = {"n_after": np.stack([coming(h - k) for k in range(1, after_days + 1)])}
 
                 again = h == 1 and option_layer is not None and not more
@@ -184,7 +177,6 @@ def run_model(panel: Panel, exposures, cfg: Config, portfolios: Portfolios, name
                     fv = sig.portfolio_var(w)
                     run.fvar[f"{fam}@{h}"][t, exists] = fv[exists]
                     run.ret[f"{fam}@{h}"][t, exists] = (w @ r0)[exists]
-
 
                 logdet, quad = sig.full_loss(r)
                 run.fvar[f"full@{h}"][t, 0] = np.exp(logdet)
@@ -232,8 +224,6 @@ def summarize(run: Run, first: int | None = None, last: int | None = None) -> di
         s = stats.family_summary(fv, r, min_obs=60 if h == "1" else 12)
         per_year = 252.0 / int(h)
         if fam in ("minvar", "minvarx", "hedge"):
-
-
             both = np.isfinite(r) & np.isfinite(fv)
             s["realized_vol"] = float(np.sqrt(np.mean((r * r)[both]) * per_year))
             s["forecast_vol"] = float(np.sqrt(np.mean(fv[both]) * per_year))

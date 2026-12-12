@@ -1,11 +1,10 @@
+"""Caller-supplied arrays, indexed by trading close then security."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
-
-from riskmodel import paths
 
 
 @dataclass

@@ -1,8 +1,32 @@
+"""Business mix as it became available at each close."""
+
 from __future__ import annotations
 
 import numpy as np
+
+
 class BusinessMix:
     """Revenue shares by line for every security, as they stood at each row of the panel."""
+
+    def __init__(self, panel, keys, events, *, blend=0.5):
+        """Events are (first eligible close index, security index, revenue vector)."""
+        self.panel, self.keys, self.blend = panel, tuple(keys), float(blend)
+        if not 0 < self.blend <= 1 or not self.keys or len(set(self.keys)) != len(self.keys):
+            raise ValueError("choose distinct business lines and a blend in (0, 1]")
+        self.events = []
+        seen = set()
+        for row, col, shares in events:
+            v = np.asarray(shares, dtype=np.float32)
+            if not (0 <= row < panel.T and 0 <= col < panel.S) or (row, col) in seen:
+                raise ValueError("supply a single reading per security and close")
+            if v.shape != (len(self.keys),) or not np.isfinite(v).all() or v.min() < 0 or not 0 < v.sum() <= 1.005:
+                raise ValueError("invalid revenue allocation")
+            seen.add((row, col))
+            self.events.append((row, col, v / v.sum()))
+        self.events.sort(key=lambda event: event[0])
+        self.fallback = np.zeros((panel.S, len(self.keys)), dtype=np.float32)
+        self._reset()
+
     def _reset(self) -> None:
         self.cur = self.fallback.copy()
         self.has_record = np.zeros(self.panel.S, dtype=bool)

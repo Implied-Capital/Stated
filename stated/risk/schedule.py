@@ -1,6 +1,7 @@
+"""Announcement probabilities using past releases and dated notices supplied by the caller."""
+
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -12,9 +13,6 @@ from pandas.tseries.holiday import (AbstractHolidayCalendar, GoodFriday, Holiday
                                     USMemorialDay, USPresidentsDay, USThanksgivingDay, nearest_workday, sunday_to_monday)
 from scipy.optimize import minimize
 
-from riskmodel import paths
-from riskmodel.model import events
-from riskmodel.model.build_panel import _filer_windows
 
 MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
 MONTH = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember|t)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
@@ -93,7 +91,6 @@ def read_notice(passage: str, filed: pd.Timestamp, far: int = FAR, strict: bool 
             hi = min(v.end() + REACH_AHEAD, len(passage))
             ahead = passage[v.start():hi]
 
-
             back = SENTENCE.split(passage[max(v.start() - REACH_BACK, 0):v.start()])[-1]
             subject = ahead if kind == "call" else back + ahead
             if not RESULTS.search(subject) or (kind == "call" and not CALL_WORD.search(back + ahead)):
@@ -131,7 +128,6 @@ def read_notice(passage: str, filed: pd.Timestamp, far: int = FAR, strict: bool 
     if not found:
         return None
 
-
     found.sort(key=lambda f: (f["kind"] != "release", not f["sure"], f["at"]))
     best = {k: found[0][k] for k in ("day", "kind", "when")}
     if best["when"] is None:
@@ -144,8 +140,6 @@ LATER, FAR_LATER = 15, 125
 
 
 def read_later(passage: str, filed: pd.Timestamp) -> dict | None:
-
-
     hit = read_notice(passage, filed, far=FAR_LATER, strict=True)
     if hit is None or hit["kind"] != "release" or (hit["day"] - filed.normalize()).days < LATER:
         return None
@@ -164,8 +158,6 @@ APART, CALENDAR_FAR = 40, 1100
 
 
 def read_calendar(passage: str, filed: pd.Timestamp) -> list[dict]:
-
-
     if not RESULTS.search(passage):
         return []
     start = filed.normalize()
@@ -199,8 +191,6 @@ def read_calendar(passage: str, filed: pd.Timestamp) -> list[dict]:
 
 
 def read_page(reading: dict) -> dict | None:
-
-
     if not reading["results_event"]:
         return None
     cik, stamp, day = reading["key"].split(":")
@@ -229,8 +219,7 @@ FIRST_DAY, LAST_DAY = "2015-01-01", "2028-12-31"
 
 @lru_cache(maxsize=1)
 def trading_days() -> pd.DatetimeIndex:
-    """Every trading day from 2015 to 2028, by rule. It equals the panel's dates wherever the panel has them
-    (checked in tests/test_schedule.py) and runs past the panel's last day, which a forecast made there needs."""
+    """Exchange calendar used for both pre-panel history and future scheduled dates."""
     days = pd.bdate_range(FIRST_DAY, LAST_DAY)
     return days[~days.isin(_Exchange().holidays(FIRST_DAY, LAST_DAY)) & ~days.isin(pd.to_datetime(CLOSED))]
 
@@ -380,7 +369,9 @@ def fit(tg: Targets, upto: int, plain: bool = False, first_stage_only: bool = Fa
         value = -np.log(p[np.arange(len(y)), y]).sum() + 0.5 * ridge * (theta @ theta)
         return value / len(y), (np.concatenate([grad_b, grad_w]) + ridge * theta) / len(y)
 
-    theta = minimize(loss, np.zeros(len(OFFSETS) - 1 + nF), jac=True, method="L-BFGS-B").x
+    theta = np.zeros(len(OFFSETS) - 1 + nF)
+    if len(y):
+        theta = minimize(loss, theta, jac=True, method="L-BFGS-B").x
     b = np.zeros(len(OFFSETS))
     b[free] = theta[: len(OFFSETS) - 1]
     beta = np.zeros(len(FEATURES))
@@ -430,6 +421,8 @@ def _fit_late(tg: Targets, which: np.ndarray, habit: Habit) -> np.ndarray:
         logit.append(np.log(hz / (1.0 - hz)))
         stage.append(_stage(len(p), int(np.argmax(p)))[: k + 1])
         y.append(np.r_[np.zeros(k), 1.0])
+    if not logit:
+        return np.tile([0.0, 1.0], (STAGES, 1))
     logit, stage, y = np.concatenate(logit), np.concatenate(stage), np.concatenate(y)
     out = np.tile([0.0, 1.0], (STAGES, 1))
     for s in range(STAGES):
@@ -486,7 +479,7 @@ def walk_forward(tg: Targets, plain: bool = False, first_year: int = 2018, first
     are outside every scored period."""
     days = trading_days()
     last = int(max(tg.actual.max(), tg.made.max()))
-    cuts = [int(days.searchsorted(pd.Timestamp(year=y, month=1, day=1))) - 1 for y in range(first_year, days[last].year + 1)]
+    cuts = [int(days.searchsorted(pd.Timestamp(year=y, month=1, day=1))) - 1 for y in range(first_year, max(days[last].year, first_year) + 1)]
     habits = [fit(tg, c, plain, first_stage_only) for c in cuts]
     which = np.clip(np.searchsorted(np.array(cuts), tg.made, side="left") - 1, 0, len(cuts) - 1)
     return habits, which
@@ -494,9 +487,6 @@ def walk_forward(tg: Targets, plain: bool = False, first_year: int = 2018, first
 
 NO_HISTORY = 1.0 / 400.0
 SMALL = 0.005
-
-
-NOTICE_LEADS = ((0.0, 0.05, 0.25, 0.5, 0.75, 0.95, 1.0), (1, 4, 9, 14, 20, 34, 60))
 
 
 NOTICE_SHARES = {
@@ -518,58 +508,51 @@ FIRST_NOTICE = pd.Timestamp("2018-03-01")
 
 
 class Schedule:
-
-
-    def __init__(self, dates, sec_ids, use_notices: bool | str = True, known_ahead: int | str | None = None, plain: bool = False,
-                 fallback: bool = True, notice_right: tuple | None = None, upto: int | None = None, silence: bool = True,
-                 stated: bool = False, held: bool = True, later: bool = False, fill: float | None = None,
+    def __init__(self, dates, sec_ids, *, releases, notices=None, coverage=None, use_notices: bool | str = True, plain: bool = False,
+                 notice_right: tuple | None = None, upto: int | None = None, silence: bool = True,
+                 held: bool = True, later: bool = False,
                  calendars: bool = False, pages: bool = False):
         days = trading_days()
         dates = pd.DatetimeIndex(dates)
+        if dates.empty or dates[0].year < 2018 or dates[-1] > days[-1]:
+            raise ValueError("use exchange dates from 2018 through 2028")
         self.base = int(days.searchsorted(dates[0]))
         if not (days[self.base:self.base + len(dates)] == dates).all():
             raise ValueError("the panel's dates are not the exchange calendar's")
         self.T, self.S = len(dates), len(sec_ids)
-        self.known_ahead = known_ahead
         self._views: tuple = (-1, {})
-        rows = security_rows(sec_ids, fallback, stated)
+        rows = releases.sort_values(["unit", "row"])
+        notices = {} if notices is None else notices
         if upto is not None:
             rows = rows[rows.row <= upto]
+        if (rows.empty or rows.duplicated(["unit", "row"]).any() or
+                not rows.unit.isin(range(self.S)).all() or not rows.row.isin(range(len(days))).all()):
+            raise ValueError("give distinct historical releases on exchange rows for panel securities")
         tg = targets(rows, by="unit")
         habits, which = walk_forward(tg, plain)
         late_share = rows.groupby("unit").late.apply(lambda s: s.to_numpy())
         rows_of = rows.groupby("unit").row.apply(lambda s: s.to_numpy())
 
         by_unit: dict[int, list] = {}
-        if use_notices and known_ahead is None:
+        if use_notices:
             source = ("every" if later else "all") if use_notices is True else use_notices
             for src in [source] + (["calendar"] if calendars else []) + (["pages"] if pages else []):
-                for n in security_notices(sec_ids, src).itertuples():
+                for n in notices[src].itertuples() if src in notices else ():
                     if upto is None or n.known <= upto:
                         by_unit.setdefault(n.unit, []).append(n)
         unit, start, stop, first, actual, cum = [], [], [], [], [], []
         self.notice_use = []
         first_row = int(days.searchsorted(FIRST_NOTICE))
-        covered: dict[int, float] = {}
-        if fill is not None:
-            had: dict[int, list] = {}
-            for i in range(len(tg.cik)):
-                u, made, act = int(tg.cik[i]), int(tg.made[i]), int(tg.actual[i])
-                if act >= first_row:
-                    had.setdefault(u, []).append(any(made <= n.known < act for n in by_unit.get(u, [])))
-            covered = {u: float(np.mean(v)) for u, v in had.items()}
         opens, lead = [], []
         seen = []
         capture = None
         if held and silence and by_unit and use_notices != "filed":
-            from riskmodel.model import wire
-            capture = {w: {q.ordinal: float(v) for q, v in c.dropna().items()} for w, c in wire.capture().items()}
+            capture = {w: {q.ordinal: float(v) for q, v in c.dropna().items()} for w, c in (coverage or {}).items()}
         for i in range(len(tg.cik)):
             u, made, act = int(tg.cik[i]), int(tg.made[i]), int(tg.actual[i])
             end = act if act >= 0 else 10**9
             f, p = distribution(tg, i, habits[which[i]])
             regimes = [(made, f, p)]
-
 
             for n in sorted((n for n in by_unit.get(u, []) if (made <= n.known or n.standing) and n.known < end),
                             key=lambda n: (max(n.known, made), n.known)):
@@ -584,7 +567,6 @@ class Schedule:
                 if named <= known or far or named - made < EARLIEST:
                     continue
 
-
                 share = np.array(notice_right or (CALENDAR_SHARES if n.table else
                                                   NOTICE_SHARES[("call" if n.kind == "call" else "release", given, usual)]))
                 lo, hi = named - f - 1, named - f + 2
@@ -598,17 +580,10 @@ class Schedule:
                 q[: max(known - f + 1, 0)] = 0.0
                 regimes.append((known, f, q / q.sum()))
                 self.notice_use.append((u, known, named, act))
-            if fill is not None and len(regimes) == 1 and act >= max(first_row, f) and covered.get(u, 0.0) >= fill:
-
-                draw = ((u * 7919 + act * 104729) % 10007) / 10007.0
-                q = np.zeros(max(len(p), act - f + 1))
-                q[act - f] = 1.0
-                regimes.append((max(act - int(round(np.interp(draw, NOTICE_LEADS[0], NOTICE_LEADS[1]))), made), f, q))
             opens.append(len(unit))
             lead.append(act - regimes[1][0] if len(regimes) > 1 and act >= 0 else 0)
             seen.append(1.0)
             if capture is not None:
-
                 came = [n.accession.split(":")[0] if ":" in n.accession else "filed" for n in by_unit.get(u, []) if n.known < made]
                 if came:
                     usual = max(set(came), key=came.count)
@@ -623,15 +598,9 @@ class Schedule:
                 unit.append(u); start.append(begin); first.append(f); actual.append(act); cum.append(c)
                 stop.append(regimes[k + 1][0] if k + 1 < len(regimes) else end)
         self.first, self.actual = np.array(first), np.array(actual)
-        if known_ahead == "notices":
-
-            u = ((np.array(unit, dtype=np.int64) * 7919 + self.actual * 104729) % 10007) / 10007.0
-            self.lead = np.round(np.interp(u, NOTICE_LEADS[0], NOTICE_LEADS[1])).astype(int)
-        elif known_ahead is not None:
-            self.lead = np.full(len(unit), min(int(known_ahead), WIDTH))
         self.cum = np.stack(cum).astype(np.float32)
         self.quiet = None
-        if silence and self.notice_use and known_ahead is None:
+        if silence and self.notice_use:
             self.quiet = self._silence(tg, np.array(opens), np.array(lead), first_row, days, len(unit), np.array(seen))
         self.regime = np.full((self.T, self.S), -1, dtype=np.int32)
         for e, (u, a, b) in enumerate(zip(unit, start, stop)):
@@ -649,26 +618,16 @@ class Schedule:
         has = e >= 0
         e, hh = e[has], h[has]
         at = lambda row: self.cum[e, np.clip(row - self.first[e] + 1, 0, WIDTH)].astype(float)
-        if self.known_ahead is not None:
-            k = self.lead[e]
-            away = self.actual[e] - g
-            known = (self.actual[e] >= 0) & (away <= k)
-            c0, c1 = at(g + k), at(g + np.maximum(hh, k))
-            left = 1.0 - c0
-            guess = np.where(left > 1e-6, (c1 - c0) / np.maximum(left, 1e-6), 1.0 - (1.0 - NO_HISTORY) ** np.maximum(hh - k, 0))
-            out[has] = np.where(known, (away <= hh).astype(float), guess)
-        else:
-            c0, c1 = at(g), at(g + hh)
-            left = 1.0 - c0
-            got = c1 - c0
-            if self.quiet is not None:
-
-                step = np.arange(SILENCE + 1)
-                by = self.cum[e[:, None], np.clip(g + step[None, :] - self.first[e][:, None] + 1, 0, WIDTH)].astype(float)
-                lost = np.cumsum(np.diff(by, axis=1) * self.quiet[e], axis=1)
-                got = got - np.where(hh > 0, lost[np.arange(len(e)), np.clip(hh, 1, SILENCE) - 1], 0.0)
-                left = left - lost[:, -1]
-            out[has] = np.where(left > 1e-6, np.clip(got / np.maximum(left, 1e-6), 0.0, 1.0), out[has])
+        c0, c1 = at(g), at(g + hh)
+        left = 1.0 - c0
+        got = c1 - c0
+        if self.quiet is not None:
+            step = np.arange(SILENCE + 1)
+            by = self.cum[e[:, None], np.clip(g + step[None, :] - self.first[e][:, None] + 1, 0, WIDTH)].astype(float)
+            lost = np.cumsum(np.diff(by, axis=1) * self.quiet[e], axis=1)
+            got = got - np.where(hh > 0, lost[np.arange(len(e)), np.clip(hh, 1, SILENCE) - 1], 0.0)
+            left = left - lost[:, -1]
+        out[has] = np.where(left > 1e-6, np.clip(got / np.maximum(left, 1e-6), 0.0, 1.0), out[has])
         return out
 
     @staticmethod
@@ -709,8 +668,6 @@ class Schedule:
         return out
 
     def set_views(self, t: int, views: dict) -> None:
-
-
         self._views = (t, views)
 
     def expected(self, t: int, idx: np.ndarray, h) -> np.ndarray:
@@ -719,7 +676,7 @@ class Schedule:
         Inside each stretch between two expiries the days keep the shares the schedule gave them."""
         out = self.chance(t, idx, h)
         when, views = self._views
-        if when == t and views and self.known_ahead is None:
+        if when == t and views:
             h = np.broadcast_to(np.asarray(h), (len(idx),))
             for i in np.nonzero(np.isin(idx, list(views)))[0]:
                 days, by = views[int(idx[i])]
