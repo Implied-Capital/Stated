@@ -153,6 +153,8 @@ stated --db simulated-market/research.sqlite ui --empty
 
 The example plants a known effect so you can check the estimate. Performance on real data depends on your inputs and the period you test.
 
+The experimental Python API can [calibrate joint return scenarios](docs/risk-statistics.md#calibrate-joint-return-scenarios) against past portfolio losses for one or 21 trading days.
+
 ## Use your own agent
 
 Five skills teach an agent the graph. `stated ui` installs them; for any other harness, copy the folders under `stated/skills/` into its skills directory.
