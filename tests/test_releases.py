@@ -208,6 +208,42 @@ class MapReleaseTests(unittest.TestCase):
         self.enterContext(patch("stated.demo.EXAMPLE", self.example))
         return example
 
+    def test_bulk_selection_records_complete_omissions_and_source_hashes(self):
+        try:
+            import pyarrow as arrow
+            import pyarrow.parquet as parquet
+        except ImportError:
+            self.skipTest("install the published extra")
+        from hashlib import sha256
+        directory = self.folder / MIX
+        rows = [mix(), mix() | {"cik": "0000000001"}]
+        for row in rows:
+            row.update(date=date.fromisoformat(row["date"]), written=datetime.fromisoformat(row["written"]))
+        path = directory / "values.parquet"
+        parquet.write_table(arrow.Table.from_pylist(rows), path)
+        metadata = directory / "release.json"
+        metadata.write_text(json.dumps(json.loads(metadata.read_bytes()) | {"companies": 2, "values": 2}))
+        selection = MIX + ":0000000001"
+        digest = sha256(path.read_bytes()).hexdigest()
+        for exclusion in ([MIX + ":0000000002"], [selection, MIX + ":" + DISNEY], [selection, selection],
+                          [MIX + ":1"]):
+            with self.assertRaises(ValueError):
+                build(self.base, self.output, [(directory, None)], exclude=exclusion)
+            self.assertFalse(self.output.exists())
+        with self.assertRaisesRegex(ValueError, "bulk batch"):
+            build(self.base, self.output, self.batches, exclude=[selection])
+        self.assertFalse(self.output.exists())
+        manifest = build(self.base, self.output, [(directory, None)], exclude=[selection])
+        coverage = manifest["versions"][0]["coverage"]
+        self.assertEqual(coverage["excluded_issuers"], {"0000000001": 1})
+        self.assertEqual(coverage["input_sha256"]["values.parquet"], digest)
+        self.assertEqual((coverage["values"], coverage["members"]), (1, 3))
+        self.assertIn("--exclude " + selection, (self.output / "BUILD.md").read_text())
+        reader = self.reader("reader.sqlite")
+        reader.attach_layer(self.output / "map.sqlite")
+        self.assertEqual(len(reader.feature_values(MIX).values), 1)
+        self.assertEqual(sha256(path.read_bytes()).hexdigest(), digest)
+
     def test_map_with_curated_disclosures_over_original_sources(self):
         example = self.skyworks()
         manifest = build(self.base, self.output, self.batches, skyworks=True)

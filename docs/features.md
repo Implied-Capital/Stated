@@ -272,3 +272,29 @@ Measuring residual lookahead, how a feature and the agents producing it behave b
 Writing an imported feature's values from a table's rows takes your own script; see [Kinds of features](#kinds-of-features).
 
 Training the predictive model is outside Stated: the feature table is where it starts.
+
+### Hold back unresolved issuer histories
+
+For a bulk map candidate, pass `--exclude FEATURE:CIK` once for each complete
+issuer history to withhold. For example, the December 10 business mix release
+has readings for CIK 0001364479 without a corresponding membership row. To
+omit that history from a local build, run
+
+```sh
+python -m stated.map_release clean.sqlite selected-map business_mix --exclude business_mix:0001364479
+```
+
+Check the full exception report first. This example handles only the missing
+membership case. Inspect cross-issuer citations and other exceptions separately.
+Use a matching bulk release directory with the original four files. The
+builder checks the published structure and counts before filtering. Every
+retained row must still resolve to the base and pass its evidence checks.
+It rejects unknown exclusions, repeated exclusions and empty selections.
+It never cuts out a middle reading that other versions depend on.
+
+`versions.json` records the original SHA-256 hashes in `coverage.input_sha256`
+and the omitted reading counts by CIK in `coverage.excluded_issuers`.
+Coverage counts describe only retained histories. `BUILD.md` reproduces
+the selection. Keep the original inputs, review reasons and supporting
+evidence with the private build notes. Publish denominators and gaps with
+any selected distribution.
