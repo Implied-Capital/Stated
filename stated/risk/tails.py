@@ -224,6 +224,11 @@ def _book(returns, weights, variance, signals=None, monthly=None):
 
 def portfolio_risk(forecasts, sessions, portfolios, *, monthly_dynamics=True):
     """Return book -> horizon -> Loss per close, or None when a position is uncovered."""
+    return _portfolio_history(forecasts, sessions, portfolios, monthly_dynamics)[0]
+
+
+def _portfolio_history(forecasts, sessions, portfolios, monthly_dynamics):
+    """Share the final monthly inputs with joint forecasts in one pass over the stream."""
     if type(monthly_dynamics) is not bool:
         raise ValueError("monthly_dynamics must be a boolean")
     sessions = list(sessions)
@@ -262,8 +267,7 @@ def portfolio_risk(forecasts, sessions, portfolios, *, monthly_dynamics=True):
                     if project:
                         cross[book][i // 2] = sum(w * covariance[pos[name]] for name, w in weights.items())
     broad = _market_losses(sessions, closes)
-    if monthly_dynamics:
-        multipliers = variance_multipliers(broad, market)
+    multipliers = variance_multipliers(broad, market) if monthly_dynamics else None
     signals = market_signals(broad, [t.weekday() == 4 for t in closes])
     result = {}
     for book, weights in portfolios.items():
@@ -279,4 +283,4 @@ def portfolio_risk(forecasts, sessions, portfolios, *, monthly_dynamics=True):
         monthly = (cross[book], market, multipliers) if monthly_dynamics else None
         result[book] = _book(returns, np.array(list(weights.values())), variances[book].reshape(-1, 2),
                             signals, monthly)
-    return result
+    return result, f, multipliers

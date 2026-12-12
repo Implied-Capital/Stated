@@ -1,4 +1,5 @@
 from dataclasses import replace
+from datetime import date, timedelta
 import unittest
 
 try:
@@ -7,9 +8,10 @@ try:
 except ImportError:
     np = None
 else:
-    from stated.risk.forecast import Forecast
+    from stated.risk.forecast import Forecast, Session
     from stated.risk.option_filter import Adjustment
-    from stated.risk.path_risk import path_risk
+    from stated.risk.path_risk import joint_portfolio_risk, path_risk
+    from stated.risk.tails import portfolio_risk
     from stated.risk.volatility_paths import PathLibrary, _paths
 
 
@@ -111,3 +113,65 @@ class PathTests(unittest.TestCase):
                      dict(portfolios={"missing": {"Q": .1}}), dict(residual=float("nan"))]:
             with self.assertRaises(ValueError):
                 self.run_model(**args)
+
+    def history(self, n):
+        rng = np.random.default_rng(276)
+        rows, forecasts = [], []
+        for i in range(n):
+            day = str(date(2010, 1, 1) + timedelta(days=i)) + "T21:00:00Z"
+            outcomes = {name: (v, day) for name, v in zip(self.f.securities,
+                        rng.normal(0, .007) + .006*rng.standard_t(5, 4))}
+            rows.append(Session(day, self.f.securities, None, outcomes, {}))
+            forecasts.extend([replace(self.f, close=day, horizon=1,
+                                      factor_covariance=self.f.factor_covariance/21,
+                                      specific_variance=self.f.specific_variance/21),
+                              replace(self.f, close=day)])
+        return rows, forecasts
+
+    def test_joint_forecast_preserves_fitted_marginals_and_uses_path_ranks(self):
+        rows, forecasts = self.history(1050)
+        books = {name: self.books[name] for name in ("market", "hedge")}
+        expected = portfolio_risk(forecasts, rows, books)
+        adj = Adjustment(rows[-1].close, market=1.6, tilt=.08, stocks={"A": (.4, 3.)})
+        joint = joint_portfolio_risk(iter(forecasts), iter(rows), books, self.index,
+                                     self.library, adjustment=adj)
+        self.assertEqual(joint.close, rows[-1].close)
+        for name in books:
+            law = joint.loss(name)
+            self.assertTrue(law.mass)
+            self.assertEqual(law, expected[name][21][-1])
+        a, b = joint.loss("market"), joint.loss("hedge")
+        for confidence in (.90, .95, .975, .99):
+            x, y = a.tail(confidence)[0], b.tail(confidence)[0]
+            both = joint.joint_probability("market", x, "hedge", y)
+            self.assertAlmostEqual(both, joint.joint_breach_probability("market", "hedge", confidence))
+            self.assertGreater(both, 0.)
+            self.assertLessEqual(both, 1-confidence)
+        for x in (-.1, 0., .02, .4):
+            p, q = a.probability(x), b.probability(.01)
+            both = joint.joint_probability("market", x, "hedge", .01)
+            self.assertAlmostEqual(both, joint.joint_probability("hedge", .01, "market", x))
+            self.assertGreaterEqual(both+1e-14, max(0., p+q-1))
+            self.assertLessEqual(both, min(p, q))
+            self.assertAlmostEqual(joint.joint_probability("market", x, "market", .01),
+                                   a.probability(max(.01, x)))
+
+    def test_joint_warmup_complements_and_invalid_inputs(self):
+        rows, forecasts = self.history(15)
+        books = {name: self.books[name] for name in ("long", "short")}
+        joint = joint_portfolio_risk(forecasts, rows, books, self.index, self.library)
+        self.assertFalse(joint.loss("long").fitted)
+        self.assertAlmostEqual(joint.joint_breach_probability("long", "short"), 0.)
+        self.assertAlmostEqual(joint.joint_probability("long", -.03, "short", -.05),
+                               joint.loss("long").probability(-.03) - joint.loss("long").probability(.05))
+        with self.assertRaises(ValueError):
+            joint.joint_breach_probability("short", "long", 1.)
+        with self.assertRaises(ValueError):
+            joint.joint_probability("short", np.nan, "long", 0.)
+        with self.assertRaises(ValueError):
+            joint_portfolio_risk(forecasts, rows, {"bad": {"missing": 1.}}, self.index, self.library)
+        with self.assertRaises(ValueError):
+            joint_portfolio_risk(forecasts[:-1], rows, books, self.index, self.library)
+        with self.assertRaises(ValueError):
+            joint_portfolio_risk(forecasts, rows, books, self.index, self.library,
+                                 adjustment=Adjustment(rows[-2].close))

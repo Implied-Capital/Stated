@@ -155,3 +155,49 @@ With unit multipliers and no option adjustment, the law reproduces the
 input portfolio covariance, including hedge signs and peer effects.
 The number of overlapping paths measures computational coverage. It
 does not count independent observations of the tail.
+
+## Keeping each portfolio's calibrated loss distribution
+
+Use `joint_portfolio_risk` when each book should keep its existing
+[portfolio forecast](risk-statistics.md#portfolio-losses) and only the
+dependence between books should come from paths. This experimental Python
+function reports the last close in the supplied history. The Risk view
+and ordinary portfolio estimates are unchanged.
+
+```python
+from stated.risk.path_risk import joint_portfolio_risk
+
+books = {"first": {"A": .5, "B": .5}, "second": {"C": 1.}}
+joint = joint_portfolio_risk(
+    forecasts, sessions, books, benchmark, paths, adjustment=adjustment,
+)
+var, es = joint.loss("first").tail(.99)
+both_lose_ten_percent = joint.joint_probability("first", .10, "second", .10)
+both_exceed_own_var = joint.joint_breach_probability("first", "second", .99)
+```
+
+Supply both native horizons in order for each session, through the
+forecast close. The function consumes the forecast stream once. Provide
+a benchmark and library as above. Omit the adjustment when option quotes
+are unavailable. The latest adjustment affects dependence only. Each
+portfolio must have complete coverage at the last close. During warm-up
+the marginal forecast retains its usual prior and fitted status. The
+path calculation uses unit multipliers until the asymmetric volatility
+prior is available.
+
+For a 10% loss, first compute the probability of exceeding 10% under
+each portfolio's own distribution. Find the loss threshold in each
+simulated distribution with that same exceedance probability. Evaluate
+the path model's joint probability at those two thresholds. For both
+books exceeding their own 99% VaR, the two probabilities are simply 1%.
+This [copula construction](https://qed.econ.queensu.ca/faculty/mackinnon/econ872/papers/patton-2002.pdf)
+keeps the ranks of simulated losses and the marginal distributions
+from `portfolio_risk`. Conditional correlations can change with stress.
+The final linear correlation can differ from the original simulation's.
+
+Interpret these probabilities as simultaneous events for the specified
+books. Transforming each portfolio separately need not preserve the
+arithmetic of combined positions. To get VaR for a combined portfolio,
+supply its net weights as another book. Compare joint forecasts against
+a simpler dependence model with identical marginal probabilities before
+relying on the extra complexity.

@@ -75,14 +75,26 @@ class _Loss:
             raise ValueError("give a finite loss threshold")
         return float(self.mass @ _survival((threshold - self.mean) / self.scale))
 
+    def threshold(self, p):
+        """Loss exceeded with probability p, including thresholds below the median."""
+        if not 0 < p < 1:
+            raise ValueError("give an exceedance probability in (0, 1)")
+        if p > .5:
+            return -_Loss(self.mass, -self.mean, self.scale).threshold(1-p)
+        bounds = self.mean - self.scale * stdtrit(7, p) * math.sqrt(5/7)
+        lo, hi = bounds.min(), bounds.max()
+        # The mixture quantile lies between the component quantiles.
+        if lo == hi or self.probability(lo) <= p:
+            return float(lo)
+        if self.probability(hi) >= p:
+            return float(hi)
+        return brentq(lambda y: self.probability(y) - p, lo, hi, xtol=np.finfo(float).tiny)
+
     def tail(self, confidence):
         if not .90 <= confidence < 1:
             raise ValueError("give a confidence in [0.9, 1)")
         p = 1 - confidence
-        bounds = self.mean - self.scale * stdtrit(7, p) * math.sqrt(5/7)
-        lo, hi = bounds.min(), bounds.max()
-        q = (lo if lo == hi else brentq(lambda y: self.probability(y) - p, lo, hi,
-                                         xtol=np.finfo(float).tiny))
+        q = self.threshold(p)
         x = (q - self.mean) / self.scale
         # Integral of z times the unit-variance t(7) density above x.
         partial = 8 / (3 * math.pi * math.sqrt(5)) * (1 + x*x/5)**-3
