@@ -117,3 +117,15 @@
 .rm-moves th:first-child, .rm-moves td:first-child { padding-left: 0; text-align: left; }
 .rm-moves td small { display: block; font-size: 0.75rem; color: var(--muted); }
 .rm-moves td.own { font-weight: 500; }
+
+/* A map without the lists of links (data-lists="off"): the map takes the full width, and a selected company's panel
+   sits under it, beside its days where there is room. */
+.rm-panel[hidden] { display: none; }
+.rm-wide { grid-template-columns: minmax(0, 1fr); }
+.rm-wide .rm-panel { margin: 0 14px 14px; max-height: none; }
+@media (min-width: 1280px) {
+  .rm-wide { grid-template-columns: 360px minmax(0, 1fr); }
+  .rm-wide .rm-stage, .rm-wide .rm-bar { grid-column: 1 / -1; }
+  .rm-wide .rm-panel { margin: 0 0 14px 14px; }
+  .rm-wide .rm-company { grid-column: 2; grid-template-columns: minmax(0, 1fr) 400px; }
+}

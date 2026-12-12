@@ -2,8 +2,8 @@
    It fills every <div class="rm" data-src="risk-map/">. Nothing here is invented or estimated in the page: it
    draws the files of a map, and beside each date's map the optional risk-DATE.json that risk_ledger.py writes,
    which says how each company's forecast variance divides, and the optional days.json and days/N.json, which
-   hold each company day by day. data-rows sets how many rows the lists show, and data-company-links="off"
-   leaves a selected company's own list of links out of the panel. */
+   hold each company day by day. data-rows sets how many rows the lists show. data-lists="off" leaves the lists
+   of links out: the map takes the full width, and a selected company's panel sits under it beside its days. */
 (function () {
   "use strict";
   var PARTS = ["industry", "style", "mix", "deal", "unnamed"];
@@ -34,7 +34,7 @@
   Array.prototype.forEach.call(document.querySelectorAll(".rm"), start);
 
   function start(root) {
-    var src = root.getAttribute("data-src") || "risk-map/", rows = +root.getAttribute("data-rows") || 10, lists = root.getAttribute("data-company-links") !== "off";
+    var src = root.getAttribute("data-src") || "risk-map/", rows = +root.getAttribute("data-rows") || 10, lists = root.getAttribute("data-lists") !== "off";
     root.innerHTML =
       '<div class="rm-stage"><canvas role="img" aria-label="A map of about a thousand companies. Each sits near the companies its stock is forecast to move with, and lines join the most strongly tied, colored by what accounts for the tie."></canvas>' +
       '<div class="rm-hud"><b></b><span></span><div></div></div><div class="rm-tip" hidden></div></div>' +
@@ -46,6 +46,7 @@
       '<input class="rm-find" type="search" placeholder="Find a company or ticker" aria-label="Find a company or ticker"></div>';
     var $ = function (q) { return root.querySelector(q); };
     var cv = $("canvas"), ctx = cv.getContext("2d"), panel = $(".rm-panel"), range = $(".rm-track input"), tip = $(".rm-tip");
+    if (!lists) { root.classList.add("rm-wide"); panel.hidden = true; }
     var S = { index: null, maps: {}, map: null, from: null, t: 1, sel: null, pair: null, hover: null, hidden: {}, view: { k: 1, x: 0, y: 0 }, playing: false, mix: {}, hist: {} };
     var getJSON = function (name) { return fetch(src + name).then(function (r) { if (!r.ok) throw new Error(name); return r.json(); }); };
 
@@ -230,6 +231,8 @@
     function render() {
       var m = S.map, C = S.index.companies, h;
       company();
+      panel.hidden = !lists && S.sel == null;
+      if (panel.hidden) { panel.innerHTML = ""; return; }
       if (S.sel == null) {
         h = "<h3>Strongest links</h3><p>A line links two stocks the risk model expects to move together, apart from the market. Its color shows the reason.</p>" +
           "<h4>As of " + day(m.date) + "</h4>" + key + '<ul class="rm-rows">' + m.top.slice(0, rows).map(function (l) {
@@ -238,7 +241,7 @@
               '<span class="rm-num">' + l.strength.toFixed(2) + "</span>" + bar(l.parts) + "</button></li>";
           }).join("") + "</ul>";
         panel.innerHTML = h;
-        Array.prototype.forEach.call(panel.querySelectorAll("[data-a]"), function (b) { b.onclick = function () { select(+b.dataset.a); if (lists) openPair(+b.dataset.b); }; });
+        Array.prototype.forEach.call(panel.querySelectorAll("[data-a]"), function (b) { b.onclick = function () { select(+b.dataset.a); openPair(+b.dataset.b); }; });
         return;
       }
       var c = C[S.sel], i = m.at[S.sel];
