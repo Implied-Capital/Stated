@@ -9,6 +9,8 @@ The publisher keeps a file, versions.json, beside the layer's files:
 An entry with `follows` is a change file (layers.apply_changes): what is new since that version, gzipped, with
 the hash of the file as served. An entry without is a whole layer, the way a new workspace starts. From the
 version a workspace holds, the change files are followed one to the next and applied in turn.
+A base entry may carry a refresh for that same filing day. Its catalog already includes the new
+readings. Older copies apply the addition once, including when they hold a later filing day.
 """
 
 from dataclasses import dataclass
@@ -23,7 +25,7 @@ from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 import zlib
 
-from .layers import LayerAttachment
+from .layers import LayerAttachment, apply_changes
 
 BASE = "https://data.statedlabs.com/base/"  # Where the base layer's versions are listed.
 _AGENT = {"User-Agent": "Stated/0.0.1"}
@@ -60,6 +62,14 @@ def _listing(address, open_url):
         if not isinstance(entries, list) or not entries or not isinstance(name, str) or not name.strip():
             raise ValueError
         for entry in entries:
+            if "refresh" in entry:
+                update = entry["refresh"]
+                required = ("file", "sha256", "anchor")
+                if "catalog" in update:
+                    required += ("catalog", "catalog_sha256")
+                if (name != "base" or update["version"] != entry["version"]
+                        or not all(isinstance(update[field], str) and update[field].strip() for field in required)):
+                    raise ValueError
             fields = ("version", "file", "follows", "sha256") if "follows" in entry else ("version",)
             if not all(isinstance(entry[field], str) and entry[field].strip() for field in fields):
                 raise ValueError
@@ -90,12 +100,23 @@ def _advance(store, address, name, chain, version, open_url):
     previous, applied = version, []
     start = next(index for index, entry in enumerate(chain) if entry["version"] == version)
     with TemporaryDirectory() as work:
-        for entry in chain[start + 1:]:
-            path = Path(work) / "change.sqlite"
-            _fetch_layer(address, name, entry, path, open_url)
-            applied.append(store.apply_layer_changes(path, follows=version))
-            path.unlink()
-            version = entry["version"]
+        path = Path(work) / "change.sqlite"
+        for index, entry in enumerate(chain):
+            if index > start:
+                _fetch_layer(address, name, entry, path, open_url)
+                applied.append(store.apply_layer_changes(path, follows=version))
+                path.unlink()
+                version = entry["version"]
+            # A client may already have this filing day or a later one. The
+            # anchor was committed atomically with every other row in the update.
+            update = entry.get("refresh")
+            if update and not store._db.execute(
+                    """SELECT 1 FROM records JOIN layers USING (layer_key)
+                       WHERE id = ? AND name = ? AND NOT writable AND kind = 'Variable'""",
+                    (update["anchor"], name)).fetchone():
+                _fetch_layer(address, name, update, path, open_url)
+                applied.append(apply_changes(store, path, follows=version, anchor=update["anchor"]))
+                path.unlink()
     return LayerPull(name, previous, version, applied)
 
 
@@ -110,7 +131,13 @@ def _fetch_layer(address, name, entry, path, open_url, *, catalog=False):
         raise ValueError(f"{address}versions.json names a file outside its own address: {file}")
     _download(url, entry.get("catalog_sha256") if catalog else entry["sha256"], path, open_url)
     published, manifest = _open_published(path)
-    published.close()
+    try:
+        if catalog and "anchor" in entry and not published.execute(
+                "SELECT 1 FROM records WHERE layer_key = ? AND id = ? AND kind = 'Variable'",
+                (manifest["layer_key"], entry["anchor"])).fetchone():
+            raise ValueError(f"{url} lacks the listed base reading {entry['anchor']}")
+    finally:
+        published.close()
     if manifest["name"] != name or manifest["version"] != entry["version"]:
         raise ValueError(f"{url} holds {manifest['name']} version {manifest['version']}, expected {name} version {entry['version']}")
     if catalog and not manifest["catalog"]:
@@ -134,10 +161,11 @@ def start_from_catalog(path: str | Path, address: str = BASE, *, layer: str = "w
     chain = _chain(address, entries)
     with TemporaryDirectory(dir=path.parent) as work:
         part = Path(work) / "catalog.sqlite"
-        _fetch_layer(address, name, chain[0], part, open_url, catalog=True)
+        latest = next((item["refresh"] for item in reversed(chain) if "catalog" in item.get("refresh", {})), chain[0])
+        _fetch_layer(address, name, latest, part, open_url, catalog=True)
         with RecordStore(part) as store:
             store.start_own_layer(layer)
-            result = _advance(store, address, name, chain, chain[0]["version"], open_url)
+            result = _advance(store, address, name, chain, latest["version"], open_url)
         os.link(part, path)
     return result
 

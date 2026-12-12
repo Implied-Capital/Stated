@@ -1,5 +1,5 @@
 """A dependent file uses a second sealed layer for foreign-key targets, never copied into the reader.
-Only IDs and identity fingerprints travel. Resolve them before installing any map rows."""
+Only IDs and identity fingerprints travel. Resolve them before installing any dependent rows."""
 
 from hashlib import sha256
 import json
@@ -55,7 +55,8 @@ def references(db, key, *, base_layer=None, exporting=False):
             raise ValueError(f"{count} links reach records in other layers; declare the base with --base-layer")
         return [(base_layer, identity, *_identity(db, base_layer, identity)) for identity, in targets]
     rows = db.execute(
-        """SELECT l.name, r.id, r.kind, json_extract(r.attributes, '$.identity_sha256')
+        """SELECT coalesce(json_extract(r.attributes, '$.reference_layer'), l.name),
+                  r.id, r.kind, json_extract(r.attributes, '$.identity_sha256')
            FROM layers l JOIN records r ON r.layer_key = l.layer_key
            WHERE l.version = ? AND l.content_sha256 IS NULL AND NOT l.writable ORDER BY r.id""",
         (REFERENCE_VERSION,)).fetchall()
@@ -79,12 +80,17 @@ def write_references(db, dependencies, exported_at):
     if not dependencies:
         return
     db.execute("UPDATE layers SET writable = 0")
+    # A base update can reference earlier records of the same base. The local
+    # placeholder needs a unique SQL name. Only the actual target enters the hash.
+    name = dependencies[0][0]
+    placeholder = name + "-previous" if db.execute("SELECT 1 FROM layers WHERE name = ?", (name,)).fetchone() else name
     key = db.execute("INSERT INTO layers (name, version, writable) VALUES (?, ?, 1)",
-                     (dependencies[0][0], REFERENCE_VERSION)).lastrowid
+                     (placeholder, REFERENCE_VERSION)).lastrowid
+    target = {"reference_layer": name} if placeholder != name else {}
     db.executemany(
         """INSERT INTO records (id, kind, text, attributes, author_id, created_by, updated_at, as_of, layer_key)
            VALUES (?, ?, 'External reference', ?, 'export-layer', 'export-layer', ?, ?, ?)""",
-        ((identity, kind, json.dumps({"identity_sha256": fingerprint}), exported_at, exported_at[:10], key)
+        ((identity, kind, json.dumps({"identity_sha256": fingerprint, **target}), exported_at, exported_at[:10], key)
          for layer, identity, kind, fingerprint in dependencies))
     db.execute("UPDATE layers SET writable = 0")
     db.execute("UPDATE layers SET writable = 1 WHERE layer_key = 1")
