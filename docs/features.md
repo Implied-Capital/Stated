@@ -210,7 +210,18 @@ The dry run estimates uncompressed text volume for all distinct filings (`text_b
 
 Inspect `scope`, `checked` and `failures` together. For each failed passage the report gives the company CIK, reading date, member if present, zero-based index within its evidence list, filing identifiers and error. The command exits with status 1 if any selected passage fails. Correct the release at its source and repeat the check. Invalid release metadata or unresolved identities can stop the check before it reads text.
 
-`evidence_ok` applies only to the selected passages. Review `other_issuer_filings` and `without_membership` separately even when every quote matches. A shared document can mention several issuers.
+`evidence_ok` applies only to the selected passages. Check `identity_review_required` separately.
+It flags missing membership entries (`without_membership`) and filings under another CIK
+(`other_issuer_filings`). For each affected reading and document, `issuer_review` gives
+the published labels, catalog entity, filing CIK, accession, URL and passage count.
+A report and an exhibit can share an accession. Check which issuer the figures describe
+in each document before distributing the map. A shared filing alone cannot establish identity.
+
+The `values` command shows the catalog name in `entity` and the release row's CIK,
+company name and tickers in `published_issuer`. Labels belong to the row. They do
+not establish trading eligibility or change the base company's identity. Members keep
+the labels from the row that wrote them. Rebuild older prototype maps from the original
+release to include these fields.
 
 ## Build and try a local map release
 

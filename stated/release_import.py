@@ -25,6 +25,10 @@ def _passages(row):
             yield line["member"], index, entry
 
 
+def _issuer(row):
+    return {field: row[field] for field in ("cik", "company", "tickers") if field in row}
+
+
 def _bind(db, release):
     """Resolve issuers independently of filings. Some releases cite a predecessor's filing."""
     issuers = {row["cik"] for row in release.rows}
@@ -91,23 +95,38 @@ def check_release(store, directory, *, scope, cik=None):
     if store.as_of or scope not in ("exceptions", "all"):
         raise ValueError("check a release without a cutoff and choose scope 'exceptions' or 'all'")
     release = read_release(directory, cik=cik)
-    _, sources, others = _bind(store._db, release)
+    subjects, sources, others = _bind(store._db, release)
     dated = copy(store)
     checked, missing_offsets = 0, 0
     failures, filings = [], set()
+    review = {}
     for row, member, index, entry, source in _selected(release, sources, scope):
         dated.as_of = row["date"]
         checked += 1
         missing_offsets += entry["start_byte"] is None
         filings.add(source)
+        filing = sources[entry["source"]][1]
+        if filing.get("cik") != row["cik"]:
+            key = row["cik"], row["date"], source
+            if key not in review:
+                subject = subjects[row["cik"]][0]
+                review[key] = {"published_issuer": _issuer(row), "date": row["date"],
+                               "entity_id": subject, "entity": store.read(subject).text,
+                               "source_id": source, "filing_cik": filing.get("cik"),
+                               "accession": entry["accession"], "document": entry["document"],
+                               "url": entry["source"], "passages": 0}
+            review[key]["passages"] += 1
         try:
             _citations(dated, sources, [entry])
         except (ValueError, KeyError) as error:
             failures.append({"cik": row["cik"], "date": row["date"], "member": member, "index": index,
                              "source_id": source, "accession": entry["accession"], "error": str(error)})
-    return release.summary() | {"scope": scope, "checked": checked, "missing_offsets": missing_offsets,
-                                "filings_checked": len(filings), "other_issuer_filings": others,
-                                "failures": failures, "evidence_ok": not failures}
+    summary = release.summary()
+    return summary | {"scope": scope, "checked": checked, "missing_offsets": missing_offsets,
+                      "filings_checked": len(filings), "other_issuer_filings": others,
+                      "issuer_review": [review[key] for key in sorted(review)],
+                      "identity_review_required": bool(review or summary["without_membership"]),
+                      "failures": failures, "evidence_ok": not failures}
 
 
 def _variables(release, row, standing):
@@ -146,7 +165,8 @@ def _prepare(store, release, subjects, sources):
                 citations = _citations(store, sources, entries)
             except (ValueError, KeyError) as error:
                 raise ValueError(f"{cik} on {row['date']}: {error}") from None
-            attributes.update(published_written=row["written"], model=release.model, citations=citations)
+            attributes.update(published_issuer=_issuer(row), published_written=row["written"],
+                              model=release.model, citations=citations)
             if row["period"] is not None:
                 attributes["period"] = row["period"]
             if "feature" in attributes:
