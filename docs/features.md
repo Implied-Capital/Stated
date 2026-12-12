@@ -274,6 +274,12 @@ stated --db trial.sqlite pull --from http://127.0.0.1:8765/
 stated --db trial.sqlite layers
 ```
 
+### Add daily readings
+
+The publisher runs `stated.base_daily.build_update` on a disposable copy of the current public catalog after both bulk feature releases cover the filing day. It verifies the pinned definitions, compares issuer dates against the base and rebuilds the affected histories from their filings. The original issuer exclusions still apply. Previously held values and links must match. A missing history, conflicting earlier value or unresolved citation stops publication.
+
+The builder tests the change against that disposable catalog and returns the `refresh` entry for the filing day. Publish its checksum-named file before listing it. If neither family added readings, there is no change to list. Readers simply run `stated pull`. They need no feature files, model or PyArrow.
+
 ### Hold back unresolved issuer histories
 
 For a bulk base build, pass `--exclude FEATURE:CIK` once for each complete

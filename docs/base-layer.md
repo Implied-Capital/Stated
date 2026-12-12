@@ -62,6 +62,8 @@ stated pull
 
 One command updates the base. It checks each download, adds new filings and readings, and leaves your own work in place. A folder with the latest filings but no readings gets a one-time update of about 27 MB. The filing day shown by `stated layers` can stay the same. A repeat pull with no new material downloads only the version list.
 
+Filings arrive first. Once the published growth and business mix readings are ready, another pull picks them up even if you already have that filing day. The update includes the growth basis, changes to business lines and their dated evidence. The curated customer and deal examples stay at their original dates. Check each reading’s date to see what was available at a cutoff.
+
 The filing list at `https://data.statedlabs.com/base/` describes one chain from the first release. The [first combined catalog and update](../stated/base.json) are pinned to the December 10 filing change. Later filing changes apply to the same base. A new catalog installation finishes all updates before the database appears.
 
 If a transfer fails, retry to resume from the last complete change. A conflicting definition or record in your own work stops that update without overwriting it. Keep the existing folder and use a fresh folder to inspect the published version.
