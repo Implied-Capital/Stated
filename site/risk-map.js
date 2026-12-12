@@ -248,10 +248,9 @@
         var n = m.nodes[i], sh = n.share;
         h += '<div class="rm-tiles"><div><b>' + (n.vol * 100).toFixed(1) + "%</b>forecast annual volatility</div>" +
           (sh ? "" : "<div><b>" + Math.round(n.own * 100) + "%</b>of its risk is specific to it</div>") + "</div>";
-        if (sh) h += "<h4>How its risk divides</h4>" + riskBar(sh) + "<p>The variance forecast for " + day(m.day) + ", the next trading day. " +
-          "Peers and own is what is left to the company and the companies it is linked to." +
-          (sh[5] ? " It reports results that day: the jump expected on them is " + sh[5] + "% of its forecast variance, counted in peers and own." : "") +
-          (Math.min.apply(null, sh) < 0 ? " A part below zero is forecast to move against the rest of the return." : "") + "</p>";
+        if (sh) h += "<h4>How its risk divides</h4>" + riskBar(sh) + "<p>Forecast variance for " + day(m.day) + ", the next trading day." +
+          (sh[5] ? " It reports results that day. The jump expected on them is " + sh[5] + "% of the forecast, counted in peers and own." : "") +
+          (Math.min.apply(null, sh) < 0 ? " A part below zero is forecast to move against the rest." : "") + "</p>";
         if (lists) h += "<h4>Strongest links</h4>" + key + '<ul class="rm-rows">' + m.adj[i].slice(0, rows).map(function (l) {
             var o = m.nodes[l.i === i ? l.j : l.i].c, open = S.pair && S.pair.b === o;
             return '<li><button type="button" class="rm-row" data-other="' + o + '" aria-expanded="' + !!open + '"><span class="rm-who"><b>' + esc(C[o][0]) + "</b>" + esc(C[o][1]) + "</span>" +
@@ -319,15 +318,15 @@
       }
       var outside = days.filter(function (d) { return out[d.t]; }).length;
       var moves = h.moves.filter(function (m) { return m[0] >= from && m[0] <= end; }).sort(function (a, b) { return Math.abs(b[2]) / b[3] - Math.abs(a[2]) / a[3]; }).slice(0, MOVES);
-      comp.innerHTML = "<div><h4>Day by day</h4><p>" + name + "’s daily returns in the year to " + day(dates[end]) + ", " + days.length + " trading days, against the band the forecast fixed each evening before.</p>" +
+      comp.innerHTML = "<div><h4>Day by day</h4><p>" + name + "’s daily returns in the year to " + day(dates[end]) + ", against the band forecast the evening before.</p>" +
         '<div class="rm-chart"></div><div class="rm-swatches"><span><i style="background:var(--muted)"></i>Daily return</span><span><i style="background:var(--rm-mix)"></i>Outside the band</span>' +
         '<span><i style="background:var(--fg);opacity:.16"></i>Two standard deviations either side of zero</span><span><i class="pin"></i>Results day</span></div>' +
         "<p>" + outside + " of " + days.length + " days (" + (outside / days.length * 100).toFixed(1) + "%) fell outside the band. A normal distribution would put 4.6% outside.</p></div>" +
-        "<div><h4>Its largest own moves</h4><p>The days in that year when its own piece was largest against the size expected of it. In percent.</p>" +
+        "<div><h4>Its largest own moves</h4><p>The days its own piece was largest against the size forecast the evening before. In percent.</p>" +
         '<table class="rm-moves"><thead><tr><th>Day</th><th>Return</th><th>From other stocks</th><th>Its own</th><th>Expected</th></tr></thead><tbody>' + moves.map(function (m) {
           return "<tr><td>" + day(dates[m[0]]) + (rel[m[0]] ? "<small>Results day</small>" : "") + "</td><td>" + bp(m[1], true) + "</td><td>" + bp(m[1] - m[2], true) + '</td><td class="own">' + bp(m[2], true) +
             "</td><td>±" + bp(m[3]) + "<small>" + (Math.abs(m[2]) / m[3]).toFixed(1) + " times</small></td></tr>";
-        }).join("") + "</tbody></table><p>From other stocks is the part of the return that the other stocks’ returns explained that day, and its own is the rest. Expected is one standard deviation of its own piece, forecast the evening before.</p></div>";
+        }).join("") + "</tbody></table></div>";
       plot(comp.querySelector(".rm-chart"), days, from, end, out, rel, S.index.companies[c][1] + ": " + outside + " of " + days.length + " daily returns fell outside the band in the year to " + day(dates[end]));
     }
     function plot(el, days, from, end, out, rel, label) {

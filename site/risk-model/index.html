@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Forecast volatility and covariance with Stated. See a stock’s return split into six pieces on five real days, how the forecast sizes held up, and 31 snapshots of a map from a stored research run.">
+<meta name="description" content="Forecast volatility and covariance with Stated. See a stock’s return split into six pieces, how the forecasts held up, and a map of the stocks forecast to move together.">
 <title>Risk model · Stated</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -267,7 +267,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     </div>
   </nav>
   <h1>Risk model</h1>
-  <p class="lede">Forecast volatility and how stocks move together over one or 21 trading days. Then see how the model accounts for each stock’s return. The example days, the check of forecast sizes and the interactive map all come from one stored research run.</p>
+  <p class="lede">Forecast volatility and how stocks move together over one or 21 trading days. Then see how the model accounts for each stock’s return.</p>
 </header>
 
 <section class="part" id="model">
@@ -276,7 +276,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <div>
         <span class="feature-key">One stock, one day</span>
         <h2>Every return, split into six pieces</h2>
-        <p class="feature-says">See how much of a stock’s daily move the model attributes to the market, industry, style, peers, the company itself and other shared movement. Compare each piece with the variance forecast at the previous close. The five days shown are real ones from the stored research run, each chosen to show a different thing the split can say.</p>
+        <p class="feature-says">See how much of a stock’s daily move the model attributes to the market, industry, style, peers, the company itself and other shared movement. Compare each piece with the size forecast the evening before.</p>
         <dl class="facts">
           <dt>forecasts</dt><dd>The covariance of every stock in your universe</dd>
           <dt>horizons</dt><dd>The next trading day and the next 21</dd>
@@ -313,7 +313,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
             <tr><td>Unnamed</td><td>Movement shared with other stocks that none of the above explains.</td></tr>
           </tbody>
         </table></div>
-        <p>The six contributions should sum to the observed return. They describe statistical relationships and cannot establish what caused the move. On the example days, a caption names another company only where the stored run records the fact: that the company reported results that day, how its stock moved, and the link or pending deal between the two.</p>
+        <p>The six pieces add up to the return.</p>
       </div>
     </details>
 
@@ -336,8 +336,8 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
 </section>
 
 <section class="part" id="map" style="max-width: 1400px">
-  <p class="label">31 snapshots from a stored research run · 2019–2026</p>
-  <p class="statement">Companies sit close to the stocks they are forecast to move with. <span class="quiet">Line color shows the reason for each link. Select a company to see how its risk divides and how its daily returns compared with the forecast.</span></p>
+  <p class="label">31 snapshots · 2019–2026</p>
+  <p class="statement">Companies sit close to the stocks they are forecast to move with. <span class="quiet">Line color shows the reason for each link. Select a company to see its risk and its returns day by day.</span></p>
   <div class="rm" data-src="../risk-map/" data-rows="14" data-company-links="off" style="margin-top: clamp(32px, 4vw, 48px)"></div>
 </section>
 
@@ -349,30 +349,6 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <h3>Point in time</h3>
       <div>
         <p>The model uses returns through the forecast close and only evidence available by that close. A filing released after the close must wait for a later forecast.</p>
-      </div>
-    </div>
-
-    <div class="row" id="divides">
-      <h3>How risk divides</h3>
-      <div>
-        <p>Select a company on the map to see how its forecast variance divides between the market, its industry, style, unnamed shared movement, and what is left to the company and the companies it is linked to. Three things help in reading the bar.</p>
-        <ul>
-          <li><strong>It is the forecast for one day.</strong> The bar divides the variance forecast for the next trading day after the map’s date, the same kind of forecast the example days are set against. If the company reports results that day, the jump expected on them is counted in peers and own, and the panel says how large it is.</li>
-          <li><strong>A share can be below zero.</strong> A part’s share is its covariance with the stock’s whole return. A part that is forecast to move against the rest of the return takes away from the total, so its share is negative. It is drawn hatched, to the left of the line that marks zero, and the shares still add up to 100%.</li>
-          <li><strong>Peers and own are one share before the day.</strong> The forecast holds a company’s specific risk whole, including what it shares with linked companies. Only when returns arrive does the split give peers what the linked companies’ returns explain and leave as own what no other stock’s return explains. So this share is larger than the own piece of a return, and it is a different figure from the 21-day one the map’s links are drawn from.</li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="row" id="daily">
-      <h3>A company day by day</h3>
-      <div>
-        <p>Select a company on the map to see its daily returns in the year to the map’s date. Move the date and the year moves with it.</p>
-        <ul>
-          <li><strong>The band is fixed the evening before.</strong> Each day’s band is two standard deviations of the stock’s whole return either side of zero, from the forecast made at the previous close. The band is wider on a day the company is due to report results, because the forecast adds the jump expected on them. Those days are marked above the chart.</li>
-          <li><strong>About one day in twenty should fall outside.</strong> A normal distribution puts 4.6% of days outside two standard deviations. The line under the chart says what share did for this company in this year. One company in one year is few days, so the share moves around. The table under <a href="#scored">how the forecast is scored</a> makes the same count for the own piece across every company.</li>
-          <li><strong>The largest own moves are the days no other stock explains.</strong> The table lists the days in that year when the company’s own piece was largest against the size the forecast expected of it. Each return is in two parts. From other stocks is the market, industry, style, unnamed and peers pieces together. Its own is the rest. Expected is one standard deviation of the own piece, forecast at the previous close. The model knows the size of such a move and whether results were due that day. It does not know the cause.</li>
-        </ul>
       </div>
     </div>
 
@@ -447,25 +423,22 @@ addEventListener("DOMContentLoaded", function () {
           '<span class="n">' + signed(v) + '</span><span class="e">' + size(d.sd[p]) + "</span>" + (why ? '<span class="why">' + esc(why) + "</span>" : "") + "</li>";
       }).join("") + "</ul>" +
       '<div class="divide"><h4>How its forecast variance divided the evening before</h4>' + window.RiskParts.bar(d.risk.slice(0, 5), d.risk[5]) + "</div>" +
-      '<div class="card-foot">In percent. The six pieces add up to the return. Expected is one standard deviation of the piece, forecast the evening before; the band behind each bar shows it.</div>';
+      '<div class="card-foot">In percent. The band behind each bar is one standard deviation, forecast the evening before.</div>';
     Array.prototype.forEach.call(days.querySelectorAll(".tabs button"), function (b) {
       b.onclick = function () { showDay(all, +b.dataset.n); days.querySelector('[aria-pressed="true"]').focus(); };
     });
   }
 
   function showSized(z) {
-    var rows = ORDER.map(function (p) { return KEYS[p]; }).concat("whole"), far = KEYS.slice().sort(function (a, b) { return Math.abs(z.ratio[b] - 100) - Math.abs(z.ratio[a] - 100); });
+    var rows = ORDER.map(function (p) { return KEYS[p]; }).concat("whole");
     var two = function (v) { return (v / 100).toFixed(2); }, tenth = function (v) { return (v / 10).toFixed(1) + "%"; };
-    sized.innerHTML = "<p>For every stock and day, the stored run fixed a variance for each piece the evening before. Dividing what the pieces then did by what was forecast gives one number for each: one means the piece was as large as forecast, more than one that it moved more. These are the figures from " +
-      day(z.from) + " to " + day(z.to) + ", the years after the ones the run’s settings were chosen on.</p>" +
+    sized.innerHTML = "<p>Realized variance divided by forecast variance, out of sample from " + day(z.from) + " to " + day(z.to) + ". One means a piece was as large as forecast.</p>" +
       '<div class="table"><table><thead><tr><th>Piece</th><th>Ratio</th><th><div class="ends"><span>0.80</span><span>realized ÷ forecast variance</span><span>1.20</span></div></th></tr></thead><tbody>' +
       rows.map(function (k) {
         var v = z.ratio[k], w = Math.min(1, Math.abs(v - 100) / 20);
         return "<tr><td>" + (k === "whole" ? "Whole return" : NAMES[KEYS.indexOf(k)]) + "</td><td>" + two(v) + '</td><td><div class="dev"><i' + (v < 100 ? ' class="under"' : "") + ' style="--w:' + w.toFixed(3) + '"></i></div></td></tr>';
       }).join("") + "</tbody></table></div>" +
-      "<p>The two furthest from one are " + far[0] + " at " + two(z.ratio[far[0]]) + " and " + far[1] + " at " + two(z.ratio[far[1]]) + ". A stock’s own piece fell beyond two standard deviations on " + tenth(z.beyond) +
-      " of days, where a normal distribution gives " + tenth(z.normal) + ".</p>" +
-      "<p>This checks the sizes of one run’s forecasts. It does not compare the run with another model, and the map’s snapshots below show forecasts only.</p>";
+      "<p>A stock’s own piece fell beyond two standard deviations on " + tenth(z.beyond) + " of days. A normal distribution gives " + tenth(z.normal) + ".</p>";
   }
 
   fetch("ledger.json").then(function (r) { if (!r.ok) throw new Error("ledger.json"); return r.json(); }).then(function (data) {
