@@ -187,3 +187,39 @@ redacted source costs one or more harness calls per selected issuer and
 date. Estimate the cost from the sample size, expected input and output
 tokens per session, and the rates for your configured harness before
 starting. With no second reading this check stays unrun.
+
+## Keep local trials
+
+Freeze the comparison before inspecting later returns. This resolves the
+candidate, controls and weight to definition IDs and fixes the holdout
+boundary, seed and validation settings. Use an actual sector control
+index if available. This example keeps the size control only.
+
+```python
+from stated.factor_reports import freeze, run
+
+plan = freeze(db, experiment, holdout="2027-01-04", seed=2026, trials=99)
+folder = run(db, plan, calendar=calendar_id, membership=membership_id,
+             tradability=tradability_id, returns=returns_id,
+             convention="total_simple_usd")
+print((folder / "trial.json").read_text())
+```
+
+The example writes a new private folder beside the database for each
+attempt, including invalid inputs. For `research.sqlite`, look under
+`research.sqlite.factors/`. Keep it with the database. Graph exports
+exclude these files. Each attempt counts prior saved trials in this
+folder, including failures. Deleting reports changes that count.
+
+- `trial.json` gives status, definition dates, frozen settings, layer
+  versions, table IDs and hashes. Check status before using an export.
+- `exposures.csv` provides each eligible listing's input readings and
+  locators. `returns.csv` gives estimates and failures by interval.
+- `diagnostics.json` includes paired fits, validation, individual null
+  draws and failures. An invalid input can leave only the trial summary.
+
+Holdout labels use the return date. Results flag decision dates before
+the candidate definition was written. A holdout already underway when
+the settings were frozen is marked retrospective. Neither flag rules
+out hindsight. For a genuine later test keep the same plan and use
+newly available outcomes. The reader does not enforce blinded access.

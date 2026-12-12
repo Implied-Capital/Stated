@@ -1,3 +1,5 @@
+import csv
+import json
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,6 +15,7 @@ except ImportError:
 else:
     from stated.factors import Experiment, estimate
     from stated.factor_validation import validate
+    from stated.factor_reports import freeze, run
 
 
 @unittest.skipIf(np is None, "install the factors extra")
@@ -140,3 +143,43 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(matched["matched"], 17)
         self.assertAlmostEqual(matched["original"]["factor_return"], 0.013)
         self.assertLess(matched["reread"]["incremental_r2"], matched["original"]["incremental_r2"])
+
+    def test_local_trial_folder_pins_definitions_and_retains_failures(self):
+        plan = freeze(self.db, replace(self.spec, candidate=replace(self.candidate, feature="power")),
+                      holdout="2026-01-06", seed=2026, trials=9, sector=0)
+        self.assertEqual(plan.experiment, self.spec)
+        before = self.path.read_bytes()
+        with RecordStore(self.path, read_only=True) as reader:
+            failed = run(reader, plan, **(self.inputs | {"convention": "unknown"}))
+            report = run(reader, plan, **self.inputs)
+        self.assertEqual(before, self.path.read_bytes())
+        self.assertEqual([path.name for path in failed.iterdir()], ["trial.json"])
+        failure = json.loads((failed / "trial.json").read_text())
+        self.assertEqual((failure["status"], failure["prior_trials"]), ("failed", 0))
+        self.assertIn("must use", failure["error"])
+        summary = json.loads((report / "trial.json").read_text())
+        self.assertEqual(summary["status"], "partial")
+        self.assertEqual(summary["prior_trials"], 1)
+        self.assertEqual(summary["intervals"], {"development": 1, "holdout": 2})
+        self.assertEqual(summary["source_hashes"]["calendar"], self.db.source_fingerprint(self.inputs["calendar"])[0])
+        self.assertEqual(summary["plan"]["experiment"]["candidate"]["feature"], self.candidate.feature)
+        self.assertEqual(summary["predates_definition"], "2026-01-02" < summary["definition_written"][:10])
+        metrics = json.loads((report / "diagnostics.json").read_text())
+        self.assertEqual(len(metrics[0]["validation"]["permutations"]["null"]), 9)
+        with (report / "returns.csv").open() as file:
+            first, _, last = csv.DictReader(file)
+        self.assertAlmostEqual(float(first["factor_return"]), 0.013)
+        self.assertEqual((last["factor_return"], last["failure"]), ("", "insufficient_observations"))
+        with (report / "exposures.csv").open() as file:
+            first = next(csv.DictReader(file))
+        self.assertEqual(self.db.read(first["reading_id"]).attributes["value"], float(first["exposure"]))
+        self.assertEqual(first["security_id"], "S0")
+
+    def test_all_failed_days_are_retained_with_diagnostics(self):
+        plan = freeze(self.db, replace(self.spec, candidate=self.control), holdout="2026-01-06", seed=4)
+        report = run(self.db, plan, **self.inputs)
+        trial = json.loads((report / "trial.json").read_text())
+        self.assertEqual(trial["status"], "failed")
+        self.assertEqual(trial["failed_days"], 3)
+        self.assertEqual(trial["error"], "no estimable days")
+        self.assertEqual(len(json.loads((report / "diagnostics.json").read_text())), 3)
