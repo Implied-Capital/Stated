@@ -199,3 +199,32 @@ class ForecastTests(unittest.TestCase):
                 save(db, first, changed, rules, **options)
             self.assertEqual(list(folder.parent.iterdir()), [folder])
             self.assertEqual(db.read_bytes(), b"")
+
+    def test_residual_component_is_trailing_and_distinct_from_own_risk(self):
+        from stated.risk.attribution import explain
+        from stated.risk.panel import Panel
+        from stated.risk.residuals import unnamed
+        direction = np.array([1., -1.] * 10)
+        sessions = []
+        for i, row in enumerate(self.sessions[:12]):
+            moves = direction * (.01 if i % 2 else -.01)
+            sessions.append(replace(row, exposures=np.ones((20, 1)),
+                                    returns={s: (r, row.close) for s, r in zip(row.securities, moves)}))
+        panel = Panel(("market",), ("market",), tuple(sessions))
+        extended = unnamed(panel, window=5)
+        self.assertFalse(extended.sessions[4].exposures[:, 1].any())
+        for row in extended.sessions[5:]:
+            self.assertAlmostEqual(abs(row.exposures[:, 1] @ direction), 20.)
+        prior = list(extended.forecasts())
+        one = list(unnamed(replace(panel, sessions=tuple(sessions[:7])), window=5).forecasts())
+        self.assertEqual([f.export() for f in prior[:14]], [f.export() for f in one])
+        moves = explain(prior[-4], {s: r for s, (r, _) in sessions[-1].returns.items()})["S0"]
+        self.assertGreater(moves["variances"]["unnamed"], 0)
+        self.assertGreater(moves["variances"]["own"], 0)
+        self.assertAlmostEqual(sum(moves["contributions"].values()), moves["return"])
+        sessions[-1].returns.pop("S0")
+        sparse = unnamed(panel, window=5).sessions[-1]
+        self.assertEqual(sparse.exposures[0, 1], 0)
+        self.assertEqual(sparse.diagnostics["residual_eligible"], 19)
+        with self.assertRaisesRegex(ValueError, "three"):
+            unnamed(panel, window=2)

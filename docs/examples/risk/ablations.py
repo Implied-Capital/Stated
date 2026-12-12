@@ -8,6 +8,7 @@ from example import BOOKS, SEED, calendar, prepare
 from stated import RecordStore
 from stated.risk.panel import panel
 from stated.risk.reports import save
+from stated.risk.residuals import unnamed
 from stated.risk.scoring import Evaluation
 from stated.demo import define_disclosure
 from stated.disclosures import record_disclosure
@@ -70,6 +71,7 @@ def main(folder):
             ("Deal", deals(db, base, {"offer": Pair("I3", "I4")}, prices=prices, identity="issuer")),
             ("Results", Results(events, {})),
             ("Results with peers", Results(events, {"S01": ["S02"]})),
+            ("Unnamed", unnamed(base, window=30)),
         ]:
             report = save(path, base, candidate, rules, portfolios=BOOKS, label=label,
                           inputs={"seed": SEED, "tables": inputs, "mix": mix["Power"].feature})

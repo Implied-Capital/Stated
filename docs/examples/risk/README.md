@@ -122,3 +122,9 @@ sessions. Adding a schedule alone or with a nominated peer gave mixed results.
 
 Both increased one-day loss. The 21-day changes were small compared with
 their uncertainty. These comparisons use the same conventional baseline.
+
+Adding one unnamed residual component with a 30-session window changed
+one-day loss by −0.000277 (0.002247) for securities and −0.003175 (0.003630)
+for the books. The corresponding 21-day changes were −0.000705 (0.004038)
+and −0.001766 (0.009693). All four estimates are smaller in magnitude than
+their standard errors.
