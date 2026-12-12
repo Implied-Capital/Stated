@@ -83,3 +83,34 @@ class ExampleTests(unittest.TestCase):
             self.assertFalse(check_answer(db, draft).ok)
             draft["sources"] = [{"record": answer["sources"][0]["record"], "quote": "A fabricated sentence."}]
             self.assertFalse(check_answer(db, draft).ok)
+
+
+class RiskExampleTests(unittest.TestCase):
+    def test_offline_factor_and_risk_comparison(self):
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("install the risk extra")
+        folder = Path(self.enterContext(TemporaryDirectory())) / "market"
+        example = runpy.run_path(str(EXAMPLES / "risk" / "example.py"))
+        with patch("socket.socket.connect", side_effect=AssertionError):
+            trial, report = example["main"](folder)
+        with self.assertRaises(FileExistsError):
+            example["main"](folder)
+        summary = json.loads((report / "summary.json").read_bytes())
+        self.assertEqual(len(summary["dates"]), 122)
+        first = json.loads((trial / "diagnostics.json").read_bytes())[0]
+        self.assertAlmostEqual(first["fit"]["factor_return"], 0.013)
+        self.assertEqual(first["fit"]["used"], 32)
+        for horizon, days in (("1", 81), ("21", 61)):
+            for family, count in (("securities", 32), ("portfolios", 2)):
+                result = summary["scores"][horizon][family]
+                self.assertEqual(result["candidate_minus_baseline"]["paired"], days * count)
+                self.assertGreater(result["candidate_minus_baseline"]["mean_diff"], 0)
+        day = summary["evaluation"]["first_close"]
+        readings = json.loads((report / f"{day}-1.json").read_bytes())["candidate"]["diagnostics"]["readings"]
+        with RecordStore(folder / "research.sqlite", read_only=True) as db:
+            self.assertTrue(db.read(readings["industry:Power"]["S00"]).attributes["citations"])
+        moves = json.loads((report / f"{day}-moves.json").read_bytes())["attribution"]
+        for row in moves.values():
+            self.assertAlmostEqual(sum(row["contributions"].values()), row["return"])
