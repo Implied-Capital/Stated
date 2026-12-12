@@ -97,3 +97,17 @@ were smaller than their standard errors. The simulation uses the power share
 to generate returns, so a benefit from this signal is unsurprising. These
 multiple comparisons share the same data and were run after inspecting the
 replacement experiment. The conventional model remains the default.
+
+The script also adds two simulated links separately. Issuer 2 accounts for
+40% of Issuer 1's sales. Issuer 3 proposes to buy Issuer 4 on session 21,
+with $30 cash and half a share at a fixed simulated quote of $60. It
+withdraws the bid on session 101. Neither story changes the simulated return
+process. This is a check on adding irrelevant information.
+
+| Added component | 1-day securities | 1-day books | 21-day securities | 21-day books |
+| --- | ---: | ---: | ---: | ---: |
+| Customer | +0.000157 (0.000189) | −0.000698 (0.000722) | +0.000985 (0.000151) | −0.000648 (0.001901) |
+| Deal | +0.000403 (0.000181) | +0.003721 (0.002132) | +0.000922 (0.000149) | +0.009744 (0.003116) |
+
+The customer component was mixed and the deal component lost across all
+four comparisons. Neither is enabled by default.
