@@ -1,6 +1,6 @@
 # Reporting a security issue
 
-Please keep vulnerability details out of public issues, pull requests and discussions. Use **Security → Report a vulnerability** on the [repository](https://github.com/Implied-Capital/Stated) if available. If the button is absent, ask a maintainer for a private contact. A public request for a reporting channel should contain no details of the issue.
+Please keep vulnerability details out of public issues, pull requests and discussions. Use [Report a vulnerability](https://github.com/Implied-Capital/Stated/security/advisories/new) on GitHub to contact the maintainers privately. If the button is absent, ask a maintainer for a private contact. A public request for a reporting channel should contain no details of the issue.
 
 In private, include the affected commit or version, platform, expected behavior, impact and a minimal reproduction using synthetic data. Remove credentials, proprietary documents, research questions, database files, local paths and identifying information from diagnostics. If credentials were disclosed, revoke them with the provider.
 
