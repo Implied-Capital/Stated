@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
+import json
+
 import numpy as np
 
 
@@ -30,35 +33,79 @@ class BusinessMix:
         self._reset()
 
     @classmethod
-    def from_store(cls, store, panel, closes, lines, *, blend=0.5):
-        """Read a complete allocation once per disclosure, using the evidence available at each close."""
-        from ..exposures import exposures
-        from ..market import Decision
+    def from_store(cls, store, panel, closes, lines=None, *, blend=0.5):
+        """Read each complete disclosure once. By default use all business_mix lines by CIK."""
+        from ..exposures import ExposureSpec, _validate
+        from ..table_features import _entities, _stamp
 
         closes = tuple(closes)
-        if (len(closes) != panel.T or not lines or
+        if lines is None:
+            definition = store.read_feature("business_mix")
+            lines = {key: ExposureSpec(definition.id, identity="cik", member=key)
+                     for key in definition.categories}
+        if (not closes or len(closes) != panel.T or not lines or
                 any(not spec.member or spec.scale != 1 for spec in lines.values()) or
                 len({(s.feature, s.identity, s.by) for s in lines.values()}) != 1 or
                 len(set(lines.values())) != len(lines)):
             raise ValueError("give each close and distinct unscaled members of one feature")
-        events, sources = [], {}
-        for j, security in enumerate(panel.sec_ids):
-            decisions = [Decision(close[:10], str(security), str(panel.company[j]), 0, "", close, None, None, None)
-                         for close in closes]
-            columns = [exposures(store, spec, decisions) for spec in lines.values()]
-            last = None
-            for t, row in enumerate(zip(*columns, strict=True)):
-                if any(item.reason for item in row) or row[0].reading_id == last:
-                    continue
-                values = [item.value for item in row]
-                if not .995 <= sum(values) <= 1.005:
-                    raise ValueError("select a complete revenue allocation")
-                last = row[0].reading_id
-                events.append((t, j, values))
-                sources[t, j] = {key: item.member_id or last for key, item in zip(lines, row)}
-        mix = cls(panel, lines, events, blend=blend)
+        first = next(iter(lines.values()))
+        definition = store.read_feature(first.feature)
+        for spec in lines.values():
+            _validate(spec, definition)
+        dates, moments = zip(*(_stamp(close) for close in closes))
+        if (None in moments or any(a >= b for a, b in zip(dates, dates[1:])) or
+                dates != tuple(map(str, panel.dates.astype("datetime64[D]")))):
+            raise ValueError("give an increasing timestamp on each trading date")
+        if store.as_of and dates[-1] > store.as_of:
+            raise ValueError("decision after the store cutoff")
+        entities = _entities(store, [first.identity])
+        columns = {}
+        keys = panel.company if first.by == "issuer_id" else panel.sec_ids
+        for j, key in enumerate(keys):
+            matches = [(subject, day) for subject, day in entities.get((str(key),), ()) if day <= dates[-1]]
+            if len(matches) > 1:
+                raise ValueError("ambiguous issuer or security identity")
+            for subject, visible in matches:
+                columns.setdefault(subject, []).append((j, bisect_left(dates, visible)))
+
+        # Several past disclosures can first be visible together at the start of the panel.
+        # Apply the same blending rule as on distinct dates, preserving disclosure order.
+        values, sources = {}, {}
+        for subject, t, vector, ids in cls._disclosures(store, definition, lines, columns, dates, moments):
+            for j, visible in columns[subject]:
+                key = max(t, visible), j
+                values[key] = vector if key not in values else blend * vector + (1 - blend) * values[key]
+                sources[key] = ids
+        mix = cls(panel, lines, ((t, j, v) for (t, j), v in values.items()), blend=blend)
         mix.sources, mix.closes = sources, closes
         return mix
+
+    @staticmethod
+    def _disclosures(store, definition, lines, columns, dates, moments):
+        from ..features import _available, _values
+        from ..market import _before
+        from ..relationships import _members
+
+        selected = {s.member: (i, name) for i, (name, s) in enumerate(lines.items())}
+        for subject, _, head, day, encoded in _values(store, definition.id):
+            if subject not in columns or day > dates[-1] or json.loads(encoded).get("value") != 1:
+                continue
+            known = _available(store, store._record_key(head), day)
+            if not known:
+                continue
+            t = bisect_left(dates, max(day, known[:10]))
+            if t < len(dates) and not _before(known, moments[t]):
+                t += 1
+            if t == len(dates):
+                continue
+            vector, ids = np.zeros(len(lines), dtype=np.float32), {}
+            for item in _members(store, definition.id, store._record_key(subject), as_of=day):
+                if item["member"] in selected:
+                    i, name = selected[item["member"]]
+                    vector[i], ids[name] = item["value"], item["id"]
+            if not .995 <= vector.sum() <= 1.005 or (vector < 0).any():
+                raise ValueError("select a complete revenue allocation")
+            yield subject, t, vector / vector.sum(), ids
 
     def _reset(self) -> None:
         self.cur = self.fallback.copy()
