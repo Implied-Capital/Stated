@@ -1,0 +1,103 @@
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from stated import RecordStore
+from stated.exposures import ExposureSpec
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+else:
+    from stated.factors import Experiment, estimate
+
+
+@unittest.skipIf(np is None, "install the factors extra")
+class PanelTests(unittest.TestCase):
+    def setUp(self):
+        self.path = Path(self.enterContext(TemporaryDirectory())) / "trial.sqlite"
+        self.db = self.enterContext(RecordStore(self.path))
+        self.days = ["2026-01-02", "2026-01-05", "2026-01-06", "2026-01-07"]
+        self.ids = list(range(20))
+        for i in self.ids:
+            self.db.create("Entity", text=f"Issuer {i}", attributes={"issuer": f"I{i}", "listing": f"S{i}"},
+                           author_id="test")
+        rng = np.random.default_rng(71)
+        self.x = rng.uniform(size=len(self.ids))
+        self.sector = [i % 2 for i in self.ids]
+        self.candidate = self.series("power", self.x)
+        self.control = self.series("sector", self.sector)
+        self.weight = self.series("weight", [i + 1 for i in self.ids], listing=True)
+        self.spec = Experiment(self.candidate, (self.control,), weight=self.weight)
+        self.inputs = dict(
+            membership=self.members(),
+            calendar=self.source("date,close", [f"{day},{day}T21:00:00Z" for day in self.days]),
+            tradability=self.source("date,security_id,tradable,available",
+                [f"{day},S{i},{'false' if (day == self.days[1] and i == 0) else 'true'},{day}T10:00:00Z"
+                 for day in self.days for i in self.ids]),
+            returns=self.outcomes(), convention="total_simple_usd")
+
+    def source(self, header, rows):
+        return self.db.ingest_table(description=header, table_text=header + "\n" + "\n".join(rows) + "\n",
+                                    attributes={"published": "2025-01-01T00:00:00Z"}, author_id="test").id
+
+    def members(self, exits=False):
+        return self.source("issuer_id,security_id,start,end,available", [
+            f"I{i},S{i},{self.days[0]},{self.days[1] if exits and i > 10 else ''},2025-12-31"
+            for i in self.ids])
+
+    def series(self, key, values, listing=False):
+        definition = self.db.define_feature(key=key, instructions="Example", type="number", author_id="test")
+        field = "listing" if listing else "issuer"
+        source = self.source(f"id,period,available,{key}",
+                             [f"{'S' if listing else 'I'}{i},2025,2026-01-02T15:00:00Z,{values[i]}" for i in self.ids])
+        self.db.import_feature(key, source, author_id="test", identity={field: "id"}, period="period",
+                               value=key, published="available")
+        return ExposureSpec(definition.id, identity=field, by="security_id" if listing else "issuer_id")
+
+    def outcomes(self, *, residual=False, shock=0, time="21:01:00"):
+        rows = []
+        for day in self.days[1:]:
+            for i in self.ids:
+                if day == self.days[2] and i == 3 or day == self.days[3] and i > 2:
+                    continue
+                y = 0.013 * self.x[i]
+                if not residual:
+                    y += 0.001 + self.sector[i] * 0.02
+                if day > self.days[1]:
+                    y += shock * self.x[i]
+                rows.append(f"{day},S{i},{y},total_simple_usd,{day}T{time}Z")
+        return self.source("date,security_id,return,convention,available", rows)
+
+    def test_prior_close_membership_weight_and_returns_with_failed_last_day(self):
+        before = self.path.read_bytes()
+        first, second, last = estimate(self.db, self.spec, **self.inputs)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual((first.decision_date, first.return_date), tuple(self.days[:2]))
+        self.assertEqual((first.result.eligible, first.result.used), (20, 20))
+        self.assertEqual(first.observations[0].weight.value, 1)
+        self.assertEqual(second.excluded, {"not_tradable": 1})
+        self.assertEqual((second.result.eligible, second.result.used), (19, 18))
+        self.assertEqual(second.result.missing, {"return": 1})
+        for day in first, second:
+            self.assertAlmostEqual(day.result.factor_return, 0.013)
+        self.assertEqual(last.result.failure, "insufficient_observations")
+        self.assertIsNone(last.result.factor_return)
+        changes = dict(membership=self.members(exits=True), returns=self.outcomes(shock=0.1))
+        updated = estimate(self.db, self.spec, **(self.inputs | changes))
+        self.assertEqual(updated[0], first)
+        self.assertEqual(updated[1].result.eligible, 10)
+        self.assertAlmostEqual(updated[1].result.factor_return, 0.113)
+
+    def test_external_residual_route(self):
+        residual = replace(self.spec, controls=(), residual_returns=True, weight=None)
+        rows = estimate(self.db, residual, **(self.inputs | {"returns": self.outcomes(residual=True)}))
+        self.assertAlmostEqual(rows[0].result.factor_return, 0.013)
+        self.assertEqual(rows[0].result.correlations, ())
+        for bad in (replace(self.spec, controls=()), replace(self.spec, residual_returns=True)):
+            with self.assertRaisesRegex(ValueError, "baseline controls"):
+                estimate(self.db, bad, **self.inputs)
+        with self.assertRaisesRegex(ValueError, "predates"):
+            estimate(self.db, self.spec, **(self.inputs | {"returns": self.outcomes(time="20:59:59")}))
