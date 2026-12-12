@@ -133,15 +133,26 @@ def _events(store, identity):
         store.read_feature(KEY)
     except KeyError:
         return []
-    items = []
-    for value in store.feature_values(KEY, entity_id=identity).values:
-        record = store.read(value["id"])
-        if record.layer != "base" or record.author_id != "stated-acquisitions":
-            continue
-        for event in record.attributes["events"]:
-            if event["event"] != "none":
-                citations = [_evidence(store, record.attributes["citations"][i]) for i in event["evidence"]]
-                items.append({**event, "citations": citations})
+    items, after = [], None
+    while True:
+        page = store.feature_values(KEY, entity_id=identity, after=after)
+        for value in page.values:
+            record = store.read(value["id"])
+            if record.layer != "base" or record.author_id != "stated-acquisitions":
+                continue
+            for event in record.attributes["events"]:
+                if event["event"] == "none":
+                    continue
+                # A follow-up may repeat the very same report and terms. Keep the
+                # readings in Features, but display that evidence once on the map.
+                fields = {k: v for k, v in event.items()
+                          if k not in ("key", "documents", "evidence", "first_published")}
+                fields["citations"] = [_evidence(store, record.attributes["citations"][i]) for i in event["evidence"]]
+                if fields not in items:
+                    items.append(fields)
+        if not page.has_more:
+            break
+        after = page.values[-1]["id"]
     return sorted(items, key=lambda item: item["accepted"], reverse=True)
 
 
