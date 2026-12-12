@@ -80,3 +80,41 @@ db.schedule_feature(grid.id, start="2026-01-01", every="month")
 Follow the [feature run example](examples/feature-run/) with your own
 subjects and harness, then use `ExposureSpec(grid.id, identity="cik")`.
 This definition has no published coverage or measured return effect.
+
+## Estimate one cross section
+
+Install the optional NumPy dependency with `python -m pip install '.[factors]'`
+from a checkout. This synthetic example takes one session's eligible
+listings. The first control is a sector indicator. Returns are fractions.
+
+```python
+from stated.factor_fit import Sample, fit
+
+rows = [Sample(str(i), x, 0.004 + 0.01 * (i % 2) - 0.009 * x,
+               controls=(i % 2,), weight=i + 1)
+        for i, x in enumerate([0.1, 0.3, 0.4, 0.2, 0.7, 0.8])]
+result = fit(rows, controls=1)
+print(result.failure, round(result.factor_return, 4))  # None -0.009
+```
+
+The baseline fits an intercept and the supplied controls in order. The
+second fit adds the candidate. For externally supplied residual returns
+use them as the outcome and set `controls=0` for an intercept-only
+comparison. Estimates in that case describe the residuals.
+
+Both fits use the same complete rows with finite data and positive
+weights. Weights default to one. `eligible` counts input securities,
+`covered` counts finite candidate exposures and `used` counts the paired
+sample. Missing-field counts can overlap. `normalize=True` centers and
+scales the exposure by its weighted standard deviation on that sample.
+The stored center and scale apply to the candidate only.
+
+- The daily factor return is the candidate slope per exposure unit.
+- `incremental_r2` is the decrease in weighted mean squared error divided
+  by the weighted variance of returns. It measures in-sample fit.
+- `overlap_r2` measures how much candidate variation the baseline explains.
+  `correlations` gives the weighted correlation with each control.
+- A failed fit gives a reason and no factor return. Both designs need full
+  column rank. The augmented fit needs at least one residual degree of
+  freedom. A smallest-to-largest singular value ratio below 1e-8 after
+  column scaling signals an unstable fit.
