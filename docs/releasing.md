@@ -36,7 +36,7 @@ Expect two relationships in the bundled example. Verify Apple against the annual
 
 - Review the proposed tree and reachable history privately for credentials, restricted inputs, research notes, machine-specific paths and large files. Resolve findings before release. Preserve repository history.
 - Confirm maintainers can receive a private vulnerability report. Verify contact instructions, issue templates, links, package metadata, dependency notices and data attribution.
-- Check that examples reproduce from distributable inputs and that preview features and service costs are labeled. Document any claims that the evidence cannot support.
+- Check that examples reproduce from distributable inputs and that inputs, limitations and service costs are clear. Document any claims that the evidence cannot support.
 - Keep the previous wheel, full data files, release manifest and verified backups available. Record their hashes in a trusted location separate from the downloads.
 - Obtain explicit publication approval for the package, data and site separately. A merge under `site/` can deploy Pages. The commands above build locally only.
 

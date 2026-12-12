@@ -12,4 +12,4 @@
 - Added conventional covariance forecasts, optional map components, realized attribution and paired scoring over one and 21 trading sessions.
 - Added a seeded factor and risk replay, read-only Factors and Risk views and a standalone exporter for the website map format.
 
-See the [capability matrix](docs/capabilities.md) for reproducible examples and measured limitations. These changes are in the development tree. Factors and Risk remain previews. The example contains selected excerpts. It does not distribute a populated economy-wide map.
+See the [capability matrix](docs/capabilities.md) for reproducible examples and measured limitations. These changes are in the development tree. The example contains selected excerpts. It does not distribute a populated economy-wide map.
