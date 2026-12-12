@@ -48,3 +48,36 @@ class Candidates(unittest.TestCase):
         jobs = followups(filings, catalog, dates, target_windows(events, dates), {"a_20250102"})
         self.assertEqual([(j.key, j.documents) for j in jobs],
                          [("a_20250101f", ("late",)), ("a_20250103f", ("2",)), ("a_20250104f", ("3",))])
+
+    def test_transaction_forms_and_membership_margin(self):
+        for form in ("425", "DEFA14A", "SC TO-C", "SC14D9C", "SC TO-T", "SC 14D9",
+                     "PREM14A", "DEFM14A", "PREM14C", "DEFM14C", "SC 13E3", "DEF 14A", "8-K/A"):
+            with self.subTest(form=form):
+                filings = [self.filing(-5, form), self.filing(-5)]
+                jobs = list(announcements(filings, {"-5": ["report"]}, self.span))
+                self.assertEqual(len(jobs), int(form not in {"DEF 14A", "8-K/A"}))
+        for day in (-6, 370):
+            filings = [self.filing(day, "425"), self.filing(day)]
+            self.assertFalse(list(announcements(filings, {str(day): ["report"]}, self.span)))
+
+    def test_unmatched_form_does_not_postpone_the_next_announcement(self):
+        filings = [self.filing(0, "425"), self.filing(0, item="2.01"),
+                   self.filing(4, "PREM14A"), self.filing(4)]
+        job, = announcements(filings, {"0": ["close"], "4": ["report"]}, self.span)
+        self.assertEqual(job.documents, ("report",))
+
+    def test_only_signed_targets_open_windows_and_amendments_keep_the_limit(self):
+        dates = np.arange("2024-12-31", "2027-01-01", dtype="datetime64[D]")
+
+        def event(i, kind, role, buyer):
+            return dict(cik="a", key=str(i) + ("f" if i > 2 else ""), accepted=self.first + timedelta(days=i),
+                        event=kind, role=role, acquirer=buyer, cash_per_share=10, exchange_ratio=None,
+                        stock_value_per_share=None)
+
+        rows = [event(0, "agreement", "acquirer", "X"), event(1, "offer", "target", "X"),
+                event(2, "agreement", "target", "X"), event(8, "change", "target", "X")]
+        self.assertEqual(list(target_windows(pd.DataFrame(rows), dates)),
+                         [("a", 3, 9), ("a", 9, 503)])
+        rows.append(event(12, "agreement", "target", "Y"))
+        self.assertEqual(list(target_windows(pd.DataFrame(rows), dates)),
+                         [("a", 3, 9), ("a", 9, 13), ("a", 13, 513)])
