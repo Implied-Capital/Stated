@@ -62,10 +62,27 @@ class MapSampleTests(unittest.TestCase):
                                    sha256(excerpt.encode()).hexdigest()))
                 self.assertCountEqual(actual, [SPANS[name] for name in spans])
         current = browse(path, CUTOFF, identity=subject.id)
+        product, = current["excerpts"]
+        self.assertEqual(sha256(product["quote"].encode()).hexdigest(),
+                         "dc6c949f8dc24f9d517136b71eef830c7ef672751ed7855e90f7b20ebf4c54df")
         ages = {item["kind"]: (date.fromisoformat(CUTOFF) - date.fromisoformat(item["as_of"])).days
                 for item in current["relationships"]}
         self.assertEqual(ages, {"customer": 244, "acquisition_target": 27})
         self.assertEqual(path.read_bytes(), before)
+
+    def test_source_excerpts_are_local_short_and_visible_only_after_the_link(self):
+        path = self.folder / "excerpts.sqlite"
+        with RecordStore(path, as_of="2025-01-02") as db:
+            subject = db.create("Entity", text="Company", author_id="test")
+            for text, attrs in [("No label", {}), ("€" * 1400, {"excerpt_title": "Long"}),
+                                ("A short note.", {"excerpt_title": "Note"})]:
+                source = db.ingest_source(description="Excerpt", document_text=text, author_id="test",
+                                          attributes={"published": "2025-01-02"} | attrs)
+                with RecordStore(path, as_of="2025-01-04") as linked:
+                    linked.create_link(source.id, subject.id, "about", author_id="test")
+        self.assertEqual(browse(path, "2025-01-03", identity=subject.id)["excerpts"], [])
+        excerpt, = browse(path, "2025-01-04", identity=subject.id)["excerpts"]
+        self.assertEqual((excerpt["title"], excerpt["quote"]), ("Note", "A short note."))
 
     def test_names_tickers_and_private_or_unidentified_parties(self):
         path = self.folder / "sample.sqlite"

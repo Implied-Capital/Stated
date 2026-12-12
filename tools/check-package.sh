@@ -43,6 +43,7 @@ stated --help > /dev/null
 STATED_FETCH=0 STATED_SERVICE=0 stated demo --prepare-only --folder demo
 STATED_FETCH=0 STATED_SERVICE=0 python -I - <<'PY'
 from pathlib import Path
+from stated.ui.map import browse
 from stated.ui.server import App
 
 path = Path("demo/skyworks.sqlite")
@@ -51,6 +52,9 @@ company = "8eea5931-b8a1-5b0d-9709-8fa56333e45a"
 member, = app.feature_series("customer_concentration", company)["members"]
 assert member["other"] == "Apple Inc."
 assert "67%" in app.record(member["id"])["citations"][0]["quote"]
+product, = browse(path, "2026-07-09", identity=company)["excerpts"]
+assert "analog and mixed-signal" in product["quote"]
+assert not browse(path, "2025-10-27", identity=company)["excerpts"]
 print("Verified offline passage. Demo database bytes", path.stat().st_size)
 PY
 echo "Wheel install to first verified passage in $((SECONDS - started)) seconds"
