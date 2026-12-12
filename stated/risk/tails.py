@@ -8,6 +8,7 @@ from scipy.optimize import minimize
 from scipy.special import digamma, gammaln, stdtr, stdtrit
 
 from ..table_features import _stamp
+from .monthly import adjust_monthly, market_covariances, variance_multipliers
 from .scoring import _market_losses, _variance
 from .tail_calibration import EDGES, calibrate, market_signals
 
@@ -32,6 +33,8 @@ class Loss:
     mass: tuple = ()
     calibrated: int = 0
     calibration_weight: float = 0.
+    market_correlation: float | None = None
+    monthly_weight: float = 0.
 
     def __post_init__(self):
         if (not all(map(math.isfinite, (self.variance, self.scale, self.df, self.skew)))
@@ -202,7 +205,7 @@ def _path(loss, features, vol, horizon):
                        2 + 4 * math.exp(params[0]), float(params[1]), n)
 
 
-def _book(returns, weights, variance, signals=None):
+def _book(returns, weights, variance, signals=None, monthly=None):
     legs = returns * weights
     loss = -legs.sum(axis=1)
     market = -(returns @ np.abs(weights)) / np.abs(weights).sum()
@@ -212,13 +215,17 @@ def _book(returns, weights, variance, signals=None):
     vol = np.sqrt(variance)
     x = _features(loss, market, common, vol[:, 0])
     paths = {h: list(_path(loss, x, vol[:, j], h)) for j, h in enumerate((1, 21))}
+    if monthly is not None:
+        paths[21] = list(adjust_monthly(paths[21], *monthly))
     if signals is None:
         return paths
     return {h: list(calibrate(base, loss, vol[:, 0], signals, h)) for h, base in paths.items()}
 
 
-def portfolio_risk(forecasts, sessions, portfolios):
+def portfolio_risk(forecasts, sessions, portfolios, *, monthly_dynamics=True):
     """Return book -> horizon -> Loss per close, or None when a position is uncovered."""
+    if type(monthly_dynamics) is not bool:
+        raise ValueError("monthly_dynamics must be a boolean")
     sessions = list(sessions)
     closes = [_stamp(s.close)[1] for s in sessions]
     if not closes or None in closes or any(a.date() >= b.date() for a, b in zip(closes, closes[1:])):
@@ -231,6 +238,8 @@ def portfolio_risk(forecasts, sessions, portfolios):
         if not weights or any(isinstance(w, bool) or not math.isfinite(w) or not w for w in weights.values()):
             raise ValueError(f"give finite nonzero position weights for {book}")
     variances = {book: np.full(len(keys), np.nan) for book in portfolios}
+    market = np.full(len(sessions), np.nan)
+    cross = {book: np.full(len(sessions), np.nan) for book in portfolios}
     for i, (f, key) in enumerate(zip(forecasts, keys, strict=True)):
         if (_stamp(f.close)[1], f.horizon) != key:
             raise ValueError("give both forecasts in order at each close")
@@ -239,12 +248,22 @@ def portfolio_risk(forecasts, sessions, portfolios):
         if f.diagnostics.get("convention") != convention:
             raise ValueError("return convention differs from forecast")
         pos = {s: j for j, s in enumerate(f.securities)}
+        # The structural prior uses US industry data through 1999. Keep all
+        # earlier forecasts and their subsequent calibration ranks direct.
+        project = monthly_dynamics and f.horizon == 21 and len(pos) > 0 and closes[i // 2].year >= 2000
+        if project:
+            covariance = market_covariances(f)
+            market[i // 2] = covariance.mean()
         for book, weights in portfolios.items():
             if weights.keys() <= pos.keys():
                 v = _variance(f, pos, weights)
                 if math.isfinite(v) and v > 0:
                     variances[book][i] = v
+                    if project:
+                        cross[book][i // 2] = sum(w * covariance[pos[name]] for name, w in weights.items())
     broad = _market_losses(sessions, closes)
+    if monthly_dynamics:
+        multipliers = variance_multipliers(broad, market)
     signals = market_signals(broad, [t.weekday() == 4 for t in closes])
     result = {}
     for book, weights in portfolios.items():
@@ -257,5 +276,7 @@ def portfolio_risk(forecasts, sessions, portfolios):
                         if isinstance(r, bool) or not math.isfinite(r):
                             raise ValueError(f"invalid return for {name}")
                         returns[i, j] = r
-        result[book] = _book(returns, np.array(list(weights.values())), variances[book].reshape(-1, 2), signals)
+        monthly = (cross[book], market, multipliers) if monthly_dynamics else None
+        result[book] = _book(returns, np.array(list(weights.values())), variances[book].reshape(-1, 2),
+                            signals, monthly)
     return result

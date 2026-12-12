@@ -404,6 +404,48 @@ with a 504-session half-life. Before 252 usable windows or without variation,
 the prior alone applies (symmetric t, six degrees of freedom). The short
 simulated comparison uses this prior throughout.
 
+### How the 21-day forecast handles changing volatility
+
+Starting in 2000, combine the direct estimate with a market projection.
+Pass `monthly_dynamics=False` to `portfolio_risk` to reproduce the direct
+fit. The one-day law and the covariance forecast are unchanged. Use a
+broad equity universe. A narrow selection makes the market proxy less useful.
+
+Compute each book's signed correlation ρ with the equal-weight market using
+the 21-day forecast including peer blocks. For the observed market loss r,
+update daily variance v by 0.0125 L + 0.9025 v + (0.04 + 0.09 I[r > 0]) r².
+L is mean squared loss through the current close, switching to an exponential
+average with gain 1/504 after 504 observations. This asymmetric GARCH recursion
+lets early losses raise variance later in the month. Holding L fixed and
+assuming symmetric standardized daily shocks gives persistence 0.9875.
+Sum the next 21 expected variances by geometric mean reversion. A missing
+market return advances the recursion in expectation and skips that close's
+adjustment. Require 126 timely market observations in the past 504 sessions.
+
+Let B be the average of one and the projected to native market variance
+ratio clipped to [0.25, 4]. Let S be the square root of B times native market
+variance divided by 21 times trailing 504-session mean squared market loss,
+clipped to [0.5, 2]. Set M = B exp(0.19) S^(-0.27) and R = exp(0.07) S^(-0.23).
+Multiply the original book variance by A = ρ² M + (1 − ρ²) R to obtain the
+prior variance. A rising market share affects a hedge differently from a
+long portfolio. For u = ρ √(M/A) use prior loss skew u (0.08 + 0.23 u²).
+Blend log standard deviation and skew with the direct fit, giving the
+prior weight 1,260 / (1,260 + completed fit windows). Retain the book's
+fitted degrees of freedom. `market_correlation` and `monthly_weight` expose
+the original correlation and the prior weight. This is a terminal loss
+approximation. It does not simulate a particular path or identify a crash date.
+
+The [multiperiod VaR literature](https://doi.org/10.1111/joes.12522)
+motivates propagating asymmetric shocks. The numerical prior is an
+experimental estimate from [French US industry returns](https://mba.tuck.dartmouth.edu/pages/Faculty/ken.french/Data_Library/det_12_ind_port.html).
+The recursion rounds a Student-t fit on 1950–1999. The scale corrections
+approximate regressions of forward 21-session sums of squared moves on
+relative volatility using 1927–1999 market and residual forecasts. The skew
+curve summarizes joint market and residual terminal shocks from those years.
+Those historical data are revised. Transfer to other universes is uncertain.
+
+### Calibrating the forecast probabilities
+
 After 504 usable *fitted forecasts* have matured, learn where subsequent
 losses fell in those forecasts. Each probability rank uses the law issued
 at its original close. A regularized multinomial model adjusts the odds of
