@@ -75,3 +75,81 @@ toward the pooled stock reading using 26 equivalent observations, limit
 the update to the fraction of the month covered and discount wide quotes.
 The filter requires all returns in each window. Close-to-close variation
 only approximates the option's intraday observation-to-expiry interval.
+
+## Projecting a month of joint losses
+
+Fit one library on **completed** daily histories. Supply an aligned market
+loss vector (positive on down days), a matrix of industry returns and a
+matrix of style returns. Give the timestamp when the last input was
+available. Use at least 3,000 rows, ideally multiple market cycles. The
+caller handles missing observations, release times and survivorship.
+Keep the library fixed for an evaluation period.
+
+```python
+from stated.risk.volatility_paths import PathLibrary
+from stated.risk.path_risk import path_risk
+from stated.risk.monthly import variance_multipliers
+
+paths = PathLibrary.fit(known, market_losses, industries, styles)
+common, residual = variance_multipliers(broad_losses, broad_variances)
+risk = path_risk(
+    monthly_forecast, {"basket": {"A": .5, "B": .5}, "other": {"C": 1.}},
+    benchmark, paths, common=common[-1], residual=residual[-1],
+    adjustment=adjustment,
+)
+q, es = risk.loss("basket").tail(.99)
+p = risk.joint_probability("basket", .10, "other", .10)
+```
+
+Use a native 21-session forecast without the covariance options overlay.
+The long-only benchmark is a mapping from listing IDs to weights summing
+to one. Use broad daily losses and corresponding opening 21-session
+variance forecasts through the current close for the [physical variance
+multipliers](risk-statistics.md#how-the-21-day-forecast-handles-changing-volatility).
+The adjustment from the option filter must match that close. Omit it for
+a returns-only forecast. Both books and benchmark use the current roster.
+All loss thresholds and outputs are fractions of capital.
+
+### Path construction
+
+1. Filter the market with asymmetric GARCH. Project industry and style
+   series off the market, then estimate a separate symmetric variance
+   recursion for each group's average standardized residual energy.
+   Fit the three filters 16 times with shared random weights on 252-day
+   blocks. This Bayesian bootstrap propagates uncertainty in the shock
+   samples and volatility coefficients. It leaves the factor exposures,
+   option regression coefficients and functional forms fixed within a
+   forecast.
+2. Replay consecutive 21-day blocks of the filtered innovations in each
+   draw. Start each path at unit variance and update each day's variance
+   from the preceding simulated shock. A large market loss can raise
+   volatility abruptly and keep it high through the remaining sessions.
+   Historical blocks preserve the timing of shocks across groups. This is
+   a [filtered historical simulation](https://www.bankofengland.co.uk/-/media/boe/files/working-paper/2015/filtered-historical-simulation-value-at-risk-models-and-their-competitors.pdf)
+   with today's variance level supplied separately.
+3. Pool the paths. Preserve market mean and variance and the two residual
+   energy levels in 40 groups, dividing each loss bin into two by relative
+   industry and style intensity. Apply the option tilt to positive and
+   negative market groups in opposite directions, recenter and restore
+   unit market variance. Scale the result by today's projected variance.
+4. Project the benchmark out of each signed book. Apply individual
+   adjustments to the remaining exposures and remove any induced
+   benchmark exposure. Split factor innovations with the symmetric square
+   root of the factor covariance. Keep peer covariance blocks intact.
+   The industry bucket includes remaining market factor exposure and
+   other named factors outside style and peer blocks. Unnamed factors
+   join the peer bucket. Without separate historical peer and security
+   panels, peer energy uses normalized geometric mean dispersion and
+   independent risk uses an equal blend of peer energy and one.
+5. Use a conditional multivariate t with seven degrees of freedom in
+   each group. Integrate the resulting mixture for probabilities,
+   quantiles and expected shortfall. The loss distribution is a smoothed
+   approximation to the paths. It cannot estimate the frequency of
+   completely novel shocks from the historical replay. The same states
+   drive all portfolios, so [dependence can vary in stress](https://www.ecb.europa.eu/pub/pdf/scpwps/ecbwp204.pdf).
+   The model does not require every pair's correlation to increase.
+
+With unit multipliers and no option adjustment, the law reproduces the
+input portfolio covariance, including hedge signs and peer effects.
+The number of overlapping paths measures computational coverage. It
+does not count independent observations of the tail.

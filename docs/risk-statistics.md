@@ -737,3 +737,7 @@ The model centers market shocks and retains their within-bin variance
 and associated residual energy in 20 bins with finer tails. Overlapping
 observations share shocks. The [Bank of England study of filtered historical simulation](https://www.bankofengland.co.uk/-/media/boe/files/working-paper/2015/filtered-historical-simulation-value-at-risk-models-and-their-competitors.pdf)
 gives background on scaling historical returns by forecast volatility.
+
+For an alternative monthly research forecast, see [joint volatility paths
+and learned option adjustments](risk-paths.md). It discounts the usual
+level of index skew and estimates changes from completed outcomes.
