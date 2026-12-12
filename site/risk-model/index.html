@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="A covariance forecast for your universe every evening, built on what companies say about themselves and sized from returns, with every stock's move split into named pieces.">
-<title>Risk model · Stated</title>
+<meta name="description" content="Preview the planned Stated risk model and explore 31 historical forecasts from a stored research run.">
+<title>Risk model preview · Stated</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -229,8 +229,8 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
     </div>
   </nav>
-  <h1>A risk model that can say why.</h1>
-  <p class="lede">A covariance forecast for your universe every evening. What companies say about themselves decides which stocks are alike, returns decide how much that matters, and every stock's move is split into pieces you can name.</p>
+  <h1>Risk model preview</h1>
+  <p class="lede">This page describes a planned covariance forecast and return attribution. The example card uses invented figures. The interactive map shows an earlier research run.</p>
 </header>
 
 <section class="part" id="model">
@@ -264,11 +264,11 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <details open id="map">
       <summary>What the map adds</summary>
       <div class="folded">
-        <p>A statistical model has to work out which stocks move together from about a year of noisy returns. Stated's map already holds facts that answer part of that question, each read from a filing and dated.</p>
+        <p>The planned model will test whether dated relationships from filings improve forecasts based on historical returns.</p>
         <ul>
           <li><strong>What each company sells.</strong> Two companies with the same sales mix are treated as close, so more of their measured correlation is kept. A company that sells into two industries is counted partly in each, in proportion to its sales.</li>
-          <li><strong>Pending deals.</strong> Once an acquisition is announced, the target trades on the terms of the deal and is modeled that way until it closes or breaks.</li>
-          <li><strong>Results dates.</strong> A company's variance is higher on the day it reports, and its peers' is too. The dates come from the companies' own announcements.</li>
+          <li><strong>Pending deals.</strong> Test the link between buyer and target using the announced terms, with dated evidence for changes and resolution.</li>
+          <li><strong>Results dates.</strong> Use the reporting schedule known at the forecast date and estimate how variance changes around an announcement.</li>
         </ul>
       </div>
     </details>
@@ -287,14 +287,14 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
             <tr><td>Unnamed</td><td>Movement shared with other stocks that none of the above explains.</td></tr>
           </tbody>
         </table></div>
-        <p>The six add up to the stock's return, for every stock and every day.</p>
+        <p>The six contributions should sum to the observed return. They describe statistical relationships and cannot establish what caused the move.</p>
       </div>
     </details>
 
     <details id="scored">
       <summary>How the forecast is scored</summary>
       <div class="folded">
-        <p>Each forecast is fixed before the returns it describes exist, then compared with what happened. No setting used on a date was fitted on data from after it. The model is scored against a standard factor model on the same universe, and a piece of structure that does not improve the forecast out of sample is removed.</p>
+        <p>We plan to save each forecast before scoring later returns. The comparison will use a conventional factor model on the same dates and securities. The snapshots below show forecasts only. They do not establish better performance.</p>
       </div>
     </details>
 
@@ -308,7 +308,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
 </section>
 
 <section class="part" id="map" style="max-width: 1400px">
-  <p class="label">The forecast as a map</p>
+  <p class="label">31 snapshots from a stored research run · 2019–2026</p>
   <p class="statement">Companies sit close to the stocks they are forecast to move with. <span class="quiet">Line color shows the reason for each link.</span></p>
   <div class="rm" data-src="../risk-map/" data-rows="14" style="margin-top: clamp(32px, 4vw, 48px)"></div>
 </section>
@@ -320,7 +320,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <div class="row" id="time">
       <h3>Point in time</h3>
       <div>
-        <p>The forecast for a day uses only what was public by the close of the day before: returns to that close, and the map as of that date. A fact read from a filing enters the model on the day the filing became public.</p>
+        <p>The planned model will use returns through the forecast close and only evidence available by that close. A filing released after the close must wait for a later forecast.</p>
       </div>
     </div>
 
@@ -342,7 +342,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
 
 <section class="part own">
   <p class="label">Factors</p>
-  <p class="statement">Any feature can be tested as a factor and, if it holds, added to the model.</p>
+  <p class="statement">See how we plan to test features as factors.</p>
   <div class="own-get">
     <a class="btn btn-light" href="../factors/">See factors</a>
     <a class="btn btn-line" href="https://github.com/Implied-Capital/Stated#install">Get started</a>

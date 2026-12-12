@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Features we have already defined and run with Stated, ready to download: point in time, each value with the passages it rests on and the time it could first be known. Free to use.">
+<meta name="description" content="Download organic revenue growth and business mix readings with dated evidence. Check coverage and source passages before using them.">
 <title>Features · Stated</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -158,7 +158,9 @@ td:last-child, th:last-child { padding-right: 0; }
 .row { display: grid; gap: 16px 64px; padding: clamp(32px, 4vw, 48px) 0; border-top: 1px solid var(--rule); scroll-margin-top: 8px; }
 @media (min-width: 980px) { .row { grid-template-columns: 260px minmax(0, 760px); } .row h3 { position: sticky; top: 28px; align-self: start; } }
 .row h3 { margin: 0; font-weight: 400; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.025em; }
+.row > div { min-width: 0; overflow-wrap: anywhere; }
 .row > div > :first-child { margin-top: 0; }
+.feature-top > div { min-width: 0; overflow-wrap: anywhere; }
 
 .footer { max-width: 1160px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 28px clamp(4px, 3vw, 40px) 36px; font-size: 0.875rem; color: var(--muted); border-top: 1px solid var(--rule); }
 .footer .brand { color: var(--fg); }
@@ -184,8 +186,8 @@ td:last-child, th:last-child { padding-right: 0; }
       <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
     </div>
   </nav>
-  <h1>Qualitative signals you can backtest today.</h1>
-  <p class="lede">Features we define and maintain ourselves: measured across every company, kept current and point in time, with the sentences behind every value. Free to use, with no key and no sign-up. For anything that isn't here, define your own with Stated.</p>
+  <h1>Company features with dated evidence.</h1>
+  <p class="lede">Explore two features measured from company filings. Download the readings and inspect their sources for free, or define your own feature with Stated.</p>
 </header>
 
 <section class="part" id="features">
@@ -378,7 +380,7 @@ for line in row["members"]:
               <tr><td><code>values.parquet</code></td><td>Everything: a row per company and date the value changed.</td></tr>
               <tr><td><code>companies/&lt;CIK&gt;.json</code></td><td>One company's rows, oldest first, with the same fields.</td></tr>
               <tr><td><code>definition.json</code></td><td>The instructions the reader followed, word for word, and the value's type.</td></tr>
-              <tr><td><code>members.json</code></td><td>The months each company was in the index.</td></tr>
+              <tr><td><code>members.json</code></td><td>First and last membership months for listed issuers.</td></tr>
               <tr><td><code>release.json</code></td><td>The first and last date covered.</td></tr>
             </tbody>
           </table>
@@ -399,10 +401,10 @@ print(row["evidence"][0]["quote"])</pre>
           <table>
             <tbody>
               <tr><td><code>cik</code></td><td>The filer's SEC number, ten digits. Match companies on this; it is the same number the <a href="../data/#sec-filings">SEC filings</a> carry.</td></tr>
-              <tr><td><code>company</code></td><td>The company's name as the latest document the value cites gives it: the name in use then, never a later one.</td></tr>
-              <tr><td><code>tickers</code></td><td>Its tickers on that document's day. Tickers change and are reused, so treat them as labels.</td></tr>
+              <tr><td><code>company</code></td><td>The company label on this reading. Use the CIK to identify the issuer. Check joint filings for the entity the figures describe.</td></tr>
+              <tr><td><code>tickers</code></td><td>Ticker labels on this reading. A ticker can change or be reused.</td></tr>
               <tr><td><code>date</code></td><td>The date the reading is as of. The reader saw only documents public by the end of this day.</td></tr>
-              <tr><td><code>available</code></td><td>When the latest document the value rests on became public, in UTC: the moment from which it could be known. For a filing, that is when the SEC accepted it.</td></tr>
+              <tr><td><code>available</code></td><td>When the latest document the value rests on became public, in UTC. For a filing, that is when the SEC accepted it.</td></tr>
               <tr><td><code>period</code></td><td>The fiscal period described, in the company's own calendar, as <code>FY2026Q2</code>.</td></tr>
               <tr><td><code>value</code></td><td>The value, of the type the feature's definition gives. Empty when the documents visible on the date do not give it.</td></tr>
               <tr><td><code>text</code></td><td>The reader's account of how it arrived at the value and where each part is stated.</td></tr>
@@ -412,7 +414,7 @@ print(row["evidence"][0]["quote"])</pre>
             </tbody>
           </table>
         </div>
-        <p>A feature can add columns of its own, described on its card above. Rows are ordered by company, then date. Between a company's rows nothing changed, so a daily series is a forward fill.</p>
+        <p>A feature can add columns of its own, described on its card above. Rows are ordered by company, then date. To build a daily series, carry the latest eligible reading forward until the next reading, including an explicit unknown. Check the age of the evidence.</p>
       </div>
     </div>
 
@@ -448,16 +450,16 @@ print(row["evidence"][0]["quote"])</pre>
   }
  ]
 }</pre>
-        <p>Add a passage's <code>path</code> to <code>https://data.statedlabs.com/</code> to fetch the document it comes from, and its bytes <code>start_byte</code> to <code>end_byte</code> are the quote.</p>
+        <p>Append <code>path</code> to <code>https://data.statedlabs.com/</code>. Offsets count UTF-8 bytes from the start of the Markdown body after the metadata header, up to but excluding <code>end_byte</code>. Some passages lack offsets. Use <code>stated check-release</code> to identify repeated or missing text before importing.</p>
       </div>
     </div>
 
     <div class="row" id="time">
       <h3>Point in time</h3>
       <div>
-        <p>Each value was read as of its <code>date</code>, from documents public by then and nothing later. A value appears on the day a document that changes it arrives, and stands until the next one. Use <code>available</code>, not <code>date</code>, to decide what was known when: a release accepted at 4:05 pm in New York carries that day's date and was not public during that day's session.</p>
-        <p>Values for past dates were read after the fact, by an LLM that may know of events after the dates it was reading for. That is lookahead bias, and the task is designed to limit it: it asks what the documents say, with each number tied to a quoted passage, and never for a forecast or a judgment. <a href="../task-design-lookahead-bias.pdf">Our paper</a> measures how much task design of this kind limits it.</p>
-        <p>The companies are the index's members month by month, not today's list, so a company that left the index during the period is here. <code>members.json</code> gives the months each company was a member, for keeping a backtest to the companies in the index on each day.</p>
+        <p>The reading date, reporting period and time the evidence became public can differ. The P&amp;G example shows only one passage. The full reading also cites a <a href="https://www.sec.gov/Archives/edgar/data/80424/000008042426000256/pg-20260930.htm">10-Q</a> accepted at 20:10:33 UTC, after the regular US close that day. Compare <code>available</code> with your decision time. Treat missing times as unknown.</p>
+        <p>Agents read historical filings after the fact. A model may remember later events, and definitions chosen in hindsight can favor patterns that already played out. We ask for descriptions backed by evidence. <a href="../task-design-lookahead-bias.pdf">Our paper</a> studies how task design affects lookahead bias.</p>
+        <p>Check <code>members.json</code> for first and last membership months. Gaps and missing issuers are possible. Supply dated membership and security mappings for your own universe.</p>
       </div>
     </div>
 

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Turn any feature into a factor: measured across your universe, tested against returns, and tracked from the day a new theme starts.">
-<title>Factors · Stated</title>
+<meta name="description" content="Preview planned tools for testing dated company exposures against returns and controls in Stated.">
+<title>Factors preview · Stated</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -228,8 +228,8 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
     </div>
   </nav>
-  <h1>Track a new factor from the day it starts.</h1>
-  <p class="lede">A factor is a feature measured across your universe and tested against returns. Its exposures come from what companies have written, so they are in place before a statistical model has enough returns to find the factor.</p>
+  <h1>Factors preview</h1>
+  <p class="lede">This page describes a planned way to test a feature across a universe against returns. The charts and figures are illustrative. Validation on real returns remains open.</p>
 </header>
 
 <section class="part" id="factors">
@@ -238,7 +238,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <div>
         <span class="feature-key">From a feature to a factor</span>
         <h2>Exposures first, returns second</h2>
-        <p class="feature-says">A statistical model needs months of returns to tell a new factor from noise. Stated already knows which companies a theme applies to, because their documents say so. You can measure the factor's return from the first day.</p>
+        <p class="feature-says">A filing can tell you which companies face a constraint. An exposure records that information. A factor report will test how returns varied with exposure after accounting for other factors.</p>
         <dl class="facts">
           <dt>exposure</dt><dd>Any feature, ours or one you define</dd>
           <dt>you bring</dt><dd>Your universe by date, and daily returns</dd>
@@ -282,9 +282,9 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <details id="controls">
       <summary>Controls on every report</summary>
       <div class="folded">
-        <p>A factor can look real for reasons that have nothing to do with what it describes. Every report runs three checks and shows their results beside the factor's own.</p>
+        <p>These checks can reveal other explanations for an apparent effect. Each requires its own inputs. Missing checks will be marked as unrun.</p>
         <ul>
-          <li><strong>Shuffled within sector.</strong> The exposures are reassigned at random among companies in the same sector. If the shuffled version does as well, the factor is only a sector bet.</li>
+          <li><strong>Shuffled within sector.</strong> Compare the measured effect with results from randomly reassigning exposures among companies in the same sector.</li>
           <li><strong>Names removed.</strong> The feature is read a second time with company names taken out of the documents, to see how much of the reading came from recognizing the company.</li>
           <li><strong>Half and half.</strong> The factor is fitted on half the companies and tested on the other half.</li>
         </ul>
@@ -295,14 +295,14 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <details id="register">
       <summary>Every test is recorded</summary>
       <div class="folded">
-        <p>Stated keeps a record of every factor you test, including the ones that fail. Test enough factors and some will look good by chance, so each report says how many were tried before it.</p>
+        <p>The planned report will include the number of prior trials, including failures. Testing many ideas increases the chance that one looks good by luck.</p>
       </div>
     </details>
 
     <details id="goes">
       <summary>Where a factor goes</summary>
       <div class="folded">
-        <p>A factor is exported as a table of exposures with its daily returns, for your own models. It can also enter Stated's <a href="../risk-model/">risk model</a>, as a factor of its own or as a reason to trust the measured correlation between two companies.</p>
+        <p>Planned exports include dated exposures, daily factor returns and diagnostics for your own models. We also plan to test factors in the <a href="../risk-model/">risk model</a>.</p>
       </div>
     </details>
   </article>
@@ -315,7 +315,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <div class="row" id="time">
       <h3>Point in time</h3>
       <div>
-        <p>Every exposure is a feature value, read as of its date from documents public by then. The universe is its members on each date, not today's list. A factor's history is what you could have computed on each day.</p>
+        <p>The planned tests will use dated membership, feature evidence that was available before the return interval and a supplied trading calendar.</p>
       </div>
     </div>
 
