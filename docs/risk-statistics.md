@@ -192,6 +192,53 @@ daily returns and skipping missing observations within a window. The
 [paired report](#paired-evaluation) uses its own matching rules and
 overlapping windows. Keep these evaluations separate.
 
+## Simulate joint portfolio losses
+
+For a small fixed universe, draw synchronized fractional returns and reprice any
+signed books on the same draws. This experimental Python API leaves the original
+variance forecasts intact. Supply a fixed grouping known at the start of the run.
+
+```python
+from stated.risk.joint import joint_forecasts
+
+groups = {"A": "banks", "B": "banks", "C": "retail"}
+for current in joint_forecasts(model.forecasts(), model.sessions, groups):
+    pass  # Keep the last close, even when unavailable.
+if current is not None:
+    sample = current.simulate(21, draws=100_000, seed=7)
+    book = {"A": .5, "C": -.5}
+    var, es, contributions = sample.tail(book, .99)
+    probability = sample.probability(book, .05)
+    both = ((sample.loss(book) > .05) & (sample.loss({"B": 1}) > .05)).mean()
+```
+
+Positive loss is negative fixed-weight P&L. VaR is the empirical quantile.
+Expected shortfall averages the worst tail mass, sharing ties proportionally.
+Holding contributions sum to ES. Repeat seeds to assess Monte Carlo error.
+Draws cannot establish how often a historically unseen crisis will happen.
+
+Each close needs both forecasts and 1,000 complete daily shocks in 3,780
+sessions. A missing leg or return unavailable at its own close invalidates that
+day and all spanning windows. Uncovered closes yield `None`. Singular covariance
+or too few distinct extremes can prevent simulation.
+
+Project the covariance onto market, between-group and within-group moves in
+order. Recalibrate each block's variance against matured errors at that horizon,
+using trailing squared shocks and signed market moves. Discount overlapping
+21-session labels by 21. Reuse whole filtered days together with their subsequent
+risk responses. Above the 95th percentile of shock length, draw generalized
+Pareto excesses independently of the observed extreme directions. This assumes
+that the mix of directions persists further into the tail. Center and whiten
+the resulting law. For 21 days, risk evolves after each draw, reverting toward
+one. The sum uses the 21-day loading with equal expected variance per step.
+These are terminal sums, without compounding, liquidation or price bounds.
+
+Optionally pass `event=(.02, {"A": -.08, "B": .01})` to `simulate`. Supply
+a probability over this horizon and differences between two return outcomes
+known as assumptions at the cutoff. The centered binary event is independent
+of other shocks. Its covariance comes out of the recalibrated budget. A move
+that exhausts that budget raises an error. The example numbers are synthetic.
+
 ## Supply exposures directly
 
 The [engine](../stated/risk/engine.py) uses the preceding close's exposures
