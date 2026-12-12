@@ -53,6 +53,30 @@ class ServerTests(unittest.TestCase):
                          (400, {"error": "this app was started without an agent to answer questions"}))
         self.assertEqual(self.call("PUT", "/api/threads", {"question": "Why?"})[0], 501)
 
+    def test_factor_view_reads_only_local_trial_files(self):
+        api = "/api/factors"
+        root = self.db_path.with_name(self.db_path.name + ".factors")
+        before = self.db_path.read_bytes()
+        self.assertEqual(self.call("GET", api), (200, []))
+        self.assertFalse(root.exists())
+        first, failed = "a" * 32, "b" * 32
+        for identity in (first, failed):
+            folder = root / identity
+            folder.mkdir(parents=True)
+            (folder / "trial.json").write_text(json.dumps({"id": identity, "created": identity}))
+        (root / first / "diagnostics.json").write_text('[{"decision_date": "2025-06-02"}]')
+        (root / first / "exposures.csv").write_text("return_date,security_id\n2025-06-03,A\n2025-06-04,B\n")
+        self.assertEqual([row["id"] for row in self.call("GET", api)[1]], [failed, first])
+        self.assertEqual(self.call("GET", api + "?trial=" + failed), (200, []))
+        trial = api + "?trial=" + first
+        self.assertEqual(self.call("GET", trial), (200, [{"decision_date": "2025-06-02"}]))
+        self.assertEqual(self.call("GET", trial + "&date=2025-06-03"),
+                         (200, [{"return_date": "2025-06-03", "security_id": "A"}]))
+        self.assertEqual(self.call("GET", trial + "&date=invalid")[0], 400)
+        self.assertEqual(self.call("GET", api + "?trial=..%2F")[0], 400)
+        self.assertEqual(self.call("GET", api + "?trial=" + "c" * 32)[0], 404)
+        self.assertEqual(self.db_path.read_bytes(), before)
+
     def test_map_uses_only_the_latest_visible_ticker_label_and_preserves_ambiguity(self):
         with RecordStore(self.db_path) as store:
             other = store.create("Entity", text="Second company", author_id="loader").id
