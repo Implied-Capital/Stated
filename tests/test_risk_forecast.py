@@ -77,3 +77,46 @@ class ForecastTests(unittest.TestCase):
                 self.forecasts([first, replace(second, **changes)])
         with self.assertRaisesRegex(ValueError, "corr_shrink"):
             self.forecasts([first], config=Config(corr_shrink=1.1))
+
+    def test_attribution_reconciles_with_prior_variance_and_missing_returns(self):
+        from stated.risk.attribution import BLOCKS, explain
+        one, month = self.forecasts(self.sessions)[-2:]
+        returns = {name: value for name, value in zip(one.securities, np.linspace(-0.03, 0.04, 20))}
+        returns["S1"] = None
+        before = one.export()
+        rows = explain(one, returns)
+        self.assertNotIn("S1", rows)
+        self.assertEqual(len(rows), 19)
+        for i, name in enumerate(one.securities):
+            if name not in rows:
+                continue
+            row = rows[name]
+            self.assertEqual(set(row["contributions"]), {*BLOCKS, "own"})
+            self.assertAlmostEqual(sum(row["contributions"].values()), returns[name], places=13)
+            self.assertAlmostEqual(sum(row["variances"].values()) + sum(row["cross_terms"].values()),
+                                   one.covariance()[i, i], places=13)
+            self.assertEqual(row["contributions"]["peers"], 0)
+            self.assertEqual(row["variances"]["unnamed"], 0)
+        self.assertEqual(one.export(), before)
+        with self.assertRaisesRegex(ValueError, "one-session"):
+            explain(month, returns)
+        with self.assertRaisesRegex(ValueError, "outside"):
+            explain(one, {"absent": 0})
+        with self.assertRaisesRegex(ValueError, "finite"):
+            explain(one, {"S1": np.nan})
+        with self.assertRaisesRegex(ValueError, "no matching"):
+            explain(one, {})
+
+    def test_shared_and_specific_returns_are_distinct(self):
+        from stated.risk.attribution import explain
+        prior = self.forecasts(self.sessions)[-2]
+        prior = replace(prior, blocks=("market", "unnamed", "peers", "style"))
+        observed = np.linspace(0, 0.02, len(prior.securities))
+        rows = explain(prior, dict(zip(prior.securities, observed)))
+        coefficients = prior.factor_covariance @ prior.exposures.T @ np.linalg.solve(prior.covariance(), observed)
+        np.testing.assert_allclose([r["contributions"]["unnamed"] for r in rows.values()],
+                                   prior.exposures[:, 1] * coefficients[1])
+        np.testing.assert_allclose([r["contributions"]["own"] for r in rows.values()],
+                                   observed - prior.exposures @ coefficients)
+        self.assertGreater(rows["S2"]["variances"]["peers"], 0)
+        self.assertNotEqual(rows["S2"]["cross_terms"]["market/peers"], 0)

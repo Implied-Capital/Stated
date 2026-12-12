@@ -129,3 +129,34 @@ past observations. An unclassified listing still has market and specific risk.
 Use the same convention for every session. Verify `updates` before evaluating
 the model. The small table example uses a retrospective returns release,
 so those prices cannot train the earlier forecasts.
+
+## Explain one realized session
+
+Save the one-session forecast before observing returns. Pass a mapping
+from its security IDs to realized fractional returns for the following
+interval. Continuing the two-stock example above, the first forecast is
+the prior for January 5.
+
+```python
+from stated.risk.attribution import explain
+
+prior = next(walk_forward(sessions, factors=("market", "industrials", "size"),
+                          blocks=("market", "industry", "style")))
+rows = explain(prior, {"A": 0.01, "B": -0.02})
+assert abs(sum(rows["A"]["contributions"].values()) - 0.01) < 1e-12
+```
+
+The posterior factor moves use the observed subset and the prior
+covariance. The market, industry, style, peers and unnamed shared blocks
+take their exposure-weighted moves. **Own** is each stock's remaining
+specific move. An absent factor block contributes zero by construction.
+The conventional example above has no peer or unnamed shared columns.
+The six numbers form a statistical decomposition. A contribution cannot
+establish what caused a stock to move.
+
+`variances` gives each block's prior variance. Add the separate
+`cross_terms` to recover the prior stock variance. Each pair contributes
+twice its covariance. Specific risk is independent in this model.
+A missing return does not enter the fit and gets no attribution.
+The mapping must refer to the correct interval and convention. The
+function cannot check the dates of bare numbers.
