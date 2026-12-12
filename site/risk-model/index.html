@@ -82,14 +82,12 @@ h1 { margin: 0; max-width: 17ch; font-weight: 400; font-size: clamp(2.6rem, 5.6v
 .btn-light:hover { background: var(--btn-hover); }
 .btn-line { box-shadow: inset 0 0 0 1px var(--rule); color: var(--fg); }
 .btn-line:hover { background: var(--band); }
-.own-get { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .btn small { font: 400 12px var(--mono); opacity: 0.6; }
 
 /* ---------- The page's two parts: the features, then what holds for every one of them ---------- */
 .part { max-width: 1160px; margin: 0 auto; padding: clamp(64px, 8vw, 112px) clamp(4px, 3vw, 40px) 0; }
 .hero + .part { padding-top: clamp(28px, 4vw, 48px); }
 .part:last-of-type { padding-bottom: clamp(72px, 9vw, 128px); }
-.part.own a { text-decoration: none; }
 .label { margin: 0; font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint); }
 .statement { margin: 22px 0 0; color: var(--fg); max-width: 27em; font-size: clamp(1.5rem, 2.5vw, 2.25rem); line-height: 1.26; letter-spacing: -0.026em; text-wrap: pretty; }
 .statement .quiet { color: var(--faint); }
@@ -352,28 +350,12 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       </div>
     </div>
 
-    <div class="row" id="unnamed">
-      <h3>The unnamed piece</h3>
-      <div>
-        <p>A group of stocks that keeps moving together with no stated reason shows up in the unnamed piece. It is a candidate for a new <a href="../factors/">factor</a>.</p>
-      </div>
-    </div>
-
     <div class="row" id="own">
       <h3>With your own data</h3>
       <div>
         <p>Returns and universe membership come in as tables you supply. The map's base comes from the <a href="../data/">documents</a> we publish, and any <a href="../features/">feature</a> you define can be added to it.</p>
       </div>
     </div>
-  </div>
-</section>
-
-<section class="part own">
-  <p class="label">Factors</p>
-  <p class="statement">See how to test features as factors.</p>
-  <div class="own-get">
-    <a class="btn btn-light" href="../factors/">See factors</a>
-    <a class="btn btn-line" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
   </div>
 </section>
 
