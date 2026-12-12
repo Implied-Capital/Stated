@@ -103,7 +103,10 @@ class Results:
                     for target in self.peers.get(name, ()):
                         if target in prior.securities and target in returns:
                             j = prior.securities.index(target)
-                            cross += returns[name] * returns[target] - beta @ prior.exposures[j]
+                            cov = beta @ prior.exposures[j]
+                            if prior.peer_blocks:
+                                cov = prior.covariance()[idx, j]
+                            cross += returns[name] * returns[target] - cov
                             denominator += returns[name] ** 2
                             links += 1
             variance = float(max(0, excess / (self.prior_count + count)))

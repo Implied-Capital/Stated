@@ -1,5 +1,12 @@
 # Replay a factor trial and two risk models
 
+To run the [full model](../../risk-statistics.md#run-the-full-model) with
+all optional inputs, install the risk extra and run
+`python docs/examples/risk/main.py`. The [script](main.py) simulates 145
+closes and 62 listings. It requires no network or external data.
+
+## Compare two sets of exposures
+
 All 32 companies, short disclosures, security mappings and returns are invented.
 From a checkout, use the [supported Python and SQLite versions](../../../README.md)
 and choose a new output directory. The script refuses to reuse a folder.
@@ -36,13 +43,14 @@ counts are saved in the comparison's `summary.json`.
 
 | Trading days | Family | Matched | Difference | Standard error |
 | --- | --- | ---: | ---: | ---: |
-| 1 | Securities | 2,592 | +0.011031 | 0.003339 |
-| 1 | Books | 162 | +0.004917 | 0.003510 |
-| 21 | Securities | 1,952 | +0.023844 | 0.022570 |
-| 21 | Books | 122 | +0.005508 | 0.010533 |
+| 1 | Securities | 2,592 | −0.017730 | 0.008989 |
+| 1 | Books | 162 | +0.012721 | 0.014558 |
+| 21 | Securities | 1,952 | −0.009117 | 0.034272 |
+| 21 | Books | 122 | −0.004521 | 0.018130 |
 
-The alternative lost on all four comparisons. Removing sector information
-also removes a real source of variation in this simulation. This comparison
+With the tuned settings, the alternative scored better on three of four
+comparisons. Substituting revenue shares also removes sector information.
+This comparison
 cannot isolate the effect of adding revenue shares while keeping sector.
 The longer windows overlap heavily. These retrospective results check the
 software and say nothing about forecast performance in actual markets.
@@ -89,14 +97,13 @@ change in QLIKE with its standard error in parentheses.
 
 | Added component | 1-day securities | 1-day books | 21-day securities | 21-day books |
 | --- | ---: | ---: | ---: | ---: |
-| Revenue shares | −0.003370 (0.001718) | −0.004727 (0.002376) | −0.000078 (0.004817) | −0.008483 (0.002508) |
-| Cosine similarity | −0.006757 (0.002017) | −0.004427 (0.002613) | −0.003372 (0.004775) | −0.008492 (0.002794) |
+| Revenue shares | −0.024730 (0.006696) | −0.016280 (0.007806) | −0.029572 (0.004475) | −0.028227 (0.012741) |
+| Cosine similarity | −0.024859 (0.006914) | −0.003670 (0.005535) | −0.026656 (0.008609) | −0.013510 (0.008685) |
 
-Both additions reduced loss on this fixture. The 21-day security differences
-were smaller than their standard errors. The simulation uses the power share
+Both additions reduced loss on this fixture. The simulation uses the power share
 to generate returns, so a benefit from this signal is unsurprising. These
 multiple comparisons share the same data and were run after inspecting the
-replacement experiment. The conventional model remains the default.
+replacement experiment.
 
 The script also adds two simulated links separately. Issuer 2 accounts for
 40% of Issuer 1's sales. Issuer 3 proposes to buy Issuer 4 on session 21,
@@ -106,25 +113,23 @@ process. This is a check on adding irrelevant information.
 
 | Added component | 1-day securities | 1-day books | 21-day securities | 21-day books |
 | --- | ---: | ---: | ---: | ---: |
-| Customer | +0.000157 (0.000189) | −0.000698 (0.000722) | +0.000985 (0.000151) | −0.000648 (0.001901) |
-| Deal | +0.000403 (0.000181) | +0.003721 (0.002132) | +0.000922 (0.000149) | +0.009744 (0.003116) |
+| Customer | +0.000043 (0.000344) | +0.000970 (0.000459) | +0.000126 (0.000242) | +0.000842 (0.000816) |
+| Deal | +0.000108 (0.000248) | +0.001928 (0.001199) | +0.000719 (0.000225) | +0.003812 (0.002295) |
 
-The customer component was mixed and the deal component lost across all
-four comparisons. Neither is enabled by default.
+Both components increased loss in all four comparisons. Neither is enabled by default.
 
 Issuer 1 also announces simulated results four sessions in advance every ten
 sessions. Adding a schedule alone or with a nominated peer gave mixed results.
 
 | Added component | 1-day securities | 1-day books | 21-day securities | 21-day books |
 | --- | ---: | ---: | ---: | ---: |
-| Scheduled results | +0.000091 (0.000111) | +0.002624 (0.001084) | −0.000084 (0.000083) | −0.000746 (0.000645) |
-| Results with peers | +0.000098 (0.000114) | +0.001844 (0.000759) | −0.000082 (0.000082) | −0.000511 (0.000437) |
+| Scheduled results | +0.000090 (0.000155) | +0.003881 (0.001629) | −0.000092 (0.000096) | −0.001436 (0.001148) |
+| Results with peers | +0.000097 (0.000159) | +0.002909 (0.001220) | −0.000091 (0.000096) | −0.001028 (0.000814) |
 
 Both increased one-day loss. The 21-day changes were small compared with
 their uncertainty. These comparisons use the same conventional baseline.
 
 Adding one unnamed residual component with a 30-session window changed
-one-day loss by −0.000277 (0.002247) for securities and −0.003175 (0.003630)
-for the books. The corresponding 21-day changes were −0.000705 (0.004038)
-and −0.001766 (0.009693). All four estimates are smaller in magnitude than
-their standard errors.
+one-day loss by −0.008524 (0.003373) for securities and −0.001096 (0.005011)
+for the books. The corresponding 21-day changes were −0.004871 (0.002595)
+and −0.004493 (0.004627).

@@ -9,6 +9,7 @@ include docs/examples/feature-run/advanced.py
 include docs/examples/feature-run/reports.json
 include docs/examples/risk/README.md
 include docs/examples/risk/example.py
+include docs/examples/risk/main.py
 include docs/examples/risk/ablations.py
 include docs/examples/tables/README.md
 include docs/examples/tables/calendar.csv

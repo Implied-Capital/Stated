@@ -70,7 +70,7 @@ class StructureTests(unittest.TestCase):
         combined = unnamed(deals(self.db, linked, pairs, prices={}), window=3)
         pairs.clear()
         daily, monthly, *_ = combined.forecasts()
-        self.assertEqual(daily.export()["model"], "stated-factor-v1")
+        self.assertEqual(daily.export()["model"], "stated-factor-v2")
         components = daily.export()["settings"]["components"]
         self.assertEqual([item["kind"] for item in components],
                          ["customer_concentration", "proposed_acquisitions", "residuals"])

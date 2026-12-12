@@ -139,11 +139,11 @@ Bring your own [returns, membership and trading calendar](docs/examples/tables/)
 
 ## Risk
 
-The [risk model](docs/risk-statistics.md) estimates how much individual stocks may move and which ones may move together. Start with returns and market, industry and style exposures. You can also use dated information from the map, such as a customer relationship or the terms of a pending acquisition.
+The [risk model](docs/risk-statistics.md) estimates how much individual stocks may move and which ones may move together. It learns from returns, industry membership and stock characteristics. The [full model](docs/risk-statistics.md#run-the-full-model) can also use business mix from the map, earnings notices, option prices and the terms of pending acquisitions. It accounts for multiple share classes of one company and for stocks that keep moving together after the model accounts for their known similarities.
 
 Save forecasts for the next trading day and the next 21 trading days. Open **Risk** to inspect a company or pair, see how the model breaks down a realized return and compare forecasts against the same subsequent returns.
 
-The [offline example](docs/examples/risk/) creates a factor report and two sets of risk forecasts for 32 simulated companies. Run it from a checkout in an environment with the supported Python and SQLite versions.
+Run `python docs/examples/risk/main.py` after installing the risk extra to try the full model on invented inputs. The [comparison example](docs/examples/risk/) creates a factor report and two sets of risk forecasts for 32 simulated companies. Run it from a checkout in an environment with the supported Python and SQLite versions.
 
 ```bash
 python -m pip install '.[cli,factors,risk]'

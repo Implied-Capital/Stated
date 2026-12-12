@@ -9,7 +9,7 @@
 - Added typed imports from CSV Sources, formula input citations, dated security membership and supplied trading calendars.
 - Limited historical Ask context by cutoff and carried evidence availability into feature exports.
 - Added local factor trials, issuer splits, within-sector permutations and saved comparisons with evidence.
-- Added conventional covariance forecasts, optional map components, realized attribution and paired scoring over one and 21 trading sessions.
+- Added one-day and 21-day covariance forecasts with share classes, peer correlations, business mix, options, earnings schedules, pending acquisitions and responses to large moves. Saved forecasts include peer correlations. Added return attribution and a scorecard for securities and portfolios.
 - Added a seeded factor and risk replay, read-only Factors and Risk views and a standalone exporter for the website map format.
 
 See the [capability matrix](docs/capabilities.md) for reproducible examples and measured limitations. These changes are in the development tree. The example contains selected excerpts. It does not distribute a populated economy-wide map.

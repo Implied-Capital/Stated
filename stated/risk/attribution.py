@@ -13,8 +13,6 @@ def explain(forecast, returns):
     """Reconcile the one-session outcome and prior variance for each observed security."""
     if forecast.horizon != 1:
         raise ValueError("use the preceding one-session forecast")
-    if not set(forecast.blocks) <= set(BLOCKS):
-        raise ValueError("unknown attribution block")
     names = forecast.securities
     if set(returns) - set(names):
         raise ValueError("a return names a security outside the forecast")
@@ -24,6 +22,10 @@ def explain(forecast, returns):
     values = [returns[names[i]] for i in seen]
     if any(isinstance(value, bool) or not math.isfinite(value) for value in values):
         raise ValueError("expected finite returns")
+    if forecast.peer_blocks or forecast.settings.get("attribution") == "other_issuers":
+        return _other_issuers(forecast, returns)
+    if not set(forecast.blocks) <= set(BLOCKS):
+        raise ValueError("unknown attribution block")
     y = np.array(values)
     X = forecast.exposures[seen]
     F = forecast.factor_covariance
@@ -50,3 +52,23 @@ def explain(forecast, returns):
                        "variances": {key: float(values[j]) for key, values in variances.items()},
                        "cross_terms": {key: float(values[j]) for key, values in cross.items()}}
             for j, i in enumerate(seen)}
+
+
+def _other_issuers(forecast, returns):
+    """Condition on all other issuers. Sum of covariances is the reconciliation adjustment."""
+    from .split import PIECES, split
+
+    codes = {"tail": "style", "line": "industry", "customer": "industry", "group": "industry"}
+    pieces = np.array([PIECES.index(codes.get(block, block)) for block in forecast.blocks])
+    y = np.array([np.nan if returns.get(s) is None else returns[s] for s in forecast.securities])
+    sigma = forecast.sigma()
+    parts = split(sigma, y, pieces, forecast.diagnostics.get("issuers"))
+    total = sigma.stock_var()
+    if not np.allclose(parts.value[parts.ok].sum(axis=1), y[parts.ok], atol=1e-12, rtol=1e-10):
+        raise ValueError("attribution does not reconcile")
+    return {forecast.securities[i]: {
+        "return": float(y[i]), "forecast_variance": float(total[i]),
+        "contributions": dict(zip(PIECES, parts.value[i].tolist())),
+        "variances": dict(zip(PIECES, parts.var[i].tolist())),
+        "cross_terms": {"all pairs": float(total[i] - parts.var[i].sum())},
+    } for i in np.flatnonzero(parts.ok)}

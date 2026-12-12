@@ -31,7 +31,12 @@ def _variance(forecast, positions, portfolio):
     indices = [positions[name] for name in portfolio]
     weights = np.array(list(portfolio.values()))
     beta = weights @ forecast.exposures[indices]
-    return float(beta @ forecast.factor_covariance @ beta + weights ** 2 @ forecast.specific_variance[indices])
+    total = beta @ forecast.factor_covariance @ beta + weights ** 2 @ forecast.specific_variance[indices]
+    if len(indices) > 1 and forecast.peer_blocks:
+        full = np.zeros(len(forecast.securities))
+        full[indices] = weights
+        return float(forecast.sigma().portfolio_var(full)[0])
+    return float(total)
 
 
 def _score(a, b, realized, rules, horizon):

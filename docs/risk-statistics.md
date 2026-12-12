@@ -1,6 +1,6 @@
 # Risk statistics
 
-Install the optional NumPy routines from a checkout with `python -m pip install '.[risk]'`. They operate on supplied arrays. No data feed, graph, agent, separate repository or hosted service is required. The conventional model below uses supplied numerical exposures. Use a held-out period to test whether map inputs improve your forecasts.
+Install the risk extra (NumPy, SciPy and pandas) from a checkout with `python -m pip install '.[risk]'`. They operate on supplied arrays. No data feed, graph, agent, separate repository or hosted service is required. Use a held-out period to test whether map inputs improve your forecasts.
 
 ## Estimate sample covariance
 
@@ -36,7 +36,83 @@ Invalid or missing returns, nonpositive variance and nonfinite inputs are exclud
 
 The Newey–West standard error uses the sequence of covered dates. Choose lags appropriate for the horizon and inspect gaps. With fewer than ten covered dates or too many lags the standard error is unavailable. A constant difference, as above, has zero standard error and no test statistic. Missing statistics are NaN. These checks establish numerical behavior on fixtures. Held-out evaluation on real data remains open.
 
-## Conventional covariance forecasts
+## Run the full model
+
+From a checkout, run `python docs/examples/risk/main.py`. The [offline example](examples/risk/main.py)
+builds a market with 62 listings, including two share classes of the same
+issuer, and supplies all the optional inputs. It prints the last two
+covariance forecasts and scores earlier forecasts against subsequent
+simulated returns.
+
+```python
+from stated.risk.model import MainModel
+from stated.risk.scorecard import summarize
+
+model = MainModel(market, closes, convention="total_simple_usd",
+                  mix=mix, events=events, schedule=schedule, options=options, deals=deals)
+for forecast in model.forecasts():
+    payload = forecast.export()
+scores = summarize(model.scorecard(score_from=60))
+```
+
+Each run starts fresh. Supply a [market panel](../stated/risk/universe.py)
+with increasing trading dates and one UTC closing timestamp per date.
+Columns correspond to stable security IDs. Give each column an issuer ID
+(shared by sister classes), ticker, industry, group and sector valid for the
+run. The model assumes those classifications are fixed. Avoid assigning
+today's classifications to an earlier universe. Membership, capitalization,
+fractional returns and each characteristic are arrays indexed by close and
+security. Returns end at that close. Use NaN for unknown returns, including
+late prices. Supply only inputs observable by that close. Stated cannot
+verify timestamps on bare arrays.
+
+The [default styles](../stated/risk/model.py) cover size, beta, residual
+volatility, momentum, reversal, liquidity, dividend yield, value, earnings
+yield, leverage, profitability and growth. Supply the raw measurements or
+select a subset with `styles=`. The model standardizes each across that
+day's members and estimates additional exposures beyond two standard
+deviations on either side. Learning requires 50 valid returns by default.
+
+Optional inputs can be omitted. The complete example shows the column names
+and units. Keep dates and security order aligned across all inputs.
+
+- `BusinessMix.from_store(store, market, closes, lines)` takes a mapping of
+  line names to unscaled member [exposures](../stated/exposures.py) of one
+  feature. Supply a complete allocation. The first eligible reading establishes
+  the mix. Each subsequent complete disclosure gets half the weight. Reports
+  retain the latest contributing member IDs. Alternatively pass a
+  [BusinessMix](../stated/risk/business.py) with dated vectors. The model
+  combines the company's classification with industries inferred from the
+  lines it sells. It also uses revenue overlap to estimate how closely
+  companies move together. Missing records leave the original classification.
+- Pair a realized release matrix with a [Schedule](../stated/risk/schedule.py).
+  For releases, `unit` is the security column, `row` is the reaction day
+  indexed from `trading_days()` and `late` marks an after-close release.
+  Include past releases for fitting. The built-in US calendar supports
+  forecasts from 2018 through 2028 with history from 2015. A notice's
+  `known` row is the first eligible close. The schedule uses prior release
+  patterns, dated notices and the absence of an expected notice. Realized
+  events enter learning only when observed.
+- [Options](../stated/risk/options.py) require the schedule. Supply a DataFrame
+  with trade and expiry panel rows (`tau`, `u_row`), inclusive `n_days`,
+  security `col` (use the security count for the index), quoted variances
+  `nu_fair` and `atm_total_var`, and `event_today`. The snapshot-to-close
+  variance `rv_first` must be known at that close. Full realized variance
+  `rv` and subsequent event count `events_after` train only after the window
+  matures. The index corresponds to the largest 500 members by capitalization.
+- [Pending acquisitions](../stated/risk/acquisitions.py) take dated terms
+  and a closing price matrix. Start each episode at the first eligible
+  panel row and end it at the first row where those terms no longer apply.
+  Use `episodes` to derive these from readings or supply episodes directly.
+
+The [research scorecard](../stated/risk/scorecard.py) includes individual
+stocks, benchmarks, share-class pairs, hedges, the joint return distribution
+and other portfolios. It uses non-overlapping 21-session windows, summing
+daily returns and skipping missing observations within a window. The
+[paired report](#paired-evaluation) uses its own matching rules and
+overlapping windows. Keep these evaluations separate.
+
+## Supply exposures directly
 
 The [engine](../stated/risk/engine.py) uses the preceding close's exposures
 when learning from a return. The [forecast interface](../stated/risk/forecast.py)
@@ -71,15 +147,15 @@ late feed. The last interval of an exiting security can still inform
 the model.
 
 Each versioned export includes UTC cutoff, horizon, security and factor
-ordering, settings and diagnostics. Compute covariance as
-`X @ F @ X.T + diag(d)` with exposures X, factor covariance F and
-specific variances d, in squared fractional return units. Both components
-must be finite. The factor covariance must be symmetric and positive
-semidefinite to absolute tolerance 1e-12. The specific variances must be
-nonnegative.
+ordering, settings and diagnostics. In `stated-factor-v2`, covariance is
+`X @ F @ X.T + D` in squared fractional return units. Begin D with the
+specific variances on the diagonal. For each `[rows, correlation]` in
+`peer_blocks`, use the correlation times the outer product of those
+stocks' specific standard deviations for the corresponding square block.
+Earlier files without peer blocks have diagonal D. Use
+`forecast.covariance()` to reconstruct the matrix in memory.
 
-The `stated-factor-v1` label identifies the common factor engine. For
-forecasts from a Panel, inspect `settings["components"]` in order to see
+For forecasts from a Panel, inspect `settings["components"]` in order to see
 how the inputs were constructed. Dated industry, style and revenue columns
 retain their exposure settings and definition IDs. Named relationships
 record the directed pairs and identity field. A schedule records the date
@@ -93,14 +169,16 @@ input versions and construction rules with the experiment in either
 case. Older exports used the label `stated-conventional-v1` even for
 expanded panels. The old label alone cannot identify a baseline.
 
-Default factor variances use 40- and 500-update half-lives. Specific
-variances use 60 and 500. Correlations use 250 with 20% shrinkage toward
-block averages and a 0.05 eigenvalue floor before renormalization. The
-posterior update accounts for variance absorbed by fitted factors.
-With fewer than 20 known peers, a new security starts at 2% daily
-volatility. Otherwise it starts from the median variance among known
-members. Log variances revert toward their long-run levels over the
-forecast path. These are initial settings for evaluation.
+Both interfaces default to [settings.main()](../stated/risk/settings.py).
+Factor variances use a 10-update fast half-life (five for the market),
+specific variances use 30, and correlations use 40 and 120. The model
+learns from large moves. With at least 100 sufficiently observed stocks
+and 250 updates, it can estimate up to 15 additional shared movements
+from up to 750 past sessions, with a 180-session half-life.
+To test a three-session response after earnings by size of the release
+move, pass `config=settings.main(ev_after=3, ev_after_cuts=(0.5, 2.0),
+ev_after_deals=False)`. This setting excludes pending deal targets from
+that adjustment. The default keeps that additional response off.
 
 ## Supply a conventional panel
 
@@ -170,8 +248,11 @@ The six numbers form a statistical decomposition. A contribution cannot
 establish what caused a stock to move.
 
 `variances` gives each block's prior variance. Add the separate
-`cross_terms` to recover the prior stock variance. Each pair contributes
-twice its covariance. Specific risk is independent in this model.
+`cross_terms` to recover the prior stock variance. For the full model and
+forecasts with peer correlations, attribution estimates each issuer's
+shared move using only other issuers' returns, leaving out its sister
+classes too. These forecasts report one aggregate covariance adjustment.
+The simple example reports twice the covariance for each pair.
 A missing return does not enter the fit and gets no attribution.
 The mapping must refer to the correct interval and convention. The
 function cannot check the dates of bare numbers.
@@ -215,7 +296,7 @@ folder = save("research.sqlite", conventional_panel, alternative_panel, rules,
               label="Add revenue shares", inputs={"sources": source_ids, "version": "trial-1"})
 ```
 
-Supply two Panels with identical trading closes, listings and returns. Include
+Supply two panels or two `MainModel` instances with identical trading closes, listings and returns. Include
 the input versions, definition IDs and selection rules in `inputs`. Pass
 `portfolios` for fixed books or `config` for shared engine settings.
 Stated writes a new folder beside the database under `research.sqlite.risk/`.
