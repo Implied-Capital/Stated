@@ -424,13 +424,25 @@ and losses. Its final law need not have the reference mean or volatility.
 Use `loss.calibrated` for the fit count and `loss.calibration_weight` for
 the mixture weight. Exported bin edges use exceedance probability, starting
 with the largest losses. No return forecast is an input or an output.
-
+The Risk view can switch the probability column among losses above 1%,
+2%, 3%, 5%, 10% and 20%. Python accepts any finite threshold.
 
 Treat extreme probabilities as experimental extrapolations. Even 252 overlapping
 21-day windows contain very few independent losses. The held-out checks include
 prior forecasts and use final observations. Quantile loss penalizes both overly
 wide and overly narrow thresholds. The Brier score averages squared probability
 errors for losses above 5%. Lower scores are better on the same sample.
+
+The excess ratio compares total losses beyond each forecast's 99% VaR to
+the sum of 0.01 × (ES − VaR). A ratio of two means twice the predicted
+excess loss. This checks frequency and severity together. Zero breaches
+give zero excess even when the forecast is accurate in expectation.
+Compare both models on all matched dates and again after selloffs.
+For each of five sessions through the forecast close, divide the timely
+equal-weight market loss by the preceding baseline forecast volatility
+of the full prior universe. Require all five estimates and a sum above
+1.5 × √5. A late return may count as an outcome but cannot define a selloff.
+The selloff cutoff labels an evaluation subset and never switches the model.
 
 ## Save a local comparison
 

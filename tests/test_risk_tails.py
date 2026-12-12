@@ -102,3 +102,38 @@ class PortfolioTests(unittest.TestCase):
                 p = np.array([x.probability(.02) for x in full])
                 self.assertGreater(p[market>1].mean(), 2 * p[market < -1].mean())
                 self.assertNotEqual(full[-1].tail(.99), base[-1].tail(.99))
+
+    def test_selloff_checks_use_past_market_and_future_book_on_matched_dates(self):
+        from stated.risk.scoring import compare, Evaluation
+        sessions, forecasts = [], []
+        for i, r in enumerate([0., -.01, -.01, -.01, -.01, -.01, -.08]):
+            close = f"2026-01-{i+1:02d}T21:00:00Z"
+            sessions.append(Session(close, ("A",), None, {"A": (r, close)}, {}))
+            for h in (1, 21):
+                forecasts.append(Forecast(close, h, ("A",), ("m",), ("market",), np.ones((1, 1)),
+                                          np.array([[.0001]]), np.zeros(1), {}, {}))
+        books = {"long": {"A": 1.}}
+        paths = portfolio_risk(forecasts, sessions, books)
+        law = paths["long"][1][5]
+        q, es = law.tail(.99)
+        exported = law.export()
+        for percent, p in exported["loss_probabilities"].items():
+            self.assertAlmostEqual(p, law.probability(int(percent)/100))
+
+        def checks():
+            result = compare(forecasts, forecasts, sessions, Evaluation("2026-01-04", "2026-01-07"),
+                             portfolios=books, tails={"baseline": paths, "candidate": paths})
+            json.dumps(result, allow_nan=False)
+            return result["1"]["portfolios"]["tails"][0]
+
+        row = checks()
+        self.assertEqual(row["paired"], 3)
+        self.assertEqual(row["stress"]["paired"], 1)
+        self.assertEqual(row["stress"]["breaches"], 1)
+        self.assertAlmostEqual(row["stress"]["excess_ratio"], (.08-q)/(.01*(es-q)))
+        # The outcome is available for scoring but was unknown for the stress signal.
+        sessions[3].returns["A"] = (-.01, sessions[4].close)
+        row = checks()
+        self.assertEqual(row["breaches"], 1)
+        self.assertEqual(row["stress"]["paired"], 0)
+        self.assertIsNone(row["stress"]["excess_ratio"])

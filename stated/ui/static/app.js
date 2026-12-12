@@ -862,19 +862,26 @@ function renderRisk() {
   note(f.cutoff + " · " + names.length + " securities · " + f.diagnostics.missing_or_late + " late or missing returns");
   if (data.portfolio_risk) {
     const rows = [];
+    const levels = Object.values(data.portfolio_risk.baseline).find(r => r?.loss_probabilities)?.loss_probabilities;
+    const threshold = levels && risk.threshold in levels ? risk.threshold : "5";
+    if (levels) select("Loss threshold (%)", Object.keys(levels), threshold, value => {
+      risk.threshold = value;
+      render();
+    });
     let calibrated = false;
     for (const [book, weights] of Object.entries(report.portfolios)) {
       for (const model of ["baseline", "candidate"]) {
         const r = data.portfolio_risk[model][book];
+        const probability = r?.loss_probabilities?.[threshold] ?? r?.above_5pct;
         if (r?.calibrated) calibrated = true;
         const name = el("span", { text: book, title: Object.entries(weights).map(([s, w]) => s + " " + pct(w)).join(", ") });
         rows.push([name, model, ...(r ? [fmt(r.variance), pct(r.scale), pct(r.var_es["95"][0]),
-          pct(r.var_es["99"][0]), pct(r.var_es["99"][1]), r.above_5pct < .000005 ? "<0.001%" : pct(r.above_5pct),
+          pct(r.var_es["99"][0]), pct(r.var_es["99"][1]), probability < .000005 ? "<0.001%" : pct(probability),
           r.fitted ? r.observations + (r.calibrated ? " / " + r.calibrated : "") : "Prior only"] : ["—", "—", "—", "—", "—", "—", "Unavailable"])]);
       }
     }
     node.append(el("h2", { text: "Portfolio losses · " + plural(Number(horizon), "trading day") }),
-      trialTable(["Portfolio", "Model", "Variance", "Reference σ", "95% VaR", "99% VaR", "99% ES", "P(loss > 5%)", "Fit / rank windows"], rows));
+      trialTable(["Portfolio", "Model", "Variance", "Reference σ", "95% VaR", "99% VaR", "99% ES", "P(loss > " + threshold + "%)", "Fit / rank windows"], rows));
     note("Experimental · 99% VaR is the loss threshold for the worst 1% of outcomes. Expected shortfall (ES) averages those losses.");
     note("Fixed weights, additive returns. Variance is the original covariance forecast in squared returns. " +
       "Reference σ adjusts for recent shocks. Prior only uses a symmetric t with 6 degrees of freedom." +
@@ -941,11 +948,20 @@ function renderRisk() {
           fmt(score.baseline.calibration_pooled) + " → " + fmt(score.candidate.calibration_pooled)];
       })));
     if (scores.portfolios?.tails) {
-      node.append(el("h2", { text: "Portfolio loss checks" }),
-        trialTable(["Portfolio", "Model", "Matched", "Prior only", "99% breaches", "Rate", "99% quantile loss", "5% Brier score"],
-          scores.portfolios.tails.map(r => [r.book, r.model, r.paired, r.prior, r.breaches,
-            r.paired ? pct(r.breaches / r.paired) : "—", fmt(r.pinball), fmt(r.brier)])));
+      const checks = stress => trialTable(
+        ["Portfolio", "Model", "Matched", "Prior only", "Calibrated", "99% breaches", "Rate", "Excess ratio", "Quantile loss", "5% Brier score"],
+        scores.portfolios.tails.map(row => {
+          const r = stress ? row.stress : row;
+          return [row.book, row.model, r.paired, r.prior, r.calibrated, r.breaches,
+            r.paired ? pct(r.breaches / r.paired) : "—", fmt(r.excess_ratio), fmt(r.pinball), fmt(r.brier)];
+        }));
+      node.append(el("h2", { text: "Portfolio loss checks" }), checks(false));
       note("Target breach rate 1%. Lower quantile loss and Brier score are better. The Brier score checks the chance of losing more than 5%.");
+      if (scores.portfolios.tails[0]?.stress) {
+        note("The excess ratio compares total losses beyond 99% VaR with the amount implied by ES. Above 1 means the model underestimated the excess.");
+        node.append(el("h2", { text: "After market selloffs" }), checks(true));
+        note("Same checks on closes when the past five market moves, scaled by their prior baseline volatility, sum to a loss above 1.5 × √5.");
+      }
       note("Few independent extreme losses can make comparisons unreliable, especially with overlapping 21-day returns.");
     }
   }

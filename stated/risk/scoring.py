@@ -51,24 +51,65 @@ def _score(a, b, realized, rules, horizon):
             "candidate_minus_baseline": clean(diebold_mariano(right, left, lags)), "lags": lags}
 
 
-def _tail_scores(tails, books, starts, horizon, returns):
+def _market_losses(sessions, closes):
+    """Timely equal-weight loss on the preceding membership, with at least 80% coverage."""
+    broad = np.full(len(sessions), np.nan)
+    for t in range(1, len(sessions)):
+        names = sessions[t-1].securities
+        observed = []
+        for name in names:
+            r, at = sessions[t].returns.get(name, (None, None))
+            if r is not None and _stamp(at)[1] == closes[t]:
+                if isinstance(r, bool) or not math.isfinite(r):
+                    raise ValueError(f"invalid return for {name}")
+                observed.append(r)
+        if observed and len(observed) >= .8 * len(names):
+            broad[t] = -np.mean(observed)
+    return broad
+
+
+def _selloffs(sessions, closes, baseline):
+    # Both models face exactly the same stress dates, known at the forecast close.
+    losses = _market_losses(sessions, closes)
+    shocks = np.full_like(losses, np.nan)
+    for i in np.flatnonzero(np.isfinite(losses)):
+        f = baseline.get((closes[i-1], 1))
+        if f is None or set(f.securities) != set(sessions[i-1].securities):
+            continue
+        pos = {s: j for j, s in enumerate(f.securities)}
+        v = _variance(f, pos, dict.fromkeys(pos, 1 / len(pos)))
+        if math.isfinite(v) and v > 0:
+            shocks[i] = losses[i] / math.sqrt(v)
+    return np.convolve(shocks, np.ones(5))[:len(shocks)] > 1.5 * math.sqrt(5)
+
+
+def _loss_checks(pairs):
+    hits = prior = calibrated = 0
+    pinball = brier = excess = expected = 0.
+    for forecast, loss in pairs:
+        q, es = forecast.tail(.99)
+        prior += not forecast.fitted
+        calibrated += bool(forecast.calibrated)
+        hits += loss > q
+        pinball += (.99 if loss > q else -.01) * (loss - q)
+        brier += (forecast.probability(.05) - (loss > .05)) ** 2
+        excess += max(0., loss - q)
+        expected += .01 * (es - q)
+    n = len(pairs)
+    return dict(paired=n, prior=prior, calibrated=calibrated, breaches=hits,
+                pinball=pinball/n if n else None, brier=brier/n if n else None,
+                excess_ratio=excess/expected if expected > 0 else None)
+
+
+def _tail_scores(tails, books, starts, horizon, returns, selloffs):
     rows = []
     for j, book in enumerate(books):
         paired = [(i, -float(r)) for i, r in zip(starts, returns[:, j])
                   if math.isfinite(r) and all(paths[book][horizon][i] is not None for paths in tails.values())]
         for model, paths in tails.items():
-            hits = prior = 0
-            pinball = brier = 0.
-            for i, loss in paired:
-                forecast = paths[book][horizon][i]
-                q, _ = forecast.tail(.99)
-                prior += not forecast.fitted
-                hits += loss > q
-                pinball += (.99 if loss > q else -.01) * (loss - q)
-                brier += (forecast.probability(.05) - (loss > .05)) ** 2
-            n = len(paired)
-            rows.append(dict(book=book, model=model, paired=n, prior=prior, breaches=hits,
-                             pinball=pinball/n if n else None, brier=brier/n if n else None))
+            pairs = [(paths[book][horizon][i], loss) for i, loss in paired]
+            stress = [pair for pair, (i, _) in zip(pairs, paired) if selloffs[i]]
+            rows.append(dict(book=book, model=model, **_loss_checks(pairs), stress=_loss_checks(stress)))
     return rows
 
 
@@ -93,6 +134,8 @@ def compare(baseline, candidate, sessions, rules: Evaluation, *, portfolios=None
             if not weights or any(not math.isfinite(w) or w == 0 for w in weights.values()):
                 raise ValueError(f"give finite nonzero position weights for {name}")
         families["portfolios"] = portfolios
+        if tails:
+            selloffs = _selloffs(sessions, closes, left)
     results = {"evaluation": asdict(rules), "portfolios": portfolios or {}}
     for horizon in (1, 21):
         starts = positions[:-horizon]
@@ -127,6 +170,6 @@ def compare(baseline, candidate, sessions, rules: Evaluation, *, portfolios=None
             scores[family] = _score(*sample, rules, horizon) | {"missing_forecasts": missing_forecasts,
                                                                "scheduled": len(starts), "universe": len(books)}
             if family == "portfolios" and tails:
-                scores[family]["tails"] = _tail_scores(tails, books, starts, horizon, sample[2])
+                scores[family]["tails"] = _tail_scores(tails, books, starts, horizon, sample[2], selloffs)
         results[str(horizon)] = scores
     return results

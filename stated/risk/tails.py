@@ -8,7 +8,7 @@ from scipy.optimize import minimize
 from scipy.special import digamma, gammaln, stdtr, stdtrit
 
 from ..table_features import _stamp
-from .scoring import _variance
+from .scoring import _market_losses, _variance
 from .tail_calibration import EDGES, calibrate, market_signals
 
 
@@ -43,9 +43,10 @@ class Loss:
             raise ValueError("expected positive bin masses summing to one")
 
     def export(self):
+        probabilities = {str(n): self.probability(n / 100) for n in (1, 2, 3, 5, 10, 20)}
         return asdict(self) | {"rank_edges": EDGES.tolist() if self.mass else [],
                                "var_es": {str(c): self.tail(c / 100) for c in (95, 99)},
-                               "above_5pct": self.probability(.05)}
+                               "above_5pct": probabilities["5"], "loss_probabilities": probabilities}
 
     def probability(self, threshold):
         """Probability of losing more than threshold."""
@@ -243,18 +244,7 @@ def portfolio_risk(forecasts, sessions, portfolios):
                 v = _variance(f, pos, weights)
                 if math.isfinite(v) and v > 0:
                     variances[book][i] = v
-    broad = np.full(len(sessions), np.nan)
-    for t in range(1, len(sessions)):
-        names = sessions[t-1].securities
-        observed = []
-        for name in names:
-            r, at = sessions[t].returns.get(name, (None, None))
-            if r is not None and _stamp(at)[1] == closes[t]:
-                if isinstance(r, bool) or not math.isfinite(r):
-                    raise ValueError(f"invalid return for {name}")
-                observed.append(r)
-        if observed and len(observed) >= .8 * len(names):
-            broad[t] = -np.mean(observed)
+    broad = _market_losses(sessions, closes)
     signals = market_signals(broad, [t.weekday() == 4 for t in closes])
     result = {}
     for book, weights in portfolios.items():
