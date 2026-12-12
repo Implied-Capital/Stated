@@ -233,3 +233,37 @@ augmented model. The two issuer splits show held-out mean squared error in
 that order. Open the reading date beside a listing to inspect the evidence
 in the current graph. Full precision stays in the CSVs. If the workspace
 has since changed, the linked record may differ or be unavailable.
+
+### Withhold issuer names from a single reading
+
+Use a separate, newly scheduled definition for the independent reading.
+Pass an alias list for **every** selected subject. The subject's full display
+name is masked automatically. Include short names, former names, ticker
+labels and distinctive products that could give it away. For example, with
+a separate test database containing the documents and two subjects:
+
+```python
+from stated.feature_runs import run_features
+from stated.harness import ClaudeCode
+
+aliases = {first_id: ["Sample Industries", "SAMP"], second_id: ["River Equipment", "RIVR"]}
+result = run_features(path, ["exposure_reread"], list(aliases), harness=ClaudeCode(),
+                      reading="single", redactions=aliases, forms=["10-K"], end="2025-12-31")
+```
+
+Stated masks whole names case-insensitively in the selected passages, hides
+the document title, renumbers the displayed offsets and withholds prior set
+allocations. A quote containing `[issuer]` is mapped back to the original
+text before checking the citation. A partial name token or ambiguous masked
+quote fails the check. The retry gets a generic failure message. Original
+records, stored citations and the local run report still identify the issuer.
+
+This is a control for name recognition. It cannot guarantee anonymity.
+Check the aliases, boilerplate, distinctive numbers, instructions and product
+descriptions in advance. Document selection happens before masking and can
+use the usual search and embedding providers. Only send cleared data to
+providers. For a controlled trial, use local excerpts, offline retrieval
+and a fresh harness request with tools disabled. Estimate one request for
+each new document and feature due, plus up to one answer retry. Provider
+charges or plan usage depend on the harness. Compare the new definition
+on the same names and dates with `reread`. Report missing and failed fits.

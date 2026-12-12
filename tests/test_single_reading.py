@@ -238,6 +238,42 @@ class SingleReadingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "single reading needs a harness"):
             run_features(self.path, ["business_mix"], [self.company], harness=Sessions(), reading="single")
 
+    def test_blind_reread_redacts_aliases_and_restores_utf8_citations(self):
+        source = "Résumé. VÍS booked €42. Vistra  Corp employed 4,870 people at year end."
+        self.document("Vistra Corp · issuer-number-45", source, "2024-03-02")
+        harness = Answers({"value": 4870, "quote": "Vistra Corp leaked from the first reply"},
+                          {"value": 4870, "quote": "[issuer] booked €42. [issuer] employed 4,870 people"})
+        result = run_features(self.path, ["employees"], [self.company], harness=harness,
+                              end="2024-03-31", reading="single", redactions={self.company: ["vís"]})
+        self.assertEqual(result.remaining, 0)
+        self.assertEqual(len(harness.prompts), 2)
+        for prompt in harness.prompts:
+            for secret in ("Vistra", "VÍS", "issuer-number-45", self.company, "first reply"):
+                self.assertNotIn(secret, prompt)
+            self.assertIn("[issuer] booked €42. [issuer] employed", prompt)
+        with RecordStore(self.path, read_only=True) as db:
+            reading, = db.feature_values("employees").values
+            citation, = reading["evidence"]
+            self.assertEqual(citation["quote"], "VÍS booked €42. Vistra  Corp employed 4,870 people")
+            self.assertEqual(citation["start_byte"], len("Résumé. ".encode()))
+            self.assertEqual(source.encode()[citation["start_byte"]:citation["end_byte"]].decode(), citation["quote"])
+
+    def test_masked_sets_cannot_use_a_partial_alias_or_uncovered_subject(self):
+        from stated.redactions import BlindReading
+        source = "Maker Co supplies 60 percent of power."
+        masked = BlindReading("Maker Co", [], [(200, 300, source)])
+        answer = masked.restore({"members": {"power": (.6, "[issuer] supplies 60 percent")}})
+        self.assertEqual(answer["members"]["power"][1], "Maker Co supplies 60 percent")
+        with self.assertRaisesRegex(ValueError, "cuts through"):
+            masked.restore({"value": .6, "quote": "suer] supplies 60 percent"})
+        duplicate = BlindReading("Maker Co", ["Alias"], [(0, 99, "Maker Co sales rose. Alias sales rose.")])
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            duplicate.restore({"value": 1, "quote": "[issuer] sales rose."})
+        with self.assertRaisesRegex(ValueError, "every subject"):
+            run_features(self.path, ["employees"], [self.company], harness=Answers(), reading="single", redactions={})
+        with self.assertRaisesRegex(ValueError, "tools off"):
+            run_features(self.path, ["employees"], [self.company], harness=Answers(), redactions={self.company: []})
+
 
 if __name__ == "__main__":
     unittest.main()
