@@ -862,21 +862,26 @@ function renderRisk() {
   note(f.cutoff + " · " + names.length + " securities · " + f.diagnostics.missing_or_late + " late or missing returns");
   if (data.portfolio_risk) {
     const rows = [];
+    let calibrated = false;
     for (const [book, weights] of Object.entries(report.portfolios)) {
       for (const model of ["baseline", "candidate"]) {
         const r = data.portfolio_risk[model][book];
+        if (r?.calibrated) calibrated = true;
         const name = el("span", { text: book, title: Object.entries(weights).map(([s, w]) => s + " " + pct(w)).join(", ") });
         rows.push([name, model, ...(r ? [fmt(r.variance), pct(r.scale), pct(r.var_es["95"][0]),
           pct(r.var_es["99"][0]), pct(r.var_es["99"][1]), r.above_5pct < .000005 ? "<0.001%" : pct(r.above_5pct),
-          r.fitted ? r.observations : "Prior only"] : ["—", "—", "—", "—", "—", "—", "Unavailable"])]);
+          r.fitted ? r.observations + (r.calibrated ? " / " + r.calibrated : "") : "Prior only"] : ["—", "—", "—", "—", "—", "—", "Unavailable"])]);
       }
     }
     node.append(el("h2", { text: "Portfolio losses · " + plural(Number(horizon), "trading day") }),
-      trialTable(["Portfolio", "Model", "Variance", "Tail model σ", "95% VaR", "99% VaR", "99% ES", "P(loss > 5%)", "Fit windows"], rows));
+      trialTable(["Portfolio", "Model", "Variance", "Reference σ", "95% VaR", "99% VaR", "99% ES", "P(loss > 5%)", "Fit / rank windows"], rows));
     note("Experimental · 99% VaR is the loss threshold for the worst 1% of outcomes. Expected shortfall (ES) averages those losses.");
     note("Fixed weights, additive returns. Variance is the original covariance forecast in squared returns. " +
-      "The skewed Student t adjusts volatility for recent shocks. Prior only uses a symmetric t with 6 degrees of freedom." +
+      "Reference σ adjusts for recent shocks. Prior only uses a symmetric t with 6 degrees of freedom." +
       (horizon === "21" ? " The fit windows overlap." : ""));
+    if (calibrated) {
+      note("The second count shows past forecasts used to calibrate tail probabilities after market and portfolio moves.");
+    }
   }
   if (a) {
     const variance = riskCovariance(f, a, a), vol = Math.sqrt(variance);

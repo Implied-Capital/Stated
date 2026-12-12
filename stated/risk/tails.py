@@ -9,6 +9,7 @@ from scipy.special import digamma, gammaln, stdtr, stdtrit
 
 from ..table_features import _stamp
 from .scoring import _variance
+from .tail_calibration import EDGES, calibrate, market_signals
 
 
 def _constants(df, skew):
@@ -20,7 +21,7 @@ def _constants(df, skew):
 
 @dataclass(frozen=True)
 class Loss:
-    """Zero-mean skew-t. Scale is its standard deviation, variance is the original forecast."""
+    """A skew-t reference law with optional conditional masses for its probability bins."""
 
     variance: float
     scale: float
@@ -28,14 +29,22 @@ class Loss:
     skew: float
     observations: int
     fitted: bool = True
+    mass: tuple = ()
+    calibrated: int = 0
+    calibration_weight: float = 0.
 
     def __post_init__(self):
         if (not all(map(math.isfinite, (self.variance, self.scale, self.df, self.skew)))
                 or min(self.variance, self.scale) <= 0 or self.df <= 2 or abs(self.skew) > .7):
             raise ValueError("invalid skew-t parameters")
 
+        if self.mass and (len(self.mass) != len(EDGES)-1 or not math.isclose(sum(self.mass), 1., rel_tol=1e-12)
+                          or min(self.mass) <= 0):
+            raise ValueError("expected positive bin masses summing to one")
+
     def export(self):
-        return asdict(self) | {"var_es": {str(c): self.tail(c / 100) for c in (95, 99)},
+        return asdict(self) | {"rank_edges": EDGES.tolist() if self.mass else [],
+                               "var_es": {str(c): self.tail(c / 100) for c in (95, 99)},
                                "above_5pct": self.probability(.05)}
 
     def probability(self, threshold):
@@ -46,19 +55,44 @@ class Loss:
         x = b * threshold / self.scale + a
         side = 1 + self.skew if x >= 0 else 1 - self.skew
         t = x / side * math.sqrt(self.df / (self.df - 2))
-        return float(side * stdtr(self.df, -t) if x >= 0 else 1 - side * stdtr(self.df, t))
+        p = float(side * stdtr(self.df, -t) if x >= 0 else 1 - side * stdtr(self.df, t))
+        if not self.mass:
+            return p
+        return float(np.interp(p, EDGES, [0., *np.cumsum(self.mass)[:-1], 1.]))
 
     def tail(self, confidence):
         """One-sided VaR and expected shortfall at a confidence of 90% or higher."""
         if not .9 <= confidence < 1:
             raise ValueError("give a confidence in [0.9, 1)")
-        df, side = self.df, 1 + self.skew
+        df = self.df
         log_c, a, b = _constants(df, self.skew)
-        mass = 1 - confidence
-        z = -stdtrit(df, mass / side) * math.sqrt((df - 2) / df)
-        # Integral of x times the unit-variance t density from z to infinity.
-        moment = math.exp(log_c) * (df - 2) / (df - 1) * (1 + z*z/(df - 2)) ** ((1-df)/2)
-        return float(self.scale * (side*z - a) / b), float(self.scale * (side**2 * moment/mass - a) / b)
+
+        def partial(p):
+            # Quantile and unnormalized upper first moment. On the left
+            # half use the complementary moment of the centered reference.
+            sign = 1 if p <= (1 + self.skew)/2 else -1
+            side = 1 + sign * self.skew
+            size = p if sign == 1 else 1-p
+            z = -stdtrit(df, size/side) * math.sqrt((df-2)/df)
+            moment = math.exp(log_c) * (df-2)/(df-1) * (1 + z*z/(df-2)) ** ((1-df)/2)
+            return self.scale * (sign*side*z-a)/b, self.scale * (side**2*moment-sign*a*size)/b
+
+        mass = 1-confidence
+        if not self.mass:
+            q, m = partial(mass)
+            return float(q), float(m/mass)
+        total = previous = cumulative = 0.
+        for i, weight in enumerate(self.mass):
+            density = weight/(EDGES[i+1]-EDGES[i])
+            stop = cumulative + weight >= mass
+            p = EDGES[i] + (mass-cumulative)/density if stop else EDGES[i+1]
+            q, m = partial(p)
+            total += density * (m-previous)
+            if stop:
+                return float(q), float(total/mass)
+            previous = m
+            cumulative += weight
+        raise ValueError("incomplete calibrated tail")
 
 
 def _adjustment(x, beta):
@@ -70,7 +104,7 @@ def _fit(x, y, horizon):
     # Overlapping observations carry about one window's weight per horizon.
     # Regularize toward the unadjusted forecast and a symmetric t with six df.
     # Estimate shape about the sample center. Otherwise a persistent drift
-    # can masquerade as asymmetry. Forecast no drift in either direction.
+    # can masquerade as asymmetry. The reference distribution has zero drift.
     y = y - y.mean()
     prior = np.zeros(x.shape[1] + 2)
     penalty = np.array([1., 5., 3.] + [12.] * (x.shape[1] - 1))
@@ -167,7 +201,7 @@ def _path(loss, features, vol, horizon):
                        2 + 4 * math.exp(params[0]), float(params[1]), n)
 
 
-def _book(returns, weights, variance):
+def _book(returns, weights, variance, signals=None):
     legs = returns * weights
     loss = -legs.sum(axis=1)
     market = -(returns @ np.abs(weights)) / np.abs(weights).sum()
@@ -176,7 +210,10 @@ def _book(returns, weights, variance):
     common = np.divide(loss**2 - (legs**2).sum(axis=1), gross**2, where=gross > 0, out=np.zeros_like(loss))
     vol = np.sqrt(variance)
     x = _features(loss, market, common, vol[:, 0])
-    return {h: list(_path(loss, x, vol[:, j], h)) for j, h in enumerate((1, 21))}
+    paths = {h: list(_path(loss, x, vol[:, j], h)) for j, h in enumerate((1, 21))}
+    if signals is None:
+        return paths
+    return {h: list(calibrate(base, loss, vol[:, 0], signals, h)) for h, base in paths.items()}
 
 
 def portfolio_risk(forecasts, sessions, portfolios):
@@ -206,6 +243,19 @@ def portfolio_risk(forecasts, sessions, portfolios):
                 v = _variance(f, pos, weights)
                 if math.isfinite(v) and v > 0:
                     variances[book][i] = v
+    broad = np.full(len(sessions), np.nan)
+    for t in range(1, len(sessions)):
+        names = sessions[t-1].securities
+        observed = []
+        for name in names:
+            r, at = sessions[t].returns.get(name, (None, None))
+            if r is not None and _stamp(at)[1] == closes[t]:
+                if isinstance(r, bool) or not math.isfinite(r):
+                    raise ValueError(f"invalid return for {name}")
+                observed.append(r)
+        if observed and len(observed) >= .8 * len(names):
+            broad[t] = -np.mean(observed)
+    signals = market_signals(broad, [t.weekday() == 4 for t in closes])
     result = {}
     for book, weights in portfolios.items():
         returns = np.full((len(sessions), len(weights)), np.nan)
@@ -217,5 +267,5 @@ def portfolio_risk(forecasts, sessions, portfolios):
                         if isinstance(r, bool) or not math.isfinite(r):
                             raise ValueError(f"invalid return for {name}")
                         returns[i, j] = r
-        result[book] = _book(returns, np.array(list(weights.values())), variances[book].reshape(-1, 2))
+        result[book] = _book(returns, np.array(list(weights.values())), variances[book].reshape(-1, 2), signals)
     return result

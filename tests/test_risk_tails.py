@@ -59,3 +59,46 @@ class PortfolioTests(unittest.TestCase):
             self.assertAlmostEqual(last.tail(.99)[0], full["spread"][h][378].tail(.99)[0])
         with self.assertRaises(ValueError):
             portfolio_risk(forecasts, sessions, {"bad": {"A": True}})
+
+    def test_calibrated_quantiles_and_es_across_probability_bins(self):
+        from stated.risk.tail_calibration import EDGES
+        # Strongly suppress losses so that the 90% quantile crosses the mode.
+        masses = np.diff(EDGES) * np.linspace(.05, 2., len(EDGES)-1)
+        base = Loss(.0001, .01, 5., -.7, 1200)
+        law = replace(base, mass=tuple(masses / masses.sum()))
+        for c in (.90, .95, .99, .999):
+            q, es = law.tail(c)
+            self.assertAlmostEqual(law.probability(q), 1-c)
+            # Integrate across every kink of the calibrated survival curve.
+            points = [q] + [base.tail(1-p)[0] for p in reversed(EDGES[1:4]) if base.tail(1-p)[0] > q]
+            points.append(np.inf)
+            excess = sum(quad(law.probability, a, b, epsabs=1e-12)[0] for a, b in zip(points, points[1:]))
+            self.assertAlmostEqual(q + excess/(1-c), es, places=8)
+            identity = replace(base, mass=tuple(np.diff(EDGES)))
+            np.testing.assert_allclose(identity.tail(c), base.tail(c))
+        with self.assertRaises(ValueError):
+            replace(law, mass=(1.,))
+
+    def test_conditional_calibration_uses_only_matured_forecasts(self):
+        from stated.risk.tail_calibration import calibrate, market_signals
+        rng = np.random.default_rng(3)
+        market = rng.normal(size=1800)
+        loss = rng.standard_t(6, len(market)) * .008
+        loss[1:] += .006 * market[:-1]
+        daily = np.full(len(loss), .01)
+        signals = market_signals(market, np.arange(len(loss)) % 5 == 0)
+        for h in (1, 21):
+            base = [Loss(.0001*h, .01*np.sqrt(h), 6., 0., 500)] * len(loss)
+            full = list(calibrate(base, loss, daily, signals, h))
+            # At t=504 only the one-day path has 504 completed observations.
+            self.assertEqual(full[504].calibrated, 504 if h == 1 else 0)
+            self.assertEqual(full[630].calibrated, 631-h)
+            original = loss.copy()
+            original[1270:] = 1e4
+            changed = list(calibrate(base, original, daily, signals, h))
+            self.assertEqual(full[:1270], changed[:1270])
+            if h == 1:
+                self.assertGreater(full[-1].calibration_weight, .5)
+                p = np.array([x.probability(.02) for x in full])
+                self.assertGreater(p[market>1].mean(), 2 * p[market < -1].mean())
+                self.assertNotEqual(full[-1].tail(.99), base[-1].tail(.99))

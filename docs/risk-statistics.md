@@ -390,7 +390,7 @@ base used for the weights. Expected shortfall averages the worst 1%.
 Shorts retain their signs. Missing positions or invalid variance give no estimate.
 
 Each horizon uses its own covariance forecast, including peer correlations.
-`variance` retains that portfolio variance. `scale` is the adjusted standard
+`variance` retains that portfolio variance. `scale` is the reference standard
 deviation of a zero-mean [skewed Student t](https://users.ssc.wisc.edu/~behansen/papers/ier_94.pdf).
 The fit uses past portfolio losses divided by their preceding forecast volatility.
 Recent volatility surprises, selloffs in the holdings and how much positions
@@ -403,6 +403,28 @@ The 21-day fit downweights overlap and adjusts for persistent scale errors
 with a 504-session half-life. Before 252 usable windows or without variation,
 the prior alone applies (symmetric t, six degrees of freedom). The short
 simulated comparison uses this prior throughout.
+
+After 504 usable *fitted forecasts* have matured, learn where subsequent
+losses fell in those forecasts. Each probability rank uses the law issued
+at its original close. A regularized multinomial model adjusts the odds of
+large gains and losses using signed portfolio shocks, equal-weight market
+moves, recent shock sizes and, for one day, Friday closes. Market moves
+require timely returns for at least 80% of the prior universe. A missing
+market signal receives a neutral value. Refit every 126 closes, discounting
+21-day overlap as in the reference fit.
+
+Every 21 closes, weight the correction by its past predictive performance.
+Use the [censored log score](https://doi.org/10.1016/j.jeconom.2011.04.001)
+with the middle 80% grouped together, a 756-session half-life and a
+Beta(1.5, 2.5) prior on the weight. Only outcomes already realized enter
+this step. The same convex mixture determines all thresholds, VaR and ES.
+ES integrates the skew-t within each probability interval, including
+fractional intervals. The correction can move probability between gains
+and losses. Its final law need not have the reference mean or volatility.
+Use `loss.calibrated` for the fit count and `loss.calibration_weight` for
+the mixture weight. Exported bin edges use exceedance probability, starting
+with the largest losses. No return forecast is an input or an output.
+
 
 Treat extreme probabilities as experimental extrapolations. Even 252 overlapping
 21-day windows contain very few independent losses. The held-out checks include
