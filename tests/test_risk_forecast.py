@@ -170,3 +170,32 @@ class ForecastTests(unittest.TestCase):
                                np.log(variance) + realized ** 2 / variance)
         with self.assertRaisesRegex(ValueError, "convention"):
             compare([a], [replace(a, diagnostics={"convention": "excess"})], self.sessions, rules)
+
+    def test_paired_files_keep_outcomes_separate_from_prior_forecasts(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from stated.risk.panel import Panel
+        from stated.risk.reports import save
+        from stated.risk.scoring import Evaluation
+        from stated.ui.risk import reports
+        first = Panel(self.factors, self.blocks, tuple(self.sessions[:4]))
+        rules = Evaluation("2025-01-01", "2025-01-04")
+        with TemporaryDirectory() as directory:
+            db = Path(directory) / "research.sqlite"
+            db.touch()
+            options = dict(label="Synthetic", inputs={"seed": 28})
+            folder = save(db, first, first, rules, **options)
+            self.assertEqual(reports(db)[0]["id"], folder.name)
+            self.assertEqual(json.loads((folder / "plan.json").read_bytes())["inputs"], {"seed": 28})
+            daily = reports(db, folder.name, rules.first_close, "1")
+            self.assertEqual(daily["candidate"], json.loads(json.dumps(next(first.forecasts()).export())))
+            self.assertEqual(daily["moves"]["outcome"], self.sessions[1].close)
+            self.assertAlmostEqual(daily["moves"]["attribution"]["S2"]["return"],
+                                   self.sessions[1].returns["S2"][0])
+            self.assertNotIn("moves", reports(db, folder.name, rules.last_outcome, "1"))
+            self.assertNotIn("moves", reports(db, folder.name, rules.first_close, "21"))
+            changed = replace(first, sessions=(*first.sessions[:-1], replace(first.sessions[-1], returns={})))
+            with self.assertRaisesRegex(ValueError, "identical outcomes"):
+                save(db, first, changed, rules, **options)
+            self.assertEqual(list(folder.parent.iterdir()), [folder])
+            self.assertEqual(db.read_bytes(), b"")

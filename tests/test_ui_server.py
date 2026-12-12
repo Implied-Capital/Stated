@@ -53,6 +53,27 @@ class ServerTests(unittest.TestCase):
                          (400, {"error": "this app was started without an agent to answer questions"}))
         self.assertEqual(self.call("PUT", "/api/threads", {"question": "Why?"})[0], 501)
 
+    def test_risk_reports_require_a_local_run_and_valid_forecast_selection(self):
+        api = "/api/risk"
+        self.assertEqual(self.call("GET", api), (200, []))
+        root = self.db_path.with_name(self.db_path.name + ".risk")
+        self.assertFalse(root.exists())
+        identity = "a" * 32
+        folder = root / identity
+        folder.mkdir(parents=True)
+        summary = {"id": identity, "created": "today", "dates": ["2025-01-06"]}
+        (folder / "summary.json").write_text(json.dumps(summary))
+        (folder / "2025-01-06-21.json").write_text("{}")
+        (folder / "2025-01-06-1.json").symlink_to(folder / "summary.json")
+        (root / ("b" * 32)).symlink_to(folder, target_is_directory=True)
+        self.assertEqual(self.call("GET", api), (200, [summary]))
+        trial = api + "?trial=" + identity + "&date=2025-01-06&horizon="
+        self.assertEqual(self.call("GET", trial + "21"), (200, {}))
+        self.assertEqual(self.call("GET", trial + "1")[0], 404)
+        self.assertEqual(self.call("GET", trial + "3")[0], 400)
+        self.assertEqual(self.call("GET", api + "?trial=..%2F")[0], 400)
+        self.assertEqual(self.call("GET", api + "?trial=" + "b" * 32)[0], 404)
+
     def test_factor_view_reads_only_local_trial_files(self):
         api = "/api/factors"
         root = self.db_path.with_name(self.db_path.name + ".factors")

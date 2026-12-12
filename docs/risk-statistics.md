@@ -191,3 +191,23 @@ Newey–West standard error uses at least horizon minus one lags on the sequence
 of days with matches. It is unavailable for fewer than ten days or as many
 lags as observations. Check coverage and dispersion before interpreting a
 difference, especially for sparse families and overlapping outcomes.
+
+## Save a local comparison
+
+```python
+from stated.risk.reports import save
+folder = save("research.sqlite", conventional_panel, alternative_panel, rules,
+              label="Add revenue shares", inputs={"sources": source_ids, "version": "trial-1"})
+```
+
+Supply two Panels with identical trading closes, listings and returns. Include
+the input versions, definition IDs and selection rules in `inputs`. Pass
+`portfolios` for fixed books or `config` for shared engine settings.
+Stated writes a new folder beside the database under `research.sqlite.risk/`.
+Each pair of forecasts is written before any scoring. The settings go into
+`plan.json`, scores into `summary.json` and subsequent daily outcomes into
+separate files ending in `-moves.json`. The last forecast has no outcome.
+A failed comparison leaves no partial report. This is a local batch replay.
+The timestamps record when the run was saved and cannot establish that a
+historical experiment was preregistered. Keep the entire folder private when
+the inputs or derived results have sharing restrictions.
