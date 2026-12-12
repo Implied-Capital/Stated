@@ -315,3 +315,25 @@ These are scheduled windows, even when an announcement ultimately moves.
 This estimate can double-count variance already absorbed by the base model.
 It pools different companies and events and ignores differences in their
 scale. Use it as an experimental comparison. No model predicts the results.
+
+## Unnamed shared risk
+
+```python
+from stated.risk.residuals import unnamed
+extended = unnamed(baseline, window=30)
+```
+
+For each completed interval, regress the timely returns on the preceding
+close's loadings. Remove those fitted moves. Take the leading principal
+direction of the trailing, time-centered residuals on securities with the
+entire window observed. Scale it to unit root mean square and orient it to
+agree with the previous direction on common securities. The forecast engine
+estimates its variance alongside other factors. No loading is assigned until
+the window is complete, when too few stocks qualify or when no distinct
+direction exists. Missing exposures have diagnostics. Apply this before a
+scheduled results overlay.
+
+This is a shared movement with no economic label. Own risk is still the
+diagonal variance left to each security. Successive directions may represent
+different movements, especially when two principal components are close.
+Sign alignment cannot make their economic meaning stable.
