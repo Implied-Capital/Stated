@@ -4,12 +4,15 @@ from collections import defaultdict
 from copy import copy
 from datetime import datetime
 from itertools import groupby
+from zoneinfo import ZoneInfo
 import math
 import re
 
 from .features import _latest
 
 KEY = "acquisition_filings"
+FORMS = {"425", "DEFA14A", "SC TO-C", "SC14D9C", "SC TO-T", "SC 14D9",
+         "PREM14A", "DEFM14A", "PREM14C", "DEFM14C", "SC 13E3"}
 EVENTS = ("agreement", "offer", "change", "ended", "completed", "none")
 INSTRUCTIONS = (
     "Classify the reporting company's selected 8-K passages on the day all inputs became public. "
@@ -73,6 +76,21 @@ def _terms(row, quote):
             raise ValueError(f"{field} missing from the cited terms")
 
 
+def available(row, latest_report):
+    """An announcement selected by a later SEC filing cannot be used before that filing."""
+    if "trigger" not in row:
+        return latest_report
+    trigger = row["trigger"]
+    if (not isinstance(trigger, dict) or set(trigger) != {"form", "accession", "published"}
+            or trigger["form"] not in FORMS or not re.fullmatch(r"\d{10}-\d{2}-\d{6}", trigger["accession"])
+            or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", trigger["published"])):
+        raise ValueError("invalid announcement trigger")
+    day = datetime.fromisoformat(trigger["published"]).astimezone(ZoneInfo("America/New_York"))
+    if row["key"] != f"{row['cik']}_{day:%Y%m%d}":
+        raise ValueError("wrong announcement day")
+    return max(latest_report, trigger["published"])
+
+
 def _reading(store, row):
     cik, event, role = row["cik"], row["event"], row["role"]
     if event not in EVENTS or role not in ("target", "acquirer", "none") or type(row["choice"]) is not bool:
@@ -93,7 +111,8 @@ def _reading(store, row):
     first, last = (s.attributes["published"] for s in (sources[0], sources[-1]))
     if first != row["first_published"] or not last.endswith("Z"):
         raise ValueError("wrong acquisition publication time")
-    day = datetime.fromisoformat(last).date().isoformat()
+    accepted = available(row, last)
+    day = datetime.fromisoformat(accepted).date().isoformat()
     dated = copy(store)
     dated.as_of = day
     docs = {s.id: dated.read_source_text(s.id) for s in sources}
@@ -120,7 +139,9 @@ def _reading(store, row):
     citations = [{"source_id": sid, "start_byte": len(docs[sid][:a].encode()), "end_byte": len(docs[sid][:b].encode())}
                  for sid, a, b in dict.fromkeys(spans)]
     data = {k: row[k] for k in ("key", "event", "role", "cik", "reader", "first_published")}
-    data.update(accepted=last, documents=list(docs))
+    data.update(accepted=accepted, documents=list(docs))
+    if "trigger" in row:
+        data["trigger"] = row["trigger"]
     if event != "none":
         for k in ("acquirer", "target", "other", "expected_close", "close_by"):
             value = row.get(k)

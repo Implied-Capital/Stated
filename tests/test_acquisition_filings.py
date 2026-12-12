@@ -101,6 +101,28 @@ class FilingTests(unittest.TestCase):
             self.assertEqual(event.cash_per_share, 52)
             self.assertEqual(db.read(event.record_id).attributes["value"], "agreement")
 
+    def test_later_form_controls_visibility_and_intraday_availability(self):
+        trigger = dict(form="425", accession="0000000001-26-000001", published="2026-01-03T01:00:00Z")
+        with self.assertRaisesRegex(ValueError, "announcement day"):
+            self.publish(self.row | dict(trigger=trigger))
+        self.publish(self.row | dict(trigger=trigger, key="0000000001_20260102"))
+        with RecordStore(self.path, read_only=True, as_of="2026-01-02") as db:
+            self.assertFalse(db.feature_values(KEY).values)
+        with RecordStore(self.path, read_only=True) as db:
+            value, = db.feature_values(KEY).values
+            event, = db.read(value["id"]).attributes["events"]
+            self.assertEqual(event["trigger"], trigger)
+            self.assertEqual(event["accepted"], trigger["published"])
+            row, = db.feature_table([KEY], start="2026-01-03", end="2026-01-03").rows
+            self.assertEqual(row[-1], trigger["published"])
+            try:
+                from stated.risk.acquisitions import readings
+            except ModuleNotFoundError as error:
+                if error.name not in ("pandas", "numpy", "scipy"):
+                    raise
+            else:
+                self.assertEqual(readings(db).accepted.iloc[0].isoformat(), "2026-01-02T20:00:00-05:00")
+
     def test_invalid_input_never_reaches_base(self):
         for change in [dict(quote_terms="The buyer offered $52.00."), dict(cash_per_share=45),
                        dict(first_published="2025-12-01T00:00:00Z"), dict(event="rumor"),
