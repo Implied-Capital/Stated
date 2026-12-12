@@ -1,10 +1,14 @@
+import csv
+import json
 from pathlib import Path
 import runpy
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from stated import RecordStore
+from stated.answers import check_answer
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "docs" / "examples"
@@ -40,3 +44,42 @@ class ExampleTests(unittest.TestCase):
             self.example["replay"](self.folder)
         with RecordStore(self.folder / "research.sqlite", read_only=True) as db:
             self.assertEqual(db.feature_values("employees").values, ())
+
+    def test_historical_panel_and_checked_ask(self):
+        scripts = EXAMPLES / "feature-run"
+        with patch.object(sys, "path", [str(scripts), *sys.path]):
+            advanced = runpy.run_path(str(scripts / "advanced.py"))
+        folder = self.folder / "panel"
+        answer = advanced["main"](folder)
+        with self.assertRaises(FileExistsError):
+            advanced["main"](folder)
+        with (folder / "coverage.csv").open(encoding="utf-8") as report:
+            coverage = list(csv.DictReader(report))
+        self.assertEqual([int(row["eligible"]) for row in coverage], [2, 2, 3, 3, 3, 3, 3, 2, 2])
+        self.assertEqual([int(row["missing"]) for row in coverage], [1, 1, 1, 1, 0, 0, 0, 0, 0])
+        self.assertEqual(coverage[3]["max_days_since_headcount_check"], "2")
+        self.assertTrue(all(row["precise_times"] == row["covered"] for row in coverage))
+        with (folder / "panel.csv").open(encoding="utf-8") as data:
+            rows = {(row["date"], row["security_id"]): row for row in csv.DictReader(data)}
+        self.assertEqual(len(rows), 23)
+        self.assertNotIn(("2024-07-01", "B"), rows)
+        self.assertNotIn(("2026-01-02", "H"), rows)
+        self.assertEqual(rows["2024-10-01", "H"]["hours_per_person"], "")
+        self.assertEqual(float(rows["2025-04-01", "H"]["hours_per_person"]), 0)
+        larch = rows["2025-04-01", "L"]
+        self.assertEqual(larch["hours_per_person_available"], "2025-03-31T16:00:00Z")
+        self.assertEqual(float(rows["2026-04-01", "L"]["hours_per_person"]), 12)
+        self.assertEqual(json.loads((folder / "answer.json").read_bytes()), answer)
+        self.assertEqual({item.get("quote") for item in answer["sources"]},
+                         {None, "issuer-1,2024,1450", "At year end, Larch Mills employed 145 people."})
+        part, = answer["blocks"][0]["rows"][0]["parts"]
+        self.assertEqual(part["value"], 10)
+        self.assertEqual(part["record"], answer["sources"][-1]["record"])
+        path = folder / "research.sqlite"
+        with RecordStore(path, read_only=True) as db:
+            later = db.feature_values("hours_per_person", entity_id=larch["subject_id"]).values[-1]
+        with RecordStore(path, as_of="2025-04-01", read_only=True) as db:
+            draft = {"title": "Training", "body": "See [1].", "sources": [{"record": later["id"]}]}
+            self.assertFalse(check_answer(db, draft).ok)
+            draft["sources"] = [{"record": answer["sources"][0]["record"], "quote": "A fabricated sentence."}]
+            self.assertFalse(check_answer(db, draft).ok)
