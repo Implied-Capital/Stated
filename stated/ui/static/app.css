@@ -23,6 +23,10 @@ button { cursor: pointer; background: #FFFFFF; border: 1px solid var(--ink); pad
 .map input { padding: 0 10px; height: 36px; border: 1px solid var(--line); box-sizing: border-box; }
 .map input[type=search] { flex: 1; }
 .map form button { background: var(--ink); color: white; }
+.map .examples button.link { display: grid; grid-template-columns: 2fr 3fr auto; align-items: baseline; gap: 12px; width: 100%; padding: 14px 0; border-top: 1px solid var(--line); text-decoration: none; }
+.map .examples strong { font-size: 14px; font-weight: 600; }
+.map .examples time { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--mute); }
+.map .examples button:is(:hover, :focus-visible) strong { text-decoration: underline; }
 .map .claim { border-top: 1px solid var(--line); padding-top: 12px; }
 .map .claim-line { flex-wrap: wrap; gap: 4px 16px; }
 .map .claim > p { margin-top: 5px; font-size: 14px; }

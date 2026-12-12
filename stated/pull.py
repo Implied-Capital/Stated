@@ -25,10 +25,11 @@ from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 import zlib
 
+from ._version import USER_AGENT
 from .layers import LayerAttachment, apply_changes
 
 BASE = "https://data.statedlabs.com/base/"  # Where the base layer's versions are listed.
-_AGENT = {"User-Agent": "Stated/0.0.1"}
+_AGENT = {"User-Agent": USER_AGENT}
 
 
 @dataclass(frozen=True)

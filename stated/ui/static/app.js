@@ -345,6 +345,7 @@ function mapClaim(item, company) {
   const units = item.kind === "business_mix" || item.units === "share of revenue" ? "fraction" : item.units;
   const deal = item.kind === "acquisition_target";
   const amount = item.value === null ? "Quantity unknown" : shown(item.value, units);
+  if (disclosure.approximate && item.value !== null) amount.prepend("About ");
   const value = deal ? disclosure.status || "Status unknown" : amount;
   const kind = deal && incoming ? "buyer" : item.kind === "business_mix" ? "estimated share" : item.kind.replaceAll("_", " ");
   const line = el("div", { class: "claim-line" }, [link, value,
@@ -370,16 +371,34 @@ function renderMap() {
     if (cutoff.validity.valid) loadMap(search.value.trim(), cutoff.value, search.value.trim() === query ? history : []);
   };
   node.append(form);
-  if (history.length) node.append(mapButton(history.length > 1 ? "Back to company" : "Back to results",
-    () => loadMap(query, date, history.slice(0, -1))));
+  if (history.length > 1) node.append(mapButton("Back to company", () => loadMap(query, date, history.slice(0, -1))));
+  else if (history.length && query) node.append(mapButton("Back to results", () => loadMap(query, date, [])));
+  else if (history.length) node.append(mapButton("Back to examples · " + mapState.examplesDate,
+    () => loadMap("", mapState.examplesDate, [])));
   const note = (text) => node.append(el("p", { class: "muted", text }));
   if (!result) note("Reading the map…");
   else if (result.error) note(result.error);
   else {
     if (result.matches) {
       node.append(el("h1", { text: "Company map" }));
-      if (!query) note("Search for a company to see its business lines and counterparties on the selected date.");
-      else if (!result.matches.length) note("No matching company at this date.");
+      if (!query) {
+        note("Search for a company to see its business lines and counterparties on the selected date.");
+        if (result.examples?.length) {
+          node.append(el("h2", { text: "Explore a filing" }));
+          note("Choose an example to open its date. Expand Evidence and reading to check the original passage.");
+          const list = el("div", { class: "examples" });
+          for (const sample of result.examples) {
+            const button = mapButton("", () => {
+              mapState.examplesDate = date;
+              loadMap("", sample.date, [sample.id]);
+            });
+            button.append(el("strong", { text: sample.name }), el("span", { text: sample.topic }),
+                          el("time", { datetime: sample.date, text: sample.date }));
+            list.append(button);
+          }
+          node.append(list);
+        }
+      } else if (!result.matches.length) note("No matching company at this date.");
       for (const match of result.matches) {
         const label = [match.name, match.cik, match.ticker && `${match.ticker} on ${match.filed.slice(0, 10)}`];
         node.append(mapButton(label.filter(Boolean).join(" · "), () => loadMap(query, date, [match.id])));

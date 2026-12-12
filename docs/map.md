@@ -2,6 +2,8 @@
 
 Open **Map** in `stated ui` to read the relationships in the [base](base-layer.md) alongside your own. Run `stated pull` in an older folder to get the published readings. Use `stated demo` for a small offline example.
 
+With the search box empty, choose a filing under **Explore a filing**. Each shortcut opens the company on the date shown. Only examples in your folder dated on or before **As of** appear. **Back to examples** returns to the date you started from.
+
 Search by company name, CIK or ticker. Tickers are labels on the latest visible filing carrying them. They can be missing or shared by multiple companies. Match the issuer by CIK. Follow a counterparty to see the reverse relationship at the same cutoff. Expand a claim to see its passage, publication time and original link where available. A catalog may have only the saved quotation. Browsing does not fetch the full document. Full feature history opens Features across all dates.
 
 The selected date limits the evidence shown. A reading can be older than that date, and a missing relationship does not establish its absence. In the demo the last cited status for Qorvo is June 12, 2026. The example omits the homepage's 75/25 business split. The stored risk run and published business mix give different allocations, and the filing describes products without disclosing that breakdown.

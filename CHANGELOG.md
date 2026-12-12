@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (unreleased)
+
+- Added dated examples to Map for Skyworks, Cirrus Logic, NVIDIA and Microsoft. Customer percentages retain the filing’s approximation qualifier.
 
 - Expanded the base with nine dated readings from six more companies, including unnamed customers and three deals followed through closing or termination.
 - Added daily growth and business mix updates to the base, including support for readings published after the day’s filings.

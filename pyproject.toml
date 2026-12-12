@@ -1,10 +1,11 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "stated"
-version = "0.0.1"
+version = "0.1.0"
+license = "MIT"
 description = "A local point-in-time map of companies, filings and dated features for systematic research"
 readme = "README.md"
 requires-python = ">=3.12"
