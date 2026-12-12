@@ -103,9 +103,13 @@ class PathLibrary:
         data = [m*m, _energy(sectors, m), _energy(factors, m)]
         rng = np.random.default_rng(seed)
         scenarios, parameters = [], []
-        for _ in range(16):
-            # A common block weight across all series preserves simultaneous stress.
-            weights = np.repeat(rng.exponential(size=(len(m)+251)//252), 252)[:len(m)]
+        # Stratify the exponential weights of each historical block across
+        # draws. A rare crisis block should not disappear by chance from a
+        # small integration sample. Share the draws across all risk sources.
+        draws, blocks = 64, (len(m)+251)//252
+        u = (np.arange(draws)[:, None] + rng.random((draws, blocks))) / draws
+        for row in rng.permuted(u, axis=0):
+            weights = np.repeat(-np.log1p(-row), 252)[:len(m)]
             weights /= weights.sum()
             probability = weights[252:-20] / weights[252:-20].sum()
             totals, draw = [], []
@@ -114,7 +118,7 @@ class PathLibrary:
                 draw.append(params)
                 z = m/np.sqrt(v) if j == 0 else energy/v
                 totals.append(_paths(z, params, j == 0))
-            scenarios.append(np.array([probability/16, *totals]))
+            scenarios.append(np.array([probability/draws, *totals]))
             parameters.append(draw)
         weight, loss, industry, style = np.hstack(scenarios)
         loss -= weight @ loss

@@ -115,9 +115,11 @@ All loss thresholds and outputs are fractions of capital.
 1. Filter the market with asymmetric GARCH. Project industry and style
    series off the market, then estimate a separate symmetric variance
    recursion for each group's average standardized residual energy.
-   Fit the three filters 16 times with shared random weights on 252-day
-   blocks. This Bayesian bootstrap propagates uncertainty in the shock
-   samples and volatility coefficients. It leaves the factor exposures,
+   Fit the three filters 64 times with shared random weights on 252-day
+   blocks. Stratify each block's weights across draws to reduce sampling
+   error in the contribution of rare shocks. This Bayesian bootstrap
+   propagates uncertainty in the shock samples and volatility
+   coefficients. It leaves the factor exposures,
    option regression coefficients and functional forms fixed within a
    forecast.
 2. Replay consecutive 21-day blocks of the filtered innovations in each
