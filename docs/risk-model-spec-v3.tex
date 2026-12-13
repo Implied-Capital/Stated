@@ -20,15 +20,15 @@
 
 \title{US Equity Risk Model: Technical Specification}
 \author{Stated Labs}
-\date{Version 3 \quad 12 December 2026}
+\date{Version 3.1 \quad 12 December 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-This document specifies a covariance forecast for the stocks in the Russell 1000 index and an experimental distribution of the loss on a fixed portfolio at horizons of one and 21 trading days. The model is a cross-sectional factor model with a market factor, 42 industry factors and 12 style factors. To that structure it adds a sensitivity to its own industry that is estimated for each stock, a variance component for scheduled earnings announcements, correlations between the stock-specific returns of related companies, an adjustment toward option-implied variance, and a separate treatment of companies that have agreed to be acquired. Its inputs are daily returns, accounting data, the prices of listed options, and two sets of facts that a language model extracts from regulatory filings: each company's revenue by business line, and the terms of announced acquisitions. For each covariance component the document gives the definition, the estimation method, the parameter values, and the out-of-sample evidence for including it. In the test period, January 2023 to November 2026, which was not used to set any parameter, the model's Gaussian likelihood loss per stock is lower by 0.141 at one day and by 0.136 at 21 days than that of a baseline factor model with the same factors, the same estimator and an earnings-announcement calendar. A separate test shows that option-implied variance forecasts a stock's realized variance better than the model does, and that combining the two is no better than the option-implied variance alone.
+This document specifies a covariance forecast for the stocks in the Russell 1000 index and an experimental distribution of the loss on a fixed portfolio at horizons of one and 21 trading days. The model is a cross-sectional factor model with a market factor, 42 industry factors and 12 style factors. To that structure it adds a sensitivity to its own industry that is estimated for each stock, a variance component for scheduled earnings announcements, correlations between the stock-specific returns of related companies, an adjustment toward option-implied variance, and a separate treatment of companies that have agreed to be acquired. Its inputs are daily returns, accounting data, the prices of listed options, and two sets of facts that a language model extracts from regulatory filings: each company's revenue by business line, and the terms of announced acquisitions. The original covariance study supplied the actual future earnings dates to both the full model and the baseline. Under that assumption, from January 2023 to November 2026 the full model reduced Gaussian likelihood loss per stock by 0.141 at one day and 0.136 at 21 days relative to the baseline. A subsequent study estimates the next release date from reporting history, dated notices and option prices. Its comparison with the actual-date forecast covers the tuning period only. In a separate comparison of realized variance forecasts, the model added no detectable improvement to a regression on option-implied variance.
 
-The portfolio distribution combines a skewed Student density, a projection of market variance after declines and a calibration of probabilities from completed forecasts. On US long portfolios the one-day 99\% value at risk was exceeded 0.86\% of the time. At 21 days the calibrated forecast had higher quantile loss than a symmetric Student distribution in the test period and lower loss in a development period that included the decline of February and March 2020. The test contains fewer than fifty disjoint months.
+The portfolio distribution combines a skewed Student density, a projection of market variance after declines and a calibration of probabilities from completed forecasts. The portfolio study omitted earnings dates. On US long portfolios the one-day 99\% value at risk was exceeded 0.86\% of the time. At 21 days the calibrated forecast had higher quantile loss than a symmetric Student distribution in the test period and lower loss in a development period that included the decline of February and March 2020. The test contains fewer than fifty disjoint months.
 \end{abstract}
 
 \tableofcontents
@@ -43,9 +43,9 @@ The model draws on three sources of information.
 \begin{enumerate}
 \item \emph{Returns and accounting data.} Daily stock returns are the main source. Accounting data and industry codes define the factor exposures.
 \item \emph{Option prices.} The variance implied by a stock's listed options is treated as a second, noisy measurement of the stock's variance.
-\item \emph{Regulatory filings.} The dates of earnings announcements are taken from the index of filings. A language model extracts two sets of facts from the text of filings: each company's revenue by business line, and the terms of announced acquisitions.
+\item \emph{Filings and public notices.} Filings identify past earnings releases. The schedule also uses advance notices from filings, newswires and company websites when available. A language model extracts two sets of facts from the text of filings: each company's revenue by business line, and the terms of announced acquisitions.
 \end{enumerate}
-The language model is used only to extract facts that a filing states, such as a segment's revenue or the price offered in an acquisition. It is never asked for a forecast, a probability, or an opinion on how closely two companies are related. Every magnitude in the model is estimated from returns and prices.
+The language model is used only to extract facts that a filing states, such as a segment's revenue or the price offered in an acquisition. It is never asked for a forecast, a probability, or an opinion on how closely two companies are related. Statistical estimators translate the dated observations into forecasts.
 
 The forecast for a horizon of $h$ days has the form
 \begin{equation}
@@ -53,11 +53,11 @@ The forecast for a horizon of $h$ days has the form
 \end{equation}
 The first term is the covariance explained by 79 factors with observable exposures $\tilde X$ and factor covariance $F(h)$. The second term is the covariance explained by a small number of statistical factors, which are principal components of the returns that the first term leaves unexplained. The third term is the covariance of the remaining stock-specific returns, with variances on the diagonal of $S(h)$ and a correlation matrix $C$. Section~\ref{sec:structure} defines each symbol.
 
-Three constraints govern the covariance model.
+Three considerations govern the interpretation of the covariance evidence.
 \begin{enumerate}
-\item \emph{Point-in-time inputs.} A forecast made at the close of day $t$ uses only information that was public by that close.
-\item \emph{Sequential estimation.} Every estimate is computed from data dated no later than the day on which it is used. Parameters that are not updated daily, such as half-lives and shrinkage intensities, were chosen on a tuning period that ends before the test period begins.
-\item \emph{One criterion.} A component is in the model only if it lowered the forecast loss of Section~\ref{sec:evaluation} out of sample.
+\item \emph{Information at the close.} The forecast is intended to use what was public by close $t$. The original covariance study supplied future announcement dates and used current industry codes. Section~\ref{sec:schedule} describes how to replace the future dates with probabilities.
+\item \emph{Sequential estimation.} The states estimated from returns use data through day $t$. Fixed parameters such as half-lives and shrinkage intensities were chosen on a tuning period.
+\item \emph{Model selection.} The original study used test-period loss to decide which components to retain. This makes the reported comparison less independent than a single evaluation of a frozen specification.
 \end{enumerate}
 
 Sections~\ref{sec:data} and~\ref{sec:filings} describe the data and the inputs extracted from filings. Section~\ref{sec:structure} sets out the structure of the model and the order of computation on each day. Section~\ref{sec:evaluation} defines the loss functions, the test portfolios and the three comparison models that are used as evidence in the rest of the document. Sections~\ref{sec:exposures} to~\ref{sec:horizon} specify the components of the model one at a time, each with the evidence for it. Section~\ref{sec:results} reports the results for the complete model, and Section~\ref{sec:optiontest} compares its variance forecasts with option prices.
@@ -129,17 +129,17 @@ The model is started on 9 August 2018, with all states at their initial values, 
 % =====================================================================
 \section{Inputs extracted from filings}\label{sec:filings}
 
-Three inputs are extracted from SEC filings. The dates of earnings announcements are found by a fixed rule, without a language model. Revenue by business line and the terms of acquisitions are extracted by a language model, and every extracted value is checked by code against the text it was taken from.
+Three inputs are extracted from SEC filings. A fixed rule assigns historical announcement days from filings. The separate search for advance notices also reads dated press releases and event listings. In the research study a language model extracted dates from some notices that the text rules could not resolve. Revenue by business line and the terms of acquisitions are extracted by a language model, and every extracted value is checked by code against the text it was taken from.
 
 \subsection{Earnings announcement dates}\label{sec:calendar}
 
-A company reports its quarterly results in a press release that it furnishes to the SEC on Form 8-K under item 2.02 (``Results of Operations and Financial Condition''). The earnings announcement for a quarter is defined as the last such filing in the 60 days before the company's quarterly report (Form 10-Q) or annual report (Form 10-K) for that quarter. Earlier filings under item 2.02 in the same quarter are preliminary results or profit warnings. They are not scheduled events and are not treated as announcements. This definition gives 3.9 announcements per stock per year.
+A company reports its quarterly results in a press release that it furnishes to the SEC on Form 8-K under item 2.02 (``Results of Operations and Financial Condition''). The earnings announcement for a quarter is defined as the last such filing in the 60 days before the company's quarterly report (Form 10-Q) or annual report (Form 10-K) for that quarter. The rule discards earlier filings under that item, which can include preliminary figures, warnings or an earlier release of the results themselves. Selecting the last filing requires looking back from the quarterly or annual report. This definition gives 3.9 announcements per stock per year.
 
 About 1.5\% of quarterly and annual reports are not preceded by a filing under item 2.02. For those quarters the announcement is the last Form 8-K before the report whose press-release exhibit opens as an earnings release. A fixed text rule decides this from the first 800 characters of the exhibit: the opening must state that the company reports results for a named period, and must not describe preliminary figures or the date of a future announcement. If there is no such filing either, the report itself is the announcement.
 
-The \emph{announcement day} of a stock is the first trading day whose close-to-close return contains the market's reaction: the day of the filing if it was accepted before 16:00 Eastern time, and the next trading day otherwise.
+The historical study assigns the \emph{announcement day} to the day of the filing if accepted before 16:00 Eastern time on a trading day and to the next trading day otherwise. A company can publish its results before filing. A separate check using dated notices and archived releases moved 157 announcements in the tuning period to earlier days, about nine per thousand. The tables below retain the original labels to isolate changes in forecasting from changes in dating the outcome.
 
-The model treats the date of a regular quarterly announcement as known two weeks in advance. Companies announce these dates two to four weeks ahead, but the data do not record when each date was announced. A production system would take the dates from an earnings-calendar feed.
+\paragraph{Information used in the original comparison.} The original study counted the actual announcement days in each future forecast interval, including option windows. There was no two-week limit on this knowledge. Unless explicitly identified as using estimated dates, the covariance results in Sections~\ref{sec:exposures}--\ref{sec:optiontest} are conditional on this calendar. To issue a forecast, the user must supply release records as they become observable and distinguish them from advance notices. The retrospective filing rule alone cannot supply such a history.
 
 \subsection{Revenue by business line}\label{sec:mix}
 
@@ -149,7 +149,7 @@ The model treats the date of a regular quarterly announcement as known two weeks
 
 \paragraph{Checks.} Code verifies that every business line returned is on the list, that every quoted passage appears in the excerpt, and that the shares sum to one within a tolerance. A result that fails a check is discarded. 99.4\% of results pass. At every date examined, companies with accepted revenue shares make up 98.7\% to 99.4\% of the capitalization of the universe.
 
-\paragraph{Timing and smoothing.} Revenue shares take effect at the first close at which the annual report was public. When a company files a new annual report, its revenue shares become the average of the newly extracted vector and the vector previously in force, with equal weights. The averaging is there because the extraction is noisy, as the next paragraph shows.
+\paragraph{Timing and smoothing.} Revenue shares take effect at the first close at which the annual report was public. When a company files a new annual report, its revenue shares become the average of the newly extracted vector and the vector previously in force, with equal weights. The averaging is there because the extraction is noisy, as the next paragraph shows. In Stated, the first complete allocation with supporting evidence public before the close establishes the vector. Partial allocations leave the previous vector in force.
 
 \paragraph{Reliability.} The agreement between two vectors of revenue shares is measured as the sum over business lines of the smaller of the two shares, which is 1 for identical vectors and 0 for vectors with no line in common. Two independent extractions from the same report have an average agreement of 0.941. Extractions from one company's reports in consecutive years have an average agreement of 0.890, with a median of 0.990. Much of the year-to-year change in a company's extracted shares is therefore extraction noise, which is the reason for the averaging.
 
@@ -164,6 +164,8 @@ The model treats the date of a regular quarterly announcement as known two weeks
 \paragraph{Checks.} The quoted sentence must appear in the text supplied, and the cash amount and the exchange ratio must appear in the quoted sentence. 1,426 of the 1,440 results pass. Whether the filing company is the target or the acquirer is decided by code, by matching the company's name against the two names returned. The company name used for this is the one on the cover of the filing, because the name the SEC holds today can reveal the outcome of the acquisition.
 
 \paragraph{Later filings.} While a company is the target of a pending acquisition, its later filings on Form 8-K under items 1.01 and 1.02 (termination of a material agreement) are processed in the same way: 169 filing days. They identify the day on which an acquisition was completed or terminated, a change in its terms, or an agreement with a different acquirer.
+
+\paragraph{When a reading becomes available.} In Stated, a merger filing on Tuesday can identify an 8-K filed on Monday as relevant. A reading selected this way first becomes usable on Tuesday or later, once all the evidence it uses is public and the target is eligible. Replaying the selection with the final target periods matched the documents for all 1,440 initial candidates and 132 follow-ups. Earlier rounds had included 37 additional follow-ups before the periods changed, accounting for the 169 above. This checks the choice of documents. It does not establish that each interpretation was correct.
 
 \paragraph{Result.} 193 members of the universe became the target of a signed agreement during the sample: 101 for cash, 58 for shares of the acquirer, 28 for a combination, and 6 on other terms. On the first day after the announcement, the price of the target of a cash acquisition is between 0.956 and 0.986 of the extracted cash amount at the quartiles, which indicates that the terms are extracted correctly.
 
@@ -210,7 +212,7 @@ Market, industry and style exposures & \ref{sec:exposures} & $\tilde X$ & Indust
 Factor returns and factor covariance & \ref{sec:factorcov} & $F$ & Returns \\
 Specific variance & \ref{sec:specific} & $S$ & Returns \\
 Stock-specific industry sensitivity & \ref{sec:sensitivity} & $\tilde X$ & Returns \\
-Earnings announcements & \ref{sec:earnings} & $S$ & Filing index, returns \\
+Earnings announcements & \ref{sec:earnings} & $S$ & Releases, notices, returns, option quotes \\
 Statistical factors & \ref{sec:pca} & $B\,G\,B^{\top}$ & Returns \\
 Share classes of one issuer & \ref{sec:classes} & $C$ & Returns \\
 Pairwise specific correlations & \ref{sec:pairs} & $C$ & Returns, revenue shares \\
@@ -228,12 +230,12 @@ The following steps are carried out after the close of each trading day $t$.
 \item The returns of day $t$ are observed. The factor returns of day $t$ are estimated from them, using the exposures that were fixed at the close of day $t-1$ (Section~\ref{sec:factorreturns}).
 \item The model's states are updated from the factor returns and the specific returns of day $t$: factor variances and correlations, specific variances, the multiples for the days after a large specific return, the stock-specific industry sensitivities, and the statistics of earnings announcements.
 \item Every 21 trading days the specific correlation matrix is re-estimated (Section~\ref{sec:speccov}), and so is the attribution of business lines to industries (Section~\ref{sec:exposures}).
-\item Filings that became public by the close of day $t$ are processed. A new annual report updates a company's revenue shares. A filing about an acquisition starts, changes or ends a pending acquisition. New filings under item 2.02 extend the record of announcement dates.
+\item Filings that became public by the close of day $t$ are processed. A new annual report updates a company's revenue shares. A filing about an acquisition starts, changes or ends a pending acquisition. Observed releases extend the history. The schedule conditions on notices available by this close and on the absence of a release so far.
 \item The factor exposures are rebuilt from prices, accounting data and revenue shares as of the close of day $t$.
 \item The option-implied variances measured on the morning of day $t$ are applied (Section~\ref{sec:options}).
 \item The covariance matrix is assembled for horizons of one and 21 days, and the rows of acquisition targets are rewritten (Section~\ref{sec:deals}).
 \end{enumerate}
-The forecast is complete before any return of day $t+1$ exists.
+This sequence describes issuance with the estimated schedule. The original study substituted the realized calendar at the forecast step.
 
 % =====================================================================
 \section{Evaluation method}\label{sec:evaluation}
@@ -299,12 +301,12 @@ The difference in loss between two models on a set of portfolios is tested with 
 
 \subsection{Tuning period and test period}
 
-The evaluated sample is divided in two.
+The original covariance sample is divided in two.
 \begin{itemize}
 \item The \emph{tuning period} runs from 1 July 2019 to 30 December 2022. The fixed covariance parameters were chosen to minimize the loss on this period.
-\item The \emph{test period} runs from 3 January 2023 to 30 November 2026 and contains 980 one-day forecasts and 46 non-overlapping 21-day forecasts. Each proposed component, with parameters already chosen on the tuning period, was evaluated once on the test period and was kept only if it lowered the loss there.
+\item The \emph{test period} runs from 3 January 2023 to 30 November 2026 and contains 980 one-day forecasts and 46 non-overlapping 21-day forecasts. The original study evaluated proposals with parameters fixed on the tuning period and used their test losses to decide which to retain.
 \end{itemize}
-Unless stated otherwise, every result in this document is for the test period. Section~\ref{sec:limitations} discusses the ways in which the test period was nevertheless used more than once.
+Unless stated otherwise, each covariance result is for the test period. Section~\ref{sec:limitations} discusses the ways in which the test period was nevertheless used more than once.
 
 \subsection{Comparison models}\label{sec:comparison}
 
@@ -590,11 +592,11 @@ Realized volatility of hedged stocks & 30.15\% to 29.97\% & 30.31\% to 30.12\% \
 % =====================================================================
 \section{Earnings announcements}\label{sec:earnings}
 
-On the day a company announces its quarterly results, the variance of its specific return is many times that of an ordinary day. The model forecasts announcement days separately, using the announcement dates of Section~\ref{sec:calendar}.
+On the day a company announces its quarterly results, the variance of its specific return is many times that of an ordinary day. The forecast requires two estimates. How much extra variance does a release add, and how likely is a release within the horizon?
 
 \subsection{Announcement variance}
 
-The specific variance of stock $i$ over a horizon that contains $N_i$ of its announcement days is its ordinary specific variance from Section~\ref{sec:specific} plus $N_i\,\xi_i$. The \emph{announcement variance} $\xi_i$ is the product of four terms,
+The specific variance of stock $i$ over a horizon of $h$ days with expected announcement count $N_i=N_i(h)$ is its ordinary specific variance from Section~\ref{sec:specific} plus $N_i\,\xi_i$. The \emph{announcement variance} $\xi_i$ is the product of four terms,
 \begin{equation}
 \xi_i \;=\; c \,\times\, b_i \,\times\, \omega_i \,\times\, A . \label{eq:xi}
 \end{equation}
@@ -620,7 +622,7 @@ The variance that an announcement added is measured as $q_i - d_i$, where $q_i$ 
 
 \begin{table}[ht]
 \centering
-\caption{Change in loss from adding the earnings calendar to a factor model without one.}\label{tab:calendar}
+\caption{Change in loss from adding the actual announcement calendar to a factor model without one.}\label{tab:calendar}
 \small
 \begin{tabular}{@{}lcc@{}}
 \toprule
@@ -635,6 +637,109 @@ Within-industry long-short & $-0.068$ ($t = -9.5$) & $-0.076$ ($t = -4.7$) \\
 \paragraph{The refinements.} Without the refinements, the ratio of realized to forecast variance on announcement days varied from year to year: 1.09 in 2019, 0.66 in 2020, 0.90 in 2021 and 1.21 in 2022. With them, the calibration ratio on announcement days in the test period moved from 1.11 to 1.02, the one-day loss on announcement days fell by 0.050, and the full-matrix loss fell by 0.0010 at one day and 0.0133 at 21 days. The last two figures include the change to share classes described in Section~\ref{sec:classes}, which was evaluated together with the refinements.
 
 \paragraph{Announcements found by the text rule.} The announcements without a filing under item 2.02 are about one in seventy. Without them in the calendar, the average squared standardized return on those days is 22, against an expected value of 1. Adding them lowered the full-matrix loss by 0.0041 at one day ($t = -3.6$) and by 0.0027 at 21 days ($t = -2.9$), and the one-day loss on single stocks by 0.0017 ($t = -4.0$).
+
+\subsection{Forecasting the next announcement}\label{sec:schedule}
+
+There are two observations to keep separate. A release tells us which return to use to estimate $\xi_i$. A notice tells us when the company intends to release its results. At the close before a release, the first observation is still missing. Even a correctly dated conference call may follow the release by one trading day.
+
+Let $D_i$ be the number of trading days from close $t$ to the next return affected by a release. Let $p_i(d)$ be its conditional distribution given the information at that close. For the horizons in this paper the schedule models one forthcoming release. The input to the variance forecast is
+\begin{equation}
+ N_i(h)=\Pr_t(D_i\le h)=\sum_{d=1}^h p_i(d).
+ \label{eq:schedule}
+\end{equation}
+For example, if the next release has probabilities 0.3 and 0.7 of affecting tomorrow's return and the following day's return, respectively, the one-day forecast includes $0.3\,\xi_i$ and the 21-day forecast includes $\xi_i$. The actual return teaches the announcement estimator only on the day it is observed. The calculation assumes a common conditional mean on release and ordinary days.
+
+\paragraph{The company's reporting history.}
+After each release, advance its reaction date by 91 calendar days. Look for the past release nearest to 364 days before this tentative date, within 30 calendar days. When there is a match, advance the match by 364 days and map it to the trading calendar. This puts the center of the forecast on the same weekday as a year earlier, subject to holidays.
+
+For trading-day offsets $j=-15,\ldots,15$ about that center, the probability conditional on being in the window is
+\[
+ b_{ij}=\frac{\exp(\alpha_j+x_{ij}'\beta)}
+                  {\sum_{\ell=-15}^{15}\exp(\alpha_\ell+x_{i\ell}'\beta)}.
+\]
+The intercept at zero is fixed at zero. The twelve predictors describe previous offsets, weekdays and agreement with calendar rules such as the same date or the same occurrence of a weekday in the month. They include the company's record of following each rule over its last twelve releases. The pooled fit minimizes mean negative log likelihood with a quadratic penalty of $0.001/2$ times the squared length of the parameter vector. The fit for a year uses outcomes from earlier years. Without an annual match the model uses a pooled frequency distribution over 25 sessions on either side of the tentative quarterly date.
+
+Each side of the window receives probability $(n_{\rm side}+0.5)/(n+1)$ from the $n$ relevant past releases, with $n_{\rm side}$ beyond that edge. The quarterly fallback also adds half an observation to each in-window count before normalization. Early mass is spread uniformly over eligible earlier days. Late mass declines geometrically by a factor of 0.93 per day for 80 sessions. The initial distribution excludes the first 19 sessions after the last release. With an annual match, a second fit recalibrates the daily conditional probability of reporting, given no release yet. It fits a separate intercept and slope on the log odds before the mode, at the mode, one to five days later and thereafter. The resulting probabilities are converted back to a distribution of dates.
+
+\paragraph{What the company has said.}
+A dated notice enters at the first close at which it is available. The model distinguishes the release from the call, and the stated time of day from the company's usual practice. A release after the close affects the next session. For a company that usually reports before the open and says it will do so again, the assigned probabilities on the preceding, named and following sessions are 0.002, 0.982 and 0.007. Other possible days share the remaining 0.009 in proportion to the previous forecast. Elapsed days receive zero weight and the surviving weights are normalized. A later notice can revise the date. For dates read from tables the three weights are 0.021, 0.898 and 0.018. The complete set of weights is in \code{NOTICE\_SHARES} and \code{CALENDAR\_SHARES} in \path{stated/risk/schedule.py}.
+
+\paragraph{What the company has yet to say.}
+In the 2019--2022 study an advance notice was found for about 75\% of releases. The median lead among notices was 14 trading days. If a company usually gives notice well ahead, the absence of a notice today makes a release tomorrow less likely. If the source seldom covers this company, its silence tells us little.
+
+Before a notice arrives, let $a_i$ be the probability that the company gives notice, $c_i$ the fraction of its notices the source would show, and $S_i(d)$ the fraction of notices given at least $d$ sessions ahead. For each of the next 45 sessions the model multiplies the remaining date weight by
+\[
+  1-c_i a_i S_i(d)
+\]
+and normalizes over all remaining days, including those beyond day 45. The estimates of $a_i$ and $S_i$ each use up to twelve previous releases and a prior of weight two from earlier years. The denominator for $a_i$ counts each release in proportion to source coverage, and $a_i$ is capped at 0.97. This adjustment stops once a notice arrives. It requires a record of what the source covered at the time.
+
+\paragraph{Missing history and small probabilities.}
+Without an active forecast the fallback is $N_i(h)=1-(1-1/400)^h$. The implementation sets cumulative probabilities below 0.005 to zero. Thus the fallback contributes nothing at one day and about 0.051 of an announcement at 21 days. Section~\ref{sec:optiondates} describes the further information in option prices.
+
+\subsection{How much does uncertainty about the date cost?}\label{sec:schedulecheck}
+
+Table~\ref{tab:schedule} compares forecasts issued with successively more information against the original calculation supplied with the actual dates. The comparison holds the return labels fixed. Each entry is a loss difference from that same reference. It measures the cost of estimating the dates for the full model. Estimating how much the full model gains over a simpler model requires running both models with the same information available at each close.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Extra loss from estimating announcement dates, 1 July 2019 to 30 December 2022. Entries are $1{,}000$ times the loss difference. The rows are cumulative. Parentheses give the statistic for the difference from the actual-date reference.}\label{tab:schedule}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{One day} & 21 days \\
+\cmidrule(lr){2-3}
+Information available & Full matrix & Single stocks & Full matrix \\
+\midrule
+History, filings and newswires & 10.076 (6.03) & 5.123 (5.45) & 4.447 (1.65) \\
+Add absence of notice & 9.578 (5.74) & 4.861 (5.22) & 4.475 (1.66) \\
+Add option prices & 9.155 (5.58) & 4.482 (4.95) & 4.772 (1.75) \\
+Add dates in prior results & 8.426 (5.57) & 4.125 (4.83) & 4.492 (1.65) \\
+Add company websites & 7.230 (5.11) & 3.628 (4.44) & 4.284 (1.55) \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The one-day loss falls as the information improves. At 21 days a displacement of a few days often leaves the release inside the horizon. The changes are smaller and their signs vary. The last row uses archived company event lists and releases for a subset of issuers. The study resolved ties in a company's most frequent notice source by the latest notice and then by source name. The Stated revision used for the portfolio study does not resolve these ties deterministically. This difference can affect a replication with coverage data.
+
+These are tuning-period results. The comparison includes research sources beyond the inputs supplied with Stated. No corresponding test-period comparison with estimated dates is reported here. In particular, subtracting the last row from the gain in Section~\ref{sec:results} would mix periods and leave the baseline on a different calendar.
+
+
+\subsection{Variance after the release}\label{sec:afterrelease}
+
+The announcement variance accounts for the first return that contains the news. The following returns also have unusually high variance. In the original model the mean squared standardized specific return was 2.40, 1.44 and 1.14 on the next three trading days, respectively, against 0.94 on ordinary days. The excess was present even after a small announcement-day return. The size of the move alone would miss these cases.
+
+\paragraph{An optional adjustment.}
+For each lag $k=1,2,3$, pool across stocks the squared specific return divided by the forecast ordinary specific variance before this adjustment. Limit each ratio to 30. On a day with $n$ ratios $z_1,\ldots,z_n$ at that lag, update a sum $U_k$ and count $W_k$, both initially zero, by
+\[
+ U_k\gets (1-1/4000)^n U_k+\sum_{j=1}^n z_j,\qquad
+ W_k\gets (1-1/4000)^n W_k+n,\qquad
+ m_k=\frac{100+U_k}{100+W_k}.
+\]
+The prior carries the weight of 100 observations at a multiple of one. The ordinary variance estimator removes the previously estimated multiple from the squared return before learning from it. This keeps the temporary increase from persisting in the ordinary variance state.
+
+\begin{samepage}
+Write $v_i(h)$ for ordinary specific variance summed over the horizon and let $A_{ik}(h)$ indicate that day $k$ after an already observed release falls in the next $h$ sessions. The additional specific variance for an eligible stock is
+\[
+ \frac{v_i(h)}{h}\sum_{k=1}^3 (m_k-1)
+ \left[A_{ik}(h)+N_i(h-k)\right],\qquad N_i(u)=0\quad(u\le 0).
+\]
+\end{samepage}
+The second term counts forthcoming releases early enough for the subsequent day to fall inside the forecast. For a one-day forecast only an observed release can contribute. This version excludes pending acquisition targets from the forecast adjustment.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Effect of the three days after earnings, excluding pending targets from the adjustment. Entries are $1{,}000$ times loss with the adjustment less loss without it, with $t$ statistics in parentheses. Both forecasts use the actual announcement calendar.}\label{tab:afterrelease}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Forecast & Tuning period & Test period \\
+\midrule
+Full matrix, one day & $-12.079$ ($-8.40$) & $-15.254$ ($-10.36$) \\
+Single stocks, one day & $-3.722$ ($-4.93$) & $-4.178$ ($-8.25$) \\
+Full matrix, 21 days & $+1.130$ ($0.42$) & $-3.555$ ($-2.36$) \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:afterrelease} shows a one-day improvement in both periods. At 21 days the sign changes. An earlier specification that included acquisition targets performed poorly on those stocks in the test period. The test period had therefore already been examined when the target-excluding version was evaluated. This experiment used the actual dates throughout. The effect in combination with the estimated schedule remains to be measured. The default forecast and the results of Section~\ref{sec:results} omit this adjustment.
 
 % =====================================================================
 \section{Covariance of specific returns}\label{sec:speccov}
@@ -870,7 +975,7 @@ An option period is used only if it contains at least two trading days after day
 
 \paragraph{Market factor.} The implied gap of the index fund is computed against the model's forecast variance of the capitalization-weighted portfolio of the 500 largest stocks. The variance state of the market factor is multiplied by the exponential of 0.6 times that gap.
 
-\paragraph{Single stocks.} For each stock with options, let $g_i$ be the implied gap in its total variance, computed from option periods that contain no earnings announcement. Let $\bar g$ be the average of $g_i$ across those stocks on the day. The forecast is adjusted as follows.
+\paragraph{Single stocks.} For each stock with options, let $g_i$ be the implied gap in its total variance, computed from option periods classified as free of earnings announcements. Let $\bar g$ be the average of $g_i$ across those stocks on the day. The forecast is adjusted as follows.
 \begin{itemize}
 \item For every stock in the universe, with or without options, the factor component and the specific component of variance are both multiplied by $\exp(0.6\,\bar g)$.
 \item For a stock with options, the factor component is further multiplied by $\exp\!\left(0.3\,(g_i - \bar g)\right)$ and the specific component by $\exp\!\left(0.8\,(g_i - \bar g)\right)$.
@@ -881,7 +986,25 @@ These multipliers are applied to the forecast only. They do not alter the varian
 
 As an example, suppose the adjusted option-implied variance of a stock is 30\% above the model's forecast, a gap of 0.26, on a day when the average gap is 0.10. Every stock's variance is multiplied by $\exp(0.06) = 1.06$. This stock's own deviation is 0.16, so its factor component is multiplied by a further $\exp(0.05)$ and its specific component by a further $\exp(0.13)$. In total its factor component rises by 11\% and its specific component by 21\%.
 
-\paragraph{Earnings announcements.} If an option period contains exactly one earnings announcement of the stock, the option-implied variance of the announcement is the adjusted quoted variance minus the model's forecast of the factor and ordinary specific variance for the period. The announcement variance $\xi_i$ of Section~\ref{sec:earnings} is then replaced by a geometric average of the option-implied value and the model's value, with a weight of 0.9 on the option-implied value.
+\paragraph{Earnings announcements.} In the original comparison a period qualifies if it contains exactly one actual earnings announcement. For a qualifying period, the option-implied variance of the announcement is the adjusted quoted variance minus the model's forecast of the factor and ordinary specific variance for the period. The implied value is floored at a tenth of the estimate from returns. The announcement variance $\xi_i$ of Section~\ref{sec:earnings} is then replaced by a geometric average of the option-implied value and the model's value, with a weight of 0.9 on the option-implied value.
+
+\subsection{Inferring the announcement date from prices}\label{sec:optiondates}
+
+When dates are uncertain, an expensive option may indicate that results will arrive before expiration. Treating the entire excess as ordinary volatility would raise the forecast even for days well beyond the likely release. The model first estimates the probability of a release in the option window.
+
+Let $f$ be the number of sessions from the current close to expiration, $p=N_i(f)$ the schedule probability before the option update, $V$ the forecast ordinary variance over those sessions including factors, and $I$ the adjusted implied variance over the same interval. Define
+\[
+ L=\log(1+\xi_i/V),\qquad
+ G=\max\{-1.5,\min[1.5,\log(\max\{I,0.1V\}/V)-L/2]\}.
+\]
+The centering term $L/2$ places zero halfway on a logarithmic scale between ordinary variance and variance with one announcement. For $0.02<p<0.90$ the fitted probability $q$ satisfies
+\[
+ \log\frac{q}{1-q}
+ =b_0+b_1\log\frac{p}{1-p}+b_2G+b_3L+b_4\log f .
+\]
+Every 21 sessions a logistic regression uses uncertain windows that expired in the last 750 sessions. The quadratic penalty on mean negative log likelihood is $0.001\sum_j b_j^2/2$. At least 1,500 observations and both outcomes are required. The dependent variable records whether a release occurred by expiration. A window contributes to the fit only once it has expired. Until the first fit the schedule stands.
+
+For a stock with a revised probability, a running maximum in order of expiration makes the cumulative probabilities nondecreasing. Between expirations the days retain their relative shares of the schedule probability, with uniform interpolation if the interval originally had zero mass. The revised distribution applies at that close. A probability below 0.02 qualifies a window for the ordinary variance adjustment. A probability above 0.90 qualifies it for estimating the jump, using the first qualifying expiration. Intermediate probabilities inform timing alone.
 
 \subsection{Evidence}\label{sec:optionevidence}
 
@@ -949,7 +1072,7 @@ The thresholds of 15\% and 5\% were chosen on the tuning period.
 
 \subsection{Timing}
 
-The terms enter the forecast at the first close after the SEC accepted the filing that announces the agreement. Of the 208 announcements of an agreement or of changed terms, 157 were filed before the market opened, 8 during trading hours and 43 after the close. For 168 of the 193 targets, the stock moved by at least 5\% on some day in the ten trading days up to the day the terms entered the forecast. In 101 of those cases (60\%) the terms were in the forecast made at the close of the day of the move. In 30 cases (18\%) they entered one day later, because the filing was accepted after 16:00 on the day of the news (17 cases) or on the following morning (13 cases). In 37 cases (22\%) the move came two or more days earlier, which is typical of press reports of negotiations that precede a signed agreement.
+In the original timing study the terms entered at the first close after the SEC accepted the filing announcing the agreement. A reading that depends on later evidence enters Stated only when that evidence is also available (Section~\ref{sec:dealterms}). Of the 208 announcements of an agreement or of changed terms, 157 were filed before the market opened, 8 during trading hours and 43 after the close. For 168 of the 193 targets, the stock moved by at least 5\% on some day in the ten trading days up to the day the terms entered the forecast. In 101 of those cases (60\%) the terms were in the forecast made at the close of the day of the move. In 30 cases (18\%) they entered one day later, because the filing was accepted after 16:00 on the day of the news (17 cases) or on the following morning (13 cases). In 37 cases (22\%) the move came two or more days earlier, which is typical of press reports of negotiations that precede a signed agreement.
 
 \subsection{Evidence}
 
@@ -985,7 +1108,7 @@ The covariance matrix for a horizon of $h$ days is assembled from the same compo
 \begin{itemize}
 \item Factor variances are summed over the next $h$ days along the path of equation~\eqref{eq:revert}, and the factor correlation matrix is the horizon-dependent combination of Section~\ref{sec:factorhorizon}.
 \item Ordinary specific variances are summed over the next $h$ days along the path of Section~\ref{sec:specific}.
-\item The announcement variance of every earnings announcement that falls inside the horizon is added to the stock's specific variance.
+\item Each stock's specific variance includes $N_i(h)\,\xi_i$. The historical comparison used the realized count. The estimated schedule uses equation~\eqref{eq:schedule} with the update of Section~\ref{sec:optiondates} when available.
 \item The statistical factors, the specific correlation matrix, the option-implied multipliers and the transformation for acquisition targets are applied as for one day.
 \end{itemize}
 
@@ -996,7 +1119,7 @@ The model does not adjust the $h$-day variance for serial correlation in daily f
 % =====================================================================
 \section{Results}\label{sec:results}
 
-This section reports the results for the complete model and for the three comparison models of Section~\ref{sec:comparison}, in the test period.
+This section compares the original full model with the three models of Section~\ref{sec:comparison} in the test period. The full and baseline factor models both use the actual announcement dates within their respective calendars. The baseline omits the additional dates found by the text rule. The loss differences below do not establish the size of the improvement when announcement dates must be forecast.
 
 \subsection{Loss and calibration}
 
@@ -1160,6 +1283,8 @@ Forecast (d) minus forecast (c) & $0.0008$ ($t = 0.4$) & $0.0005$ ($t = 0.2$) \\
 Table~\ref{tab:optiontest} answers two questions. First, the forecast based on the current variance swap rate alone had lower loss than the model forecast in both periods. The difference in the test period was 0.022 ($t=2.5$). Second, adding the model forecast to the regression on the current variance swap rate changed test loss by $+0.0005$ ($t=0.2$). The comparison provides no evidence of an improvement from the additional predictors for these stocks and expirations.
 
 \paragraph{Calibration.} In the most recent estimate of forecast (d), the coefficient on $\log \nu$ is 0.91 and the coefficient on $\log m$ is 0.14. To check whether deviations from the option price are informative, regress realized variance divided by forecast (d), minus one, on the logarithm of forecast (d) divided by $\nu$, removing date effects. The slope is $-0.32$ ($t=-2.0$) in the tuning period and $-0.11$ ($t=-0.6$) in the test period. A negative slope means the relative forecast error tends to fall as the forecast rises relative to the variance swap rate.
+
+\paragraph{Repeating the comparison with estimated dates.} The original comparison used actual future releases in the model forecast and to count announcements through expiration. A separate tuning-period run used reporting history and dated filing and newswire notices at both steps. Across 41,719 windows on 341 underlyings, forecast (b) had 0.0340 more loss than (a) ($t=3.7$). Adding the model to the regression on the quote changed loss by $+0.0001$ ($t=0.0$) for (d) relative to (c). As in Table~\ref{tab:optiontest}, the first difference averages over windows and the second gives each observation date equal weight. Both $t$ statistics use differences averaged by date. On that basis the first difference here is 0.0393. The conclusion is unchanged in this period. The test-period column of Table~\ref{tab:optiontest} still uses the original calendar.
 
 \paragraph{Scope.} This comparison covers stocks with the required option quotes and the interval from the first snapshot of the week to expiration. It does not measure forecast accuracy for stocks without quotes or for a full 21-day horizon.
 
@@ -1809,7 +1934,7 @@ Three further restrictions matter. The portfolios surviving from 2018 are a sele
 \item \emph{Option coverage.} Option data cover about 300 of the 1,000 stocks and expirations within 12 trading days. The 21-day forecast gains almost nothing from them, and stocks without options receive only the average adjustment.
 \item \emph{Industry classification.} Industries are based on the SEC's current SIC code for each filer, with no history. Half of the industry exposure of a company with revenue shares follows its revenue as it was reported at the time (Section~\ref{sec:exposures}). The other half does not, and neither does the classification of pairs of companies by industry.
 \item \emph{Estimation universe.} The model is estimated on about 1,000 stocks. Factor returns for small industries would be estimated more precisely on a broader universe.
-\item \emph{Announcement dates.} Scheduled announcement dates are assumed to be known two weeks ahead.
+\item \emph{Announcement dates.} The original covariance estimates condition on realized dates. The estimated schedule was compared with that reference on the tuning period. Its results depend on the dating of releases and on which notices an archive preserves. A historical estimate of coverage can itself use later information if the source history is reconstructed retrospectively.
 \item \emph{Dividends.} Dividend records are missing for about 340 securities that have since been delisted, which understates their returns on ex-dividend dates.
 \item \emph{Announcements of acquisition targets.} The text rule of Section~\ref{sec:calendar} marks the filing day of a quarterly report as an announcement day even when the company is the target of a pending acquisition and its price no longer responds to its results. The effect on the full-matrix loss is between 0.00002 and 0.00005.
 \item \emph{Shrinkage estimator.} The implementation of the Ledoit--Wolf estimator is a translation of the authors' published code. It has been tested for its mathematical properties but not compared numerically with the output of the original code.
@@ -1818,8 +1943,8 @@ Three further restrictions matter. The portfolios surviving from 2018 are a sele
 \subsection{Interpretation of the results}
 
 \begin{itemize}
-\item \emph{Hindsight in the design.} The original covariance model was designed between 5 and 9 December 2026 with the whole sample available; the date on which each input and component was proposed is recorded in the source code. The inputs taken from filings are point-in-time, but the decision to use them was not. This applies in particular to the list of business lines, which was written with knowledge of which businesses became important during the sample. The results for the test period are therefore an upper bound on what the model would have achieved in real time.
-\item \emph{Repeated use of the test period.} Each proposed component was evaluated once on the test period, but more than twenty proposals were evaluated in this way. The later and smaller improvements are less certain than the earlier and larger ones.
+\item \emph{Hindsight in the design.} The original covariance model was designed in December 2026 with the whole sample available. The choice of which filings to use and the list of business lines reflect knowledge of which businesses became important during the sample. The size of the resulting bias is unknown.
+\item \emph{Repeated use of the test period.} More than twenty proposals were evaluated on the same test period. Some later experiments also responded to earlier test results, as in Section~\ref{sec:afterrelease}. The reported statistics do not adjust for selection.
 \item \emph{Training data of the language model.} The language model was trained on text from the sample period. The test with company names removed (Section~\ref{sec:mix}) and the requirement that extracted values appear in quoted text (Section~\ref{sec:dealterms}) limit the effect, but an extraction by a model trained only on earlier text is not possible on this sample.
 \item \emph{No commercial comparison.} The baseline factor model was built for this project. The model has not been compared with a commercial risk model.
 \item \emph{No untouched data.} All data through November 2026 have been used. A clean test of the model as specified here requires returns from December 2026 onward.
@@ -1830,7 +1955,7 @@ Three further restrictions matter. The portfolios surviving from 2018 are a sele
 
 \section{Parameter values}\label{app:parameters}
 
-Table~\ref{tab:parameters} lists the parameters of the covariance model with the names they have in the code. Parameters of the estimator are fields of \code{Config} in \path{riskmodel/model/engine.py}, and the values in force are set in \path{riskmodel/model/settings.py}. Parameters of the option adjustment are fields of \code{OptionConfig} in \path{riskmodel/model/option_layer.py}, and those of the acquisition treatment are arguments of \code{DealLayer} in \path{riskmodel/model/deals.py}. A few parameters are arguments of other functions in the same modules. All were chosen on the tuning period unless they are conventions, such as the windows of the style characteristics.
+Table~\ref{tab:parameters} lists the parameters of the original covariance model with the names they have in the code. Parameters of the estimator are fields of \code{Config} in \path{riskmodel/model/engine.py}, and the values in force are set in \path{riskmodel/model/settings.py}. Parameters of the option adjustment are fields of \code{OptionConfig} in \path{riskmodel/model/option_layer.py}, and those of the acquisition treatment are arguments of \code{DealLayer} in \path{riskmodel/model/deals.py}. A few parameters are arguments of other functions in the same modules. All were chosen on the tuning period unless they are conventions, such as the windows of the style characteristics.
 
 {\small
 \begin{longtable}{@{}P{7.6cm}P{2.6cm}P{5.2cm}@{}}
@@ -1996,6 +2121,12 @@ Stakes for the two bounds & 0.0025, 0.01, 0.04 & \code{\_underestimation\_e}\\
 % =====================================================================
 \section{Reproduction}\label{app:reproduction}
 
+\subsection*{Scope of the replication}
+
+The commands and paths under the next three headings refer to the separate research code and data used for the original covariance study. The commands use the realized calendar. Stated includes the forecasting implementation and a synthetic example, \path{docs/examples/risk/main.py}. The historical returns, option snapshots, notice archives and research scripts are not distributed with it.
+
+The first four rows of Table~\ref{tab:schedule} use the research comparison \code{schedule5} and the last uses \code{sites2}, with a common reference. The site sample covered 147 companies, with a date from a company site available ahead of 693 of 1,455 releases. Table~\ref{tab:afterrelease} compares the target-excluding variant with the original model in \code{after24} and \code{final24after}. The scheduled option comparison uses \code{standard\_sched24t}.
+
 \subsection*{Covariance model commands}
 
 The full model is run over the whole sample with
@@ -2075,6 +2206,20 @@ Path & Contents \\
 \bottomrule
 \end{tabularx}
 \end{center}
+
+\clearpage
+\subsection*{Dated inputs in Stated}
+
+In \path{stated/risk/model.py}, \code{MainModel} accepts an observed release matrix and a \code{Schedule} together, or neither. The matrix marks the return affected by an observed release. In \path{stated/risk/schedule.py}, a release's \code{unit} is its security column, \code{row} is its reaction day indexed from \code{trading\_days()}, and \code{late} records an after-close release. Include pre-sample history for fitting. A notice's \code{known} row is the first close at which it can be used. The caller supplies the dated sources. By default the schedule uses the filing and newswire notices supplied under \code{all}. Set \code{later=True} to use the expanded set under \code{every} including dates in prior results. The flags \code{calendars=True} and \code{pages=True} also admit the supplied company calendar and website records. The built-in US calendar supports 2018--2028 with history from 2015.
+
+Option inputs require the schedule. The default \code{option\_dates=True} enables Section~\ref{sec:optiondates} in \path{stated/risk/options.py}. A quote's realized variance and count of subsequent releases can enter estimation only at maturity. The three-day variant of Section~\ref{sec:afterrelease} is available by passing the following configuration to \code{model.forecasts} for a model supplied with events, a schedule and acquisition records.
+\begin{verbatim}
+from stated.risk import settings
+config = settings.main(ev_after=3, ev_after_deals=False)
+\end{verbatim}
+The default is \code{ev\_after=0}. The historical calculations also require the original panel and inputs.
+
+Revenue allocations and acquisition terms are optional. The modules \path{stated/risk/business.py} and \path{stated/risk/acquisitions.py} turn dated evidence into the weights and target periods eligible at a close. The selection rules in \path{stated/risk/acquisition_candidates.py} and the worked examples in \path{docs/risk-statistics.md} describe how to form the acquisition sample.
 
 \clearpage
 \subsection*{Reproducing the portfolio loss forecasts}

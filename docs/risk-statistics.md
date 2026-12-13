@@ -1,6 +1,6 @@
 # Risk statistics
 
-The [US Equity Risk Model technical specification](risk-model-spec-v3.pdf) describes the covariance model and its evaluation. Sections 17–20 cover portfolio VaR, expected shortfall and the evidence on extreme losses. The [LaTeX source](risk-model-spec-v3.tex) includes the figures and tables.
+The [US Equity Risk Model technical specification](risk-model-spec-v3.pdf) describes the covariance model and its evaluation. The original covariance comparison used actual future earnings dates. Section 10 reports the tuning-period cost of estimating those dates from information available at each close. Sections 17–20 cover portfolio VaR, expected shortfall and the evidence on extreme losses. The US portfolio study omitted the earnings calendar. The [LaTeX source](risk-model-spec-v3.tex) includes the figures and tables.
 
 Install the risk extra (NumPy, SciPy and pandas) from a checkout with `python -m pip install '.[risk]'`. They operate on supplied arrays. No data feed, graph, agent, separate repository or hosted service is required. Use a held-out period to test whether map inputs improve your forecasts.
 
