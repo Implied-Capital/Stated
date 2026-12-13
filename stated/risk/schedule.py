@@ -507,11 +507,35 @@ SILENCE, SILENCE_PRIOR, SILENCE_MOST = 45, 2.0, 0.97
 FIRST_NOTICE = pd.Timestamp("2018-03-01")
 
 
+def usual_source(came: list[tuple[str, int]]) -> str | None:
+    """The source most of a company's notices have come from, given each notice's source and the row from
+    which it was known: of two with as many, the one that carried the latest, and then the first by name.
+    A tie must not be left to the order of a set of names, which differs from one process to the next."""
+    count, latest = {}, {}
+    for source, known in came:
+        count[source], latest[source] = count.get(source, 0) + 1, max(latest.get(source, -1), known)
+    return max(sorted(count), key=lambda source: (count[source], latest[source])) if count else None
+
+
 class Schedule:
+    """The chance, at each close, that a security's next release falls on each coming session.
+
+    `releases` is the history of observed releases. `notices` maps a source name to a table of dated notices,
+    each usable from its `known` row. `all` holds notices from filings and newswires. `every` holds those and
+    the dates a prior results release gave for the next one, and is used in place of `all` when supplied
+    (`later`). `pages` holds dates from a company's own website. A row marked `standing`, such as an entry in
+    a list of coming events, may have been public before the previous release. `calendar` holds dates from
+    a table of several quarters' dates and is read only with `calendars`.
+
+    `silence` lowers the chance of the sessions just ahead while a company that usually gives notice has
+    given none. It treats a source as complete unless `coverage` gives the share of its notices on record by
+    quarter. It is off by default: it lowered loss in the period its settings were chosen on and not in the
+    four years after (docs/risk-model-spec-v3.tex, "How much does uncertainty about the date cost?")."""
+
     def __init__(self, dates, sec_ids, *, releases, notices=None, coverage=None, use_notices: bool | str = True, plain: bool = False,
-                 notice_right: tuple | None = None, upto: int | None = None, silence: bool = True,
-                 held: bool = True, later: bool = False,
-                 calendars: bool = False, pages: bool = False):
+                 notice_right: tuple | None = None, upto: int | None = None, silence: bool = False,
+                 held: bool = True, later: bool = True,
+                 calendars: bool = False, pages: bool = True):
         days = trading_days()
         dates = pd.DatetimeIndex(dates)
         if dates.empty or dates[0].year < 2018 or dates[-1] > days[-1]:
@@ -535,7 +559,7 @@ class Schedule:
 
         by_unit: dict[int, list] = {}
         if use_notices:
-            source = ("every" if later else "all") if use_notices is True else use_notices
+            source = ("every" if later and "every" in notices else "all") if use_notices is True else use_notices
             for src in [source] + (["calendar"] if calendars else []) + (["pages"] if pages else []):
                 for n in notices[src].itertuples() if src in notices else ():
                     if upto is None or n.known <= upto:
@@ -584,9 +608,9 @@ class Schedule:
             lead.append(act - regimes[1][0] if len(regimes) > 1 and act >= 0 else 0)
             seen.append(1.0)
             if capture is not None:
-                came = [n.accession.split(":")[0] if ":" in n.accession else "filed" for n in by_unit.get(u, []) if n.known < made]
-                if came:
-                    usual = max(set(came), key=came.count)
+                usual = usual_source([(n.accession.split(":")[0] if ":" in n.accession else "filed", n.known)
+                                      for n in by_unit.get(u, []) if n.known < made])
+                if usual is not None:
                     due = days[min(made + QUARTER, len(days) - 1)].to_period("Q").ordinal
                     seen[-1] = capture.get(usual, {}).get(due, 1.0)
             for k, (begin, f, q) in enumerate(regimes):

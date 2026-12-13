@@ -26,7 +26,7 @@
 \maketitle
 
 \begin{abstract}
-This document specifies a covariance forecast for the stocks in the Russell 1000 index and an experimental distribution of the loss on a fixed portfolio at horizons of one and 21 trading days. The model is a cross-sectional factor model with a market factor, 42 industry factors and 12 style factors. To that structure it adds a sensitivity to its own industry that is estimated for each stock, a variance component for scheduled earnings announcements, correlations between the stock-specific returns of related companies, an adjustment toward option-implied variance, and a separate treatment of companies that have agreed to be acquired. Its inputs are daily returns, accounting data, the prices of listed options, and two sets of facts that a language model extracts from regulatory filings: each company's revenue by business line, and the terms of announced acquisitions. The original covariance study supplied the actual future earnings dates to both the full model and the baseline. Under that assumption, from January 2023 to November 2026 the full model reduced Gaussian likelihood loss per stock by 0.141 at one day and 0.136 at 21 days relative to the baseline. A subsequent study estimates the next release date from reporting history, dated notices and option prices. Its comparison with the actual-date forecast covers the tuning period only. In a separate comparison of realized variance forecasts, the model added no detectable improvement to a regression on option-implied variance.
+This document specifies a covariance forecast for the stocks in the Russell 1000 index and an experimental distribution of the loss on a fixed portfolio at horizons of one and 21 trading days. The model is a cross-sectional factor model with a market factor, 42 industry factors and 12 style factors. To that structure it adds a sensitivity to its own industry that is estimated for each stock, a variance component for scheduled earnings announcements, correlations between the stock-specific returns of related companies, an adjustment toward option-implied variance, and a separate treatment of companies that have agreed to be acquired. Its inputs are daily returns, accounting data, the prices of listed options, and two sets of facts that a language model extracts from regulatory filings: each company's revenue by business line, and the terms of announced acquisitions. The original covariance study supplied the actual future earnings dates to both the full model and the baseline. Under that assumption, from January 2023 to November 2026 the full model reduced Gaussian likelihood loss per stock by 0.141 at one day and 0.136 at 21 days relative to the baseline. A subsequent study estimates the next release date from reporting history, dated notices and option prices. Relative to the actual-date forecast, the estimated dates raised the full-matrix loss of the full model in the same period by 0.0033 at one day ($t = 1.3$) and by 0.0069 at 21 days ($t = 3.5$). In a separate comparison of realized variance forecasts, the model added no detectable improvement to a regression on option-implied variance.
 
 The portfolio distribution combines a skewed Student density, a projection of market variance after declines and a calibration of probabilities from completed forecasts. The portfolio study omitted earnings dates. On US long portfolios the one-day 99\% value at risk was exceeded 0.86\% of the time. At 21 days the calibrated forecast had higher quantile loss than a symmetric Student distribution in the test period and lower loss in a development period that included the decline of February and March 2020. The test contains fewer than fifty disjoint months.
 \end{abstract}
@@ -671,7 +671,7 @@ Before a notice arrives, let $a_i$ be the probability that the company gives not
 \[
   1-c_i a_i S_i(d)
 \]
-and normalizes over all remaining days, including those beyond day 45. The estimates of $a_i$ and $S_i$ each use up to twelve previous releases and a prior of weight two from earlier years. The denominator for $a_i$ counts each release in proportion to source coverage, and $a_i$ is capped at 0.97. This adjustment stops once a notice arrives. It requires a record of what the source covered at the time.
+and normalizes over all remaining days, including those beyond day 45. The estimates of $a_i$ and $S_i$ each use up to twelve previous releases and a prior of weight two from earlier years. The denominator for $a_i$ counts each release in proportion to source coverage, and $a_i$ is capped at 0.97. This adjustment stops once a notice arrives. It requires a record of what the source covered at the time. It is disabled by default, for the reason given in Section~\ref{sec:schedulecheck}.
 
 \paragraph{Missing history and small probabilities.}
 Without an active forecast the fallback is $N_i(h)=1-(1-1/400)^h$. The implementation sets cumulative probabilities below 0.005 to zero. Thus the fallback contributes nothing at one day and about 0.051 of an announcement at 21 days. Section~\ref{sec:optiondates} describes the further information in option prices.
@@ -698,9 +698,57 @@ Add company websites & 7.230 (5.11) & 3.628 (4.44) & 4.284 (1.55) \\
 \end{tabular*}
 \end{table}
 
-The one-day loss falls as the information improves. At 21 days a displacement of a few days often leaves the release inside the horizon. The changes are smaller and their signs vary. The last row uses archived company event lists and releases for a subset of issuers. The study resolved ties in a company's most frequent notice source by the latest notice and then by source name. The Stated revision used for the portfolio study does not resolve these ties deterministically. This difference can affect a replication with coverage data.
+The one-day loss falls as the information improves. At 21 days the changes are smaller and their signs vary. The last row uses archived company event lists and releases for a subset of issuers. The study resolved ties in a company's most frequent notice source by the latest notice and then by source name. Stated resolves them in the same way. The revision used for the portfolio study did not, which can affect a replication with coverage data.
 
-These are tuning-period results. The comparison includes research sources beyond the inputs supplied with Stated. No corresponding test-period comparison with estimated dates is reported here. In particular, subtracting the last row from the gain in Section~\ref{sec:results} would mix periods and leave the baseline on a different calendar.
+\paragraph{Test period.}
+The sources and settings were fixed on the tuning period. The same comparison was then made once on the test period (Table~\ref{tab:scheduletest}). Table~\ref{tab:schedulesteps} gives the change from each source in both periods.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Extra loss from estimating announcement dates, 3 January 2023 to 30 November 2026. Entries are $1{,}000$ times the loss difference. The first five rows are cumulative. The last row omits the adjustment for the absence of a notice. Parentheses give the statistic for the difference from the actual-date reference.}\label{tab:scheduletest}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{One day} & 21 days \\
+\cmidrule(lr){2-3}
+Information available & Full matrix & Single stocks & Full matrix \\
+\midrule
+History, filings and newswires & 5.429 (2.21) & 3.493 (3.50) & 6.893 (3.55) \\
+Add absence of notice & 5.451 (2.20) & 3.504 (3.54) & 6.932 (3.40) \\
+Add option prices & 5.051 (2.04) & 3.097 (3.20) & 7.121 (3.63) \\
+Add dates in prior results & 4.233 (1.64) & 2.681 (2.63) & 6.994 (3.56) \\
+Add company websites & 3.373 (1.32) & 2.151 (2.17) & 6.947 (3.50) \\
+\midrule
+All sources without absence of notice & 3.336 (1.33) & 2.193 (2.21) & 6.850 (3.45) \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Change in one-day loss from each source, given the sources above it in Tables~\ref{tab:schedule} and~\ref{tab:scheduletest}. Entries are $1{,}000$ times the loss difference, with the statistic for that difference in parentheses. The last column is the loss on single stocks on days when they release results.}\label{tab:schedulesteps}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+ & Tuning period & \multicolumn{3}{c}{Test period} \\
+\cmidrule(lr){3-5}
+Source added & Full matrix & Full matrix & Single stocks & Release days \\
+\midrule
+Absence of notice & $-0.497$ ($-2.80$) & $0.022$ ($0.06$) & $0.010$ ($0.06$) & $20.808$ ($3.67$) \\
+Option prices & $-0.424$ ($-1.53$) & $-0.400$ ($-1.73$) & $-0.406$ ($-4.32$) & $-17.654$ ($-2.69$) \\
+Dates in prior results & $-0.729$ ($-1.33$) & $-0.819$ ($-1.21$) & $-0.417$ ($-1.21$) & $-3.229$ ($-1.04$) \\
+Company websites & $-1.196$ ($-4.48$) & $-0.860$ ($-4.54$) & $-0.529$ ($-4.76$) & $-14.672$ ($-2.30$) \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Option prices, dates in prior results and company websites changed the test-period loss by about as much as the tuning-period loss. The adjustment for the absence of a notice did not. It lowered the tuning-period loss by 0.497 and left the test-period loss unchanged, and it raised the loss on release days in both periods (by 41.184 in the tuning period, $t = 1.61$). The adjustment is therefore disabled by default. The last row of Table~\ref{tab:scheduletest} comes from a run of the full model over the whole sample. In the tuning period, omitting it raises the last row of Table~\ref{tab:schedule} from 7.230 to 7.747 ($t = 5.41$). With the default sources, the one-day loss in the test period exceeds the actual-date reference by 3.336 on the full matrix ($t = 1.33$) and by 2.193 on single stocks ($t = 2.21$).
+
+\paragraph{The 21-day horizon.}
+At 21 days the estimated dates raised the test-period loss by 6.850 ($t = 3.45$), and no source reduced the difference. The single-stock difference at that horizon was 3.040. Grouping the forecasts by the number of sessions to the stock's next release, those issued 16 to 21 sessions before the release contributed 1.533 and those issued 22 to 26 sessions before contributed 2.323. All other forecasts together contributed $-0.816$. In the first group the release falls just inside the horizon and in the second just beyond it.
+
+The schedule seldom leaves this question open. The probability $N_i(21)$ lay between 0.1 and 0.9 on 7\% of stock-days in each period. When the release was 19 to 21 sessions ahead, its test-period mean was 0.81 with the default sources and 0.76 from reporting history alone. When the release was 22 to 24 sessions ahead, the means were 0.22 and 0.25. A notice has a median lead of 14 sessions, so it seldom exists when a forecast must separate these cases. The 21-day difference therefore measures uncertainty about dates that companies have yet to announce. A source reduces it only if it gives the date earlier than the usual notice, as some company event lists do.
+
+\paragraph{Scope.}
+The comparison includes research sources beyond the inputs supplied with Stated. Both tables hold the actual-date reference fixed. Subtracting a row from the gain in Section~\ref{sec:results} would leave the baseline on a different calendar. The test period had been examined for the comparisons of Section~\ref{sec:results} before these runs. The decomposition by sessions to the next release was computed after the comparison and selected nothing.
 
 
 \subsection{Variance after the release}\label{sec:afterrelease}
@@ -1284,7 +1332,9 @@ Table~\ref{tab:optiontest} answers two questions. First, the forecast based on t
 
 \paragraph{Calibration.} In the most recent estimate of forecast (d), the coefficient on $\log \nu$ is 0.91 and the coefficient on $\log m$ is 0.14. To check whether deviations from the option price are informative, regress realized variance divided by forecast (d), minus one, on the logarithm of forecast (d) divided by $\nu$, removing date effects. The slope is $-0.32$ ($t=-2.0$) in the tuning period and $-0.11$ ($t=-0.6$) in the test period. A negative slope means the relative forecast error tends to fall as the forecast rises relative to the variance swap rate.
 
-\paragraph{Repeating the comparison with estimated dates.} The original comparison used actual future releases in the model forecast and to count announcements through expiration. A separate tuning-period run used reporting history and dated filing and newswire notices at both steps. Across 41,719 windows on 341 underlyings, forecast (b) had 0.0340 more loss than (a) ($t=3.7$). Adding the model to the regression on the quote changed loss by $+0.0001$ ($t=0.0$) for (d) relative to (c). As in Table~\ref{tab:optiontest}, the first difference averages over windows and the second gives each observation date equal weight. Both $t$ statistics use differences averaged by date. On that basis the first difference here is 0.0393. The conclusion is unchanged in this period. The test-period column of Table~\ref{tab:optiontest} still uses the original calendar.
+\paragraph{Repeating the comparison with estimated dates.} The original comparison used actual future releases in the model forecast and to count announcements through expiration. A separate tuning-period run used reporting history and dated filing and newswire notices at both steps. Across 41,719 windows on 341 underlyings, forecast (b) had 0.0340 more loss than (a) ($t=3.7$). Adding the model to the regression on the quote changed loss by $+0.0001$ ($t=0.0$) for (d) relative to (c). As in Table~\ref{tab:optiontest}, the first difference averages over windows and the second gives each observation date equal weight. Both $t$ statistics use differences averaged by date. On that basis the first difference here is 0.0393. The conclusion is unchanged in this period.
+
+A run over both periods with the default schedule of Section~\ref{sec:schedulecheck} gave the same conclusion in the test period. These calculations count the announcements dated by the text rule of Section~\ref{sec:calendar}, as the model forecast does. Table~\ref{tab:optiontest} omits them from the count through expiration. On this basis and with actual dates, forecast (b) had 0.0329 more loss than (a) in the tuning period ($t=3.4$) and 0.0204 more in the test period ($t=2.4$). With estimated dates the differences were 0.0333 ($t=3.6$) and 0.0237 ($t=2.8$). Adding the model to the regression on the quote changed loss by $+0.0003$ ($t=0.2$) in the tuning period and by $+0.0005$ ($t=0.2$) in the test period. The calibration slope in the test period was $-0.23$ ($t=-1.5$) with estimated dates and $-0.07$ ($t=-0.4$) with actual dates.
 
 \paragraph{Scope.} This comparison covers stocks with the required option quotes and the interval from the first snapshot of the week to expiration. It does not measure forecast accuracy for stocks without quotes or for a full 21-day horizon.
 
@@ -1934,7 +1984,7 @@ Three further restrictions matter. The portfolios surviving from 2018 are a sele
 \item \emph{Option coverage.} Option data cover about 300 of the 1,000 stocks and expirations within 12 trading days. The 21-day forecast gains almost nothing from them, and stocks without options receive only the average adjustment.
 \item \emph{Industry classification.} Industries are based on the SEC's current SIC code for each filer, with no history. Half of the industry exposure of a company with revenue shares follows its revenue as it was reported at the time (Section~\ref{sec:exposures}). The other half does not, and neither does the classification of pairs of companies by industry.
 \item \emph{Estimation universe.} The model is estimated on about 1,000 stocks. Factor returns for small industries would be estimated more precisely on a broader universe.
-\item \emph{Announcement dates.} The original covariance estimates condition on realized dates. The estimated schedule was compared with that reference on the tuning period. Its results depend on the dating of releases and on which notices an archive preserves. A historical estimate of coverage can itself use later information if the source history is reconstructed retrospectively.
+\item \emph{Announcement dates.} The original covariance estimates condition on realized dates. The estimated schedule was compared with that reference in both periods. At 21 days it had higher loss in the test period, and no source studied reduced the difference. Its results depend on the dating of releases and on which notices an archive preserves. A historical estimate of coverage can itself use later information if the source history is reconstructed retrospectively.
 \item \emph{Dividends.} Dividend records are missing for about 340 securities that have since been delisted, which understates their returns on ex-dividend dates.
 \item \emph{Announcements of acquisition targets.} The text rule of Section~\ref{sec:calendar} marks the filing day of a quarterly report as an announcement day even when the company is the target of a pending acquisition and its price no longer responds to its results. The effect on the full-matrix loss is between 0.00002 and 0.00005.
 \item \emph{Shrinkage estimator.} The implementation of the Ledoit--Wolf estimator is a translation of the authors' published code. It has been tested for its mathematical properties but not compared numerically with the output of the original code.
@@ -2210,7 +2260,7 @@ Path & Contents \\
 \clearpage
 \subsection*{Dated inputs in Stated}
 
-In \path{stated/risk/model.py}, \code{MainModel} accepts an observed release matrix and a \code{Schedule} together, or neither. The matrix marks the return affected by an observed release. In \path{stated/risk/schedule.py}, a release's \code{unit} is its security column, \code{row} is its reaction day indexed from \code{trading\_days()}, and \code{late} records an after-close release. Include pre-sample history for fitting. A notice's \code{known} row is the first close at which it can be used. The caller supplies the dated sources. By default the schedule uses the filing and newswire notices supplied under \code{all}. Set \code{later=True} to use the expanded set under \code{every} including dates in prior results. The flags \code{calendars=True} and \code{pages=True} also admit the supplied company calendar and website records. The built-in US calendar supports 2018--2028 with history from 2015.
+In \path{stated/risk/model.py}, \code{MainModel} accepts an observed release matrix and a \code{Schedule} together, or neither. The matrix marks the return affected by an observed release. In \path{stated/risk/schedule.py}, a release's \code{unit} is its security column, \code{row} is its reaction day indexed from \code{trading\_days()}, and \code{late} records an after-close release. Include pre-sample history for fitting. A notice's \code{known} row is the first close at which it can be used. The caller supplies the dated sources. By default the schedule uses the notices supplied under \code{every}, which add dates in prior results to the filing and newswire notices, or those under \code{all} when \code{every} is absent. It also uses the company website records supplied under \code{pages}. Set \code{later=False} or \code{pages=False} to omit either addition, and \code{calendars=True} to admit the supplied company calendar records. The adjustment for the absence of a notice requires \code{silence=True}. It treats each source as complete unless its coverage by quarter is supplied. The built-in US calendar supports 2018--2028 with history from 2015.
 
 Option inputs require the schedule. The default \code{option\_dates=True} enables Section~\ref{sec:optiondates} in \path{stated/risk/options.py}. A quote's realized variance and count of subsequent releases can enter estimation only at maturity. The three-day variant of Section~\ref{sec:afterrelease} is available by passing the following configuration to \code{model.forecasts} for a model supplied with events, a schedule and acquisition records.
 \begin{verbatim}

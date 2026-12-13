@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+- Changed the risk schedule's defaults after a test-period comparison: it reads dates from prior results and company websites when supplied, and no longer adjusts for the absence of an expected notice unless `silence=True`. The specification reports the comparison.
+- Fixed the risk schedule choosing between two equally common notice sources in an order that varied from one process to the next, which made forecasts that use notice silence differ slightly between runs.
 - Added the historical SEC form and pending-target selection rules to the risk extra. Daily acquisition readings use those rules and record the triggering form for announcements.
 - Added cited acquisition filings to the base, Map and risk inputs, including events reported by targets.
 

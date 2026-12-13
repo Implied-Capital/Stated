@@ -1,6 +1,6 @@
 # Risk statistics
 
-The [US Equity Risk Model technical specification](risk-model-spec-v3.pdf) describes the covariance model and its evaluation. The original covariance comparison used actual future earnings dates. Section 10 reports the tuning-period cost of estimating those dates from information available at each close. Sections 17–20 cover portfolio VaR, expected shortfall and the evidence on extreme losses. The US portfolio study omitted the earnings calendar. The [LaTeX source](risk-model-spec-v3.tex) includes the figures and tables.
+The [US Equity Risk Model technical specification](risk-model-spec-v3.pdf) describes the covariance model and its evaluation. The original covariance comparison used actual future earnings dates. Section 10 reports the cost of estimating those dates from information available at each close, in the tuning period and the test period. Sections 17–20 cover portfolio VaR, expected shortfall and the evidence on extreme losses. The US portfolio study omitted the earnings calendar. The [LaTeX source](risk-model-spec-v3.tex) includes the figures and tables.
 
 Install the risk extra (NumPy, SciPy and pandas) from a checkout with `python -m pip install '.[risk]'`. They operate on supplied arrays. No data feed, graph, agent, separate repository or hosted service is required. Use a held-out period to test whether map inputs improve your forecasts.
 
@@ -99,9 +99,16 @@ and units. Keep dates and security order aligned across all inputs.
   indexed from `trading_days()` and `late` marks an after-close release.
   Include past releases for fitting. The built-in US calendar supports
   forecasts from 2018 through 2028 with history from 2015. A notice's
-  `known` row is the first eligible close. The schedule uses prior release
-  patterns, dated notices and the absence of an expected notice. Realized
-  events enter learning only when observed.
+  `known` row is the first eligible close. Supply notices as tables named
+  by source: `all` for filings and newswires, `every` for those plus the
+  dates a prior results release gave for the next one, and `pages` for
+  dates from a company's own website. Mark a website row `standing` when
+  it comes from a list of coming events, which can show a date before the
+  previous release. The schedule uses prior release patterns and these
+  notices. The adjustment for the absence of an expected notice is off
+  by default. It did not lower test-period loss. Pass `silence=True` with
+  `coverage` to enable it. Realized events enter learning only when
+  observed.
 - [Options](../stated/risk/options.py) require the schedule. Supply a DataFrame
   with trade and expiry panel rows (`tau`, `u_row`), inclusive `n_days`,
   security `col` (use the security count for the index), quoted variances
