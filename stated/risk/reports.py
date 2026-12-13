@@ -41,14 +41,25 @@ def save(database, baseline, candidate, rules, *, portfolios=None, label, inputs
             day = a.close[:10]
             if a.horizon == 1:
                 summary["dates"].append(day)
-            _write(folder / f"{day}-{a.horizon}.json", {"baseline": a.export(), "candidate": b.export()})
             left.append(a)
             right.append(b)
 
         for a, b in zip(baseline.sessions, candidate.sessions, strict=True):
             if a.returns != b.returns or set(a.securities) != set(b.securities):
                 raise ValueError("both models must use identical outcomes and membership")
-        summary["scores"] = compare(left, right, baseline.sessions, rules, portfolios=portfolios)
+        tails = {}
+        if portfolios:
+            from .tails import portfolio_risk
+            tails = {name: portfolio_risk(rows, baseline.sessions, portfolios)
+                     for name, rows in (("baseline", left), ("candidate", right))}
+        for i, (a, b) in enumerate(zip(left, right)):
+            record = {"baseline": a.export(), "candidate": b.export()}
+            if tails:
+                record["portfolio_risk"] = {
+                    name: {book: row.export() if (row := path[a.horizon][i // 2]) else None
+                           for book, path in books.items()} for name, books in tails.items()}
+            _write(folder / f"{a.close[:10]}-{a.horizon}.json", record)
+        summary["scores"] = compare(left, right, baseline.sessions, rules, portfolios=portfolios, tails=tails)
         for forecast, outcome in zip(right[::2], candidate.sessions[1:]):
             observed = {s: outcome.returns[s][0] for s in forecast.securities
                         if s in outcome.returns and outcome.returns[s][0] is not None}
