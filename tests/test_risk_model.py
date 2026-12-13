@@ -100,6 +100,40 @@ class RiskModelTests(unittest.TestCase):
         self.assertGreater(full.expected(17, [0], 1)[0], .9)
         self.assertLess(cut.expected(17, [0], 1)[0], .5)
 
+    def test_schedule_reads_website_dates_and_prior_results_by_default(self):
+        days = trading_days()[1200:1240]
+        releases = pd.DataFrame([dict(unit=0, row=r, late=False) for r in range(30, 1250, 63)])
+
+        def notice(known, named, standing=False):
+            return pd.DataFrame([dict(unit=0, known=known, row_open=named, row_close=named + 1, when="before",
+                                      kind="release", standing=standing, table=False, accession="test")])
+
+        def chance(notices, t=17, **options):
+            return Schedule(days, ["X"], releases=releases, notices=notices, **options).expected(t, [0], 1)[0]
+
+        self.assertGreater(chance({"pages": notice(1208, 1218)}), .9)
+        self.assertLess(chance({"pages": notice(1208, 1218)}, pages=False), .5)
+        # The previous release was on row 1164. Only a standing entry published before it still counts.
+        self.assertGreater(chance({"pages": notice(1150, 1218, standing=True)}), .9)
+        self.assertLess(chance({"pages": notice(1150, 1218)}), .5)
+        both = {"all": notice(1208, 1218), "every": notice(1208, 1221)}
+        self.assertGreater(chance(both, t=20), .9)
+        self.assertLess(chance(both), .5)
+        self.assertGreater(chance(both, later=False), .9)
+        self.assertGreater(chance({"all": notice(1208, 1218)}), .9)
+
+    def test_absence_of_notice_adjustment_is_opt_in(self):
+        days = trading_days()[1200:1240]
+        ids = [f"S{i}" for i in range(70)]
+        releases = pd.DataFrame([dict(unit=u, row=r, late=False) for u in range(70) for r in range(30, 1250, 63)])
+        # Every past release had ten sessions' notice. None has been given for the next one.
+        notices = pd.DataFrame([dict(unit=a.unit, known=a.row - 10, row_open=a.row, row_close=a.row + 1,
+                                     when="before", kind="release", standing=False, table=False, accession="test")
+                                for a in releases.itertuples() if 800 < a.row < 1200])
+        self.assertIsNone(Schedule(days, ids, releases=releases, notices={"all": notices}).quiet)
+        adjusted = Schedule(days, ids, releases=releases, notices={"all": notices}, silence=True)
+        self.assertGreater(adjusted.quiet.max(), .9)
+
     def test_reject_undated_and_invalid_inputs(self):
         m = self.model
         with self.assertRaisesRegex(ValueError, "as-of schedule"):

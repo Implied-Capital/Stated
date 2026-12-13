@@ -518,10 +518,24 @@ def usual_source(came: list[tuple[str, int]]) -> str | None:
 
 
 class Schedule:
+    """The chance, at each close, that a security's next release falls on each coming session.
+
+    `releases` is the history of observed releases. `notices` maps a source name to a table of dated notices,
+    each usable from its `known` row. `all` holds notices from filings and newswires. `every` holds those and
+    the dates a prior results release gave for the next one, and is used in place of `all` when supplied
+    (`later`). `pages` holds dates from a company's own website. A row marked `standing`, such as an entry in
+    a list of coming events, may have been public before the previous release. `calendar` holds dates from
+    a table of several quarters' dates and is read only with `calendars`.
+
+    `silence` lowers the chance of the sessions just ahead while a company that usually gives notice has
+    given none. It treats a source as complete unless `coverage` gives the share of its notices on record by
+    quarter. It is off by default: it lowered loss in the period its settings were chosen on and not in the
+    four years after (docs/risk-model-spec-v3.tex, "How much does uncertainty about the date cost?")."""
+
     def __init__(self, dates, sec_ids, *, releases, notices=None, coverage=None, use_notices: bool | str = True, plain: bool = False,
-                 notice_right: tuple | None = None, upto: int | None = None, silence: bool = True,
-                 held: bool = True, later: bool = False,
-                 calendars: bool = False, pages: bool = False):
+                 notice_right: tuple | None = None, upto: int | None = None, silence: bool = False,
+                 held: bool = True, later: bool = True,
+                 calendars: bool = False, pages: bool = True):
         days = trading_days()
         dates = pd.DatetimeIndex(dates)
         if dates.empty or dates[0].year < 2018 or dates[-1] > days[-1]:
@@ -545,7 +559,7 @@ class Schedule:
 
         by_unit: dict[int, list] = {}
         if use_notices:
-            source = ("every" if later else "all") if use_notices is True else use_notices
+            source = ("every" if later and "every" in notices else "all") if use_notices is True else use_notices
             for src in [source] + (["calendar"] if calendars else []) + (["pages"] if pages else []):
                 for n in notices[src].itertuples() if src in notices else ():
                     if upto is None or n.known <= upto:
