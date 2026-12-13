@@ -18,12 +18,18 @@ The Skyworks card links the product description and customer concentration to th
 
 The Factors and Risk pages describe the local tools. The Factors page's example cards use invented figures, and so does the card on the home page that splits one stock's return. The risk map on the home and Risk pages shows a stored run with 31 dates from July 1, 2019 through November 27, 2026. The original market inputs and model state are outside this checkout. The existing snapshots are preserved for inspection. None of those 31 forecasts can be reproduced from the public code alone.
 
-On the Risk model page, four more things are real, and all four come from the same stored run as the map. Everything else on the page is description.
+On the Risk model page, four more examples come from the same stored run as the map. The portfolio example comes from a separate study.
 
 - **The example days** in the card at the top: one stock's return on one day in six pieces that add up to it, the size the forecast expected of each piece, and how the stock's forecast variance divided the evening before. There are five, each chosen to show a different thing: JPMorgan Chase on April 9, 2025 (the market), U.S. Bancorp on March 13, 2023 (the industry), Tesla on October 24, 2024 (its own results), Dollar Tree on June 1, 2023 (a peer's results) and Discover on January 22, 2025 (a pending deal). A caption names another company only where the run records the fact.
 - **Calibration**, under "How the forecast is scored": realized over forecast variance for each piece and for the whole return, and how often a stock's own piece fell beyond two standard deviations, from January 3, 2023 through November 30, 2026. Those are the years after the ones the run's settings were chosen on. All seven ratios are shown, including the two furthest from one.
 - **How a company's risk divides**, in the map's panel when a company is selected, on both pages that carry the map: its variance forecast for the next trading day, divided between the market, industry, style, statistical factors, and what is left to the company and its peers.
 - **A company day by day**, in the strip under the map when a company is selected, on both pages that carry the map: its daily returns in the year to the map's date against the band of two standard deviations the forecast fixed each evening before, the days it was due to report results, the share of days that fell outside the band, and its five largest own moves of that year.
+
+### Portfolio VaR and expected shortfall
+
+The [portfolio example](risk-model/index.html#portfolio) uses the March 7, 2025 close from the US stock study in section 20 of the [risk model paper](../docs/risk-model-spec-v3.pdf). It holds the ten stocks ranked 61–70 by market capitalization on May 1, 2018 at fixed weights of 10% each. This run omitted revenue mix, earnings dates, option prices and acquisition terms. The example was selected because it was the study’s only 21-day breach of 99% VaR on long-only portfolios.
+
+The page embeds the two forecasts and a single series of cumulative additive returns, rounded to basis points. Both horizons start at zero and use the same March 10 close. The 21-day series ends on April 7 at −16.76%. The chart plots the 99% VaR threshold in return space (−15.93%), while the forecast table reports VaR and ES as positive losses. The probability column is in basis points of probability. The portfolio data are independent of the map export.
 
 ### The figures from the stored run
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Forecast volatility and covariance with Stated. See a stock’s return attributed to six pieces, how the forecasts held up out of sample, and a map of forecast correlations.">
+<meta name="description" content="Explore Stated’s equity risk model, from stock return attribution and forecast correlations to portfolio VaR and expected shortfall over 1 and 21 trading days.">
 <title>Risk model · Stated</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -77,6 +77,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 @media (max-width: 760px) { .nav-mid, .nav-end a.plain { display: none; } }
 h1 { margin: 0; max-width: 17ch; font-weight: 400; font-size: clamp(2.6rem, 5.6vw, 4.9rem); line-height: 1.03; letter-spacing: -0.035em; text-wrap: balance; }
 .lede { margin: 24px 0 0; max-width: 39rem; text-wrap: balance; font-size: clamp(1.05rem, 1.35vw, 1.2rem); color: var(--media-muted); }
+.lede a { text-decoration-color: var(--faint); text-underline-offset: 3px; }
 .btn { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-size: 1rem; font-weight: 500; line-height: 1; padding: 15px 26px; border-radius: 14px; transition: background-color 160ms ease; }
 .btn-light { background: var(--btn-bg); color: var(--btn-ink); }
 .btn-light:hover { background: var(--btn-hover); }
@@ -245,6 +246,61 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
 .feature-top .facts { margin-top: 32px; }
 .steps { margin: 14px 0 0; padding-left: 1.3em; }
 .steps li { padding-left: 4px; }
+
+/* Portfolio return and the VaR forecast issued at the initial close. */
+#portfolio .feature-top { align-items: center; gap: 24px 44px; }
+#portfolio h2 { max-width: 17ch; text-wrap: balance; }
+#portfolio .assumptions { margin-top: 20px; font: 12px/1.55 var(--mono); }
+#portfolio .days { min-height: 0; min-width: 0; }
+#portfolio .tabs { padding: 0; }
+#portfolio .headline { padding: 16px 20px 0; }
+#portfolio .period { color: var(--muted); font-size: 13px; }
+#portfolio .outcome { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
+#portfolio .return { font: 500 clamp(28px, 3.4vw, 36px)/1.3 var(--sans); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+#portfolio .difference { color: var(--muted); font-size: 13px; }
+#portfolio .breach { color: var(--down-ink); }
+#portfolio figure { margin: 19px 22px 0 60px; }
+#portfolio .plot { position: relative; height: 185px; touch-action: pan-y; cursor: crosshair; }
+#portfolio .plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
+#portfolio .tick { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); }
+#portfolio .tick:first-child { border-color: var(--faint); }
+#portfolio .tick span { position: absolute; right: calc(100% + 9px); transform: translateY(-53%); }
+#portfolio .tick, #portfolio .dates { font: 11.5px var(--mono); color: var(--muted); }
+#portfolio .dates { position: relative; height: 16px; margin: 10px 0 14px; }
+#portfolio .dates span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+#portfolio .dates span:first-child { transform: none; }
+#portfolio .dates span:last-child { transform: translateX(-100%); }
+#portfolio svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#portfolio path { stroke: var(--fg); stroke-width: 2.3; vector-effect: non-scaling-stroke; stroke-linejoin: round; fill: none; }
+#portfolio .threshold { position: absolute; left: 0; right: 0; border-top: 1.5px dashed currentColor; font: 12px var(--mono); color: var(--accent); }
+#portfolio .threshold span { position: absolute; bottom: 5px; padding-right: 5px; background: var(--win); white-space: nowrap; }
+#portfolio .dot { position: absolute; right: -4px; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--fg); box-shadow: 0 0 0 2px var(--win); }
+#portfolio .cursor { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--faint); pointer-events: none; }
+#portfolio .tooltip { position: absolute; white-space: nowrap; background: var(--fg); color: var(--bg); border-radius: 6px; font: 12px var(--mono); padding: 6px 9px; pointer-events: none; }
+#portfolio .forecast { border-top: 1px solid var(--rule); padding: 13px 20px 16px; background: var(--win-bar); }
+#portfolio .forecast h3 { font-size: 13px; font-weight: 500; margin: 0; }
+#portfolio dl { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 10px 0 0; gap: 8px; }
+#portfolio dt { font-size: 12px; color: var(--muted); }
+#portfolio dd { font: 500 15px var(--mono); margin: 4px 0 0; }
+#portfolio .var99 { color: var(--accent); }
+@media (min-width: 800px) {
+  #portfolio .feature-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+}
+@media (max-width: 799px) {
+  #portfolio h2, #portfolio .feature-says { max-width: none; }
+  #portfolio .plot { height: 155px; }
+}
+@media (max-width: 510px) {
+  #portfolio .feature-top { padding: 16px 12px; }
+  #portfolio .card-head, #portfolio .headline, #portfolio .forecast { padding-inline: 13px; }
+  #portfolio figure { margin-inline: 48px 16px; }
+  #portfolio .tick, #portfolio .dates { font-size: 10px; }
+  #portfolio dt, #portfolio .threshold { font-size: 11px; }
+  #portfolio dd { font-size: 13px; }
+}
+@media (max-width: 370px) {
+  #portfolio dl { display: grid; grid-template-columns: 1fr 1fr; }
+}
 </style>
 <link rel="stylesheet" href="../risk-map.css">
 </head>
@@ -265,7 +321,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     </div>
   </nav>
   <h1>Risk model</h1>
-  <p class="lede">Volatility and correlation forecasts for every stock in your universe, and a daily attribution of each stock’s return.</p>
+  <p class="lede">Stock volatility and correlation forecasts, daily return attribution, and <a href="#portfolio">portfolio VaR and expected shortfall</a> over 1 and 21 trading days.</p>
 </header>
 
 <section class="part" id="model">
@@ -285,7 +341,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <div class="card days rk" id="days" aria-live="polite"></div>
     </div>
 
-    <details open id="map">
+    <details open id="map-inputs">
       <summary>What the map adds</summary>
       <div class="folded">
         <p>The base is a market, industry and style factor model. The map adds three inputs to it.</p>
@@ -332,6 +388,53 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
   <div class="rm" data-src="../risk-map/" data-lists="off" style="margin-top: clamp(32px, 4vw, 48px)"></div>
 </section>
 
+<section class="part" aria-labelledby="portfolio-heading">
+  <article class="feature" id="portfolio">
+    <div class="feature-top">
+      <div>
+        <span class="feature-key">Portfolio risk · Experimental</span>
+        <h2 id="portfolio-heading">VaR and expected shortfall</h2>
+        <p class="feature-says">For horizons of 1 and 21 trading days, Stated reports 95% and 99% VaR, 99% ES and exceedance probabilities for custom loss thresholds.</p>
+        <p class="feature-says">The model fits a skewed Student’s <i>t</i> distribution to volatility-standardized portfolio losses. The 21-day forecast also incorporates an asymmetric GARCH projection of market variance.</p>
+        <p class="assumptions">Fixed weights · Long-only or long-short · Additive returns</p>
+      </div>
+      <div class="card days">
+        <div class="card-head">
+          <b>10 US stocks · Equal weight</b>
+          <div class="tabs" role="group" aria-label="Trading days ahead">
+            <button type="button" data-horizon="1" aria-pressed="false">1 day</button>
+            <button type="button" data-horizon="21" aria-pressed="true">21 days</button>
+          </div>
+        </div>
+        <div class="headline" aria-live="polite" aria-atomic="true">
+          <div class="period"></div>
+          <div class="outcome"><span class="return"></span><span class="difference"></span></div>
+        </div>
+        <figure>
+          <div class="plot" tabindex="0" role="slider" aria-label="Cumulative portfolio return by close" aria-valuemin="0">
+            <div class="grid"></div>
+            <div class="threshold"><span></span></div>
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+            <div class="dot endpoint"></div>
+            <div class="cursor" hidden><div class="dot"></div></div>
+            <div class="tooltip" hidden></div>
+          </div>
+          <div class="dates"></div>
+        </figure>
+        <div class="forecast">
+          <h3>Forecast at the March 7, 2025 close</h3>
+          <dl>
+            <div><dt>95% VaR</dt><dd class="var95"></dd></div>
+            <div><dt>99% VaR</dt><dd class="var99"></dd></div>
+            <div><dt>99% ES</dt><dd class="es99"></dd></div>
+            <div><dt>P(loss &gt; 5%)</dt><dd class="probability"></dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+
 <section class="part" id="every">
   <p class="label">Good to know</p>
 
@@ -339,7 +442,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <div class="row" id="time">
       <h3>Point in time</h3>
       <div>
-        <p>The model uses returns through the forecast close and only evidence available by that close. A filing released after the close must wait for a later forecast.</p>
+        <p>Live forecasts use returns and evidence available by the forecast close. The <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/risk-model-spec-v3.pdf">original covariance study</a> used realized earnings dates. The portfolio example excludes the earnings calendar.</p>
       </div>
     </div>
 
@@ -360,7 +463,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <a href="../features/">Features</a>
     <a href="../factors/">Factors</a>
     <a href="./">Risk model</a>
-    <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
+    <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/risk-statistics.md">Docs</a>
     <a href="../task-design-lookahead-bias.pdf">Paper</a>
     <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
   </nav>
@@ -423,6 +526,102 @@ addEventListener("DOMContentLoaded", function () {
     sized.innerHTML = "<p>The figures could not be loaded. Reload the page to try again.</p>";
   });
 });
+</script>
+<script>
+// March 7 portfolio example from section 20 of the technical specification.
+// Signed cumulative returns and positive loss forecasts are in basis points.
+(() => {
+  const dates = ["Mar 7", "Mar 10", "Mar 11", "Mar 12", "Mar 13", "Mar 14", "Mar 17", "Mar 18",
+    "Mar 19", "Mar 20", "Mar 21", "Mar 24", "Mar 25", "Mar 26", "Mar 27", "Mar 28", "Mar 31",
+    "Apr 1", "Apr 2", "Apr 3", "Apr 4", "Apr 7"];
+  const returns = [0, -148, -287, -312, -428, -238, -189, -208, -166, -150, -253, -178,
+    -242, -235, -286, -410, -344, -399, -271, -900, -1531, -1676];
+  const forecasts = {
+    1:  { var95: 222, var99: 357, es99: 446, probability: 19 },
+    21: { var95: 912, var99: 1593, es99: 2130, probability: 1435 }
+  };
+  const card = document.getElementById("portfolio");
+  const find = selector => card.querySelector(selector);
+  const buttons = card.querySelectorAll("[data-horizon]");
+  const plot = find(".plot"), cursor = find(".cursor"), tip = find(".tooltip");
+  const percent = bp => (bp < 0 ? "−" : "") + (Math.abs(bp) / 100).toFixed(2) + "%";
+  let horizon, floor, selected;
+  const x = i => 100 * i / horizon;
+  const y = bp => 100 * bp / floor;
+
+  function hideCursor() {
+    cursor.hidden = tip.hidden = true;
+  }
+
+  function selectClose(i, visible = true) {
+    selected = Math.max(0, Math.min(horizon, i));
+    const value = returns[selected];
+    const label = dates[selected] + " · " + percent(value);
+    plot.setAttribute("aria-valuenow", selected);
+    plot.setAttribute("aria-valuetext", label);
+    if (!visible) return hideCursor();
+    cursor.hidden = tip.hidden = false;
+    cursor.style.left = x(selected) + "%";
+    find(".cursor .dot").style.top = y(value) + "%";
+    tip.textContent = label;
+    tip.style.left = "clamp(0px, " + x(selected) + "%, 100% - " + tip.offsetWidth + "px)";
+    tip.style.top = "calc(" + y(value) + "% + " + (y(value) < 45 ? "13px" : "-40px") + ")";
+  }
+
+  function show(days) {
+    horizon = days;
+    floor = days === 1 ? -500 : -2000;
+    const forecast = forecasts[days], excess = -returns[days] - forecast.var99;
+    buttons.forEach(b => b.setAttribute("aria-pressed", Number(b.dataset.horizon) === days));
+    find(".period").textContent = "Cumulative return · Mar 7 – " + dates[days] + ", 2025";
+    find(".return").textContent = percent(returns[days]);
+    find(".difference").textContent = Math.abs(excess) + " bp " + (excess > 0 ? "beyond" : "inside") + " 99% VaR";
+    find(".difference").classList.toggle("breach", excess > 0);
+    for (const [key, bp] of Object.entries(forecast)) find("." + key).textContent = percent(bp);
+
+    const grid = find(".grid");
+    grid.replaceChildren();
+    for (let bp = 0; bp >= floor; bp -= days === 1 ? 100 : 500) {
+      const tick = document.createElement("div");
+      tick.className = "tick";
+      tick.style.top = y(bp) + "%";
+      tick.appendChild(document.createElement("span")).textContent = percent(bp).replace(".00", "");
+      grid.append(tick);
+    }
+    find(".dates").replaceChildren(...(days === 1 ? [0, 1] : [0, 7, 14, 21]).map(i => {
+      const label = document.createElement("span");
+      label.style.left = x(i) + "%";
+      label.textContent = dates[i];
+      return label;
+    }));
+    find(".threshold").style.top = y(-forecast.var99) + "%";
+    find(".threshold span").textContent = days + "-day 99% VaR  " + percent(-forecast.var99);
+    const points = returns.slice(0, days + 1).map((v, i) => x(i) + "," + y(v));
+    find("path").setAttribute("d", "M" + points.join(" L"));
+    find(".endpoint").style.top = y(returns[days]) + "%";
+    plot.setAttribute("aria-valuemax", days);
+    selectClose(days, false);
+  }
+
+  function inspect(event) {
+    const rect = plot.getBoundingClientRect();
+    selectClose(Math.round(horizon * (event.clientX - rect.left) / rect.width));
+  }
+  plot.addEventListener("pointerdown", inspect);
+  plot.addEventListener("pointermove", inspect);
+  plot.addEventListener("pointerleave", hideCursor);
+  plot.addEventListener("blur", hideCursor);
+  plot.addEventListener("keydown", event => {
+    if (event.key === "Escape") return hideCursor();
+    const next = { ArrowLeft: selected - 1, ArrowDown: selected - 1, ArrowRight: selected + 1,
+      ArrowUp: selected + 1, Home: 0, End: horizon };
+    if (!Object.hasOwn(next, event.key)) return;
+    event.preventDefault();
+    selectClose(next[event.key]);
+  });
+  buttons.forEach(b => b.addEventListener("click", () => show(Number(b.dataset.horizon))));
+  show(21);
+})();
 </script>
 </body>
 </html>
