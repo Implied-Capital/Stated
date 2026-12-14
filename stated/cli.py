@@ -112,7 +112,12 @@ def _parser():
                       "List the Sources about a record, newest publication first.", "record_id")
     sources.add_argument("--full", action="store_true", help="Return complete records instead of previews.")
     sources.add_argument("--since", metavar="DATE", help="Only Sources published after this date.")
+    sources.add_argument("--form", dest="forms", action="append", default=[], metavar="FORM",
+                         help="Match any named form or item. Repeat for more.")
+    sources.add_argument("--item", dest="items", action="append", default=[], metavar="ITEM",
+                         help="Match any named form or item. Repeat for more.")
     sources.add_argument("--limit", type=int, default=20)
+    sources.add_argument("--offset", type=int, default=0, help="Skip this many matching documents.")
     walk = command("expand", "expand", "Walk links from seed records, one or two hops, reporting each record's path.")
     walk.add_argument("seed_ids", nargs="+", metavar="SEED_ID")
     walk.add_argument("--depth", type=int, choices=(1, 2), default=1)

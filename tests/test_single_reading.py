@@ -215,6 +215,22 @@ class SingleReadingTests(unittest.TestCase):
         self.assertEqual(self.mix("2026-03-31")[0], {"power generation": 0.6, "retail electricity": 0.4})
         self.assertEqual(self.mix("2025-03-31")[0], {"power generation": 1.0})
 
+    def test_the_newest_matching_document_can_be_beyond_a_hundred_other_filings(self):
+        with RecordStore(self.path) as db:
+            for i in range(101):
+                other = db.create("Source", text=f"Unrelated filing {i}", author_id="setup",
+                                  attributes={"form": "8-K", "published": "2024-03-01"})
+                db.create_link(other.id, self.company, "about", author_id="setup")
+        self.document("Future annual report", LATER, "2025-02-20")
+        harness = Answers({"value": 4870, "quote": "The company employed 4,870 people at year end."})
+        (result,) = self.run_single(harness, features=("employees",))
+        self.assertTrue(result.done, result.detail)
+        self.assertEqual(len(harness.prompts), 1)
+        self.assertIn(REPORT, harness.prompts[0])
+        self.assertNotIn(LATER, harness.prompts[0])
+        with RecordStore(self.path) as db:
+            self.assertEqual(db.feature_values("employees").values[0]["value"], 4870)
+
     def test_questions_choose_the_excerpt_and_belong_to_a_single_reading(self):
         harness = Answers({"members": [
             {"member": "power generation", "value": 0.6, "quote": "power generation was 60% of revenue"},

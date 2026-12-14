@@ -203,6 +203,13 @@ def _check_limit(value: int, name: str = "limit") -> None:
         raise ValueError(f"{name} must be an integer from 1 to 1000")
 
 
+def _names(values, name: str) -> tuple[str, ...]:
+    values = (values,) if isinstance(values, str) else tuple(values)
+    if any(not isinstance(value, str) or not value.strip() for value in values):
+        raise ValueError(f"{name} must be nonblank strings")
+    return values
+
+
 def _refuse_refs(text: object) -> None:
     """Keep {ref:NAME} placeholders out of writes that have no refs to resolve them."""
     if isinstance(text, str) and _REF.search(text):
@@ -1545,22 +1552,35 @@ class RecordStore:
             (json.dumps(list(ids)),))}
         return Connections(links, has_more, {record: found[record] for record in ids})
 
-    def sources_about(self, record_id: str, *, since: str | None = None, limit: int = 20) -> RecordPage:
+    def _source_scope(self, record_id, forms, items):
+        """Use the same cutoff and filing selection for change detection and document lists."""
+        where = f"r.kind = 'Source' AND a.relation = 'about' AND a.to_key = ? AND {self._seen('r')}"
+        args = (self._record_key(record_id),)
+        if forms or items:
+            where += """ AND (json_extract(r.attributes, '$.form') IN (SELECT value FROM json_each(?))
+                        OR EXISTS (SELECT 1 FROM json_each(r.attributes, '$.items')
+                                   WHERE value IN (SELECT value FROM json_each(?))))"""
+            args += (json.dumps(forms), json.dumps(items))
+        return where, args
+
+    def sources_about(self, record_id: str, *, since: str | None = None, limit: int = 20, offset: int = 0,
+                      forms: Iterable[str] = (), items: Iterable[str] = ()) -> RecordPage:
         """The Sources linked `about` a record that a read at the cutoff sees, newest publication first and
         those with no publication date last. `since`, a date, keeps only those published after it.
-
-        has_more reports truncation.
+        A named form or any named item qualifies. Skip `offset` matches before taking the page.
         """
         _check_limit(limit)
+        if type(offset) is not int or not 0 <= offset < 2**63:
+            raise ValueError("offset must be a nonnegative SQLite integer")
         if since is not None and (not isinstance(since, str) or len(since) != 10 or _date(since) is None):
             raise ValueError("since must be a date, like 2023-02-24, or None")
+        where, args = self._source_scope(record_id, _names(forms, "forms"), _names(items, "items"))
         published = "substr(json_extract(r.attributes, '$.published'), 1, 10)"
         rows = self._db.execute(
             _RECORD_SELECT + f"""JOIN links a ON a.from_key = r.record_key
-                WHERE r.kind = 'Source' AND a.relation = 'about' AND a.to_key = ? AND {self._seen('r')}
-                  AND (? IS NULL OR {published} > ?)
-                ORDER BY {published} DESC, r.record_key DESC LIMIT ?""",
-            (self._record_key(record_id), since, since, limit + 1)).fetchall()
+                WHERE {where} AND (? IS NULL OR {published} > ?)
+                ORDER BY {published} DESC, r.record_key DESC LIMIT ? OFFSET ?""",
+            (*args, since, since, limit + 1, offset)).fetchall()
         return RecordPage(tuple(self._decode_record(row) for row in rows[:limit]), len(rows) > limit)
 
     def expand(self, seed_ids: Iterable[str], *, depth: int = 1, direction: str = "both",
