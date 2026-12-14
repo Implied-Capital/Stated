@@ -38,6 +38,30 @@ def passage_limits(count: int, limit: int | None) -> list[int]:
     return [each + 1] * extra + [each] * (count - extra)
 
 
+def selected(db, source_id: str, ranges, limit: int | None) -> list[tuple[int, int, str]]:
+    """Resolve a caller's windows on the selected document. Never fall back to unrelated text."""
+    if not isinstance(ranges, (tuple, list)) or not ranges:
+        raise ValueError(f"supply passage ranges for {source_id}")
+    if len(ranges) > (limit if limit is not None else PASSAGES):
+        raise ValueError("supplied ranges exceed the passage limit")
+    passages = []
+    for span in ranges:
+        if not isinstance(span, (tuple, list)) or len(span) != 2:
+            raise ValueError("supply a start and end byte for each passage")
+        start, end = span
+        if type(start) is not int or type(end) is not int or not 0 <= start < end:
+            raise ValueError("passages require nonempty byte ranges")
+        if passages and start <= passages[-1][0]:
+            raise ValueError("supply passages in increasing start byte order")
+        if end - start > 8000:
+            raise ValueError("passages cannot exceed 2000 characters")
+        text = db.read_source_text(source_id, start_byte=start, end_byte=end)
+        if len(text) > 2000 or not text.strip():
+            raise ValueError("supply nonblank passages of up to 2000 characters")
+        passages.append((start, end, text))
+    return passages
+
+
 def excerpt(db, source_id: str, queries, limit: int | None = None) -> list[tuple[int, int, str]]:
     """Search one document and return distinct (start, end, text) passages in document order.
 
