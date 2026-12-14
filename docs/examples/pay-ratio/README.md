@@ -9,6 +9,8 @@ model interpreted a passage correctly.
 
 For a classification that requires interpreting a grant design across
 passages, see the [relative shareholder return study](incentives.md).
+The [three-year study](transitions.md) compares two filings in one request
+and measures how much it costs to reuse independent readings.
 
 ## Reproduce the run
 

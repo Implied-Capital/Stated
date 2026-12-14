@@ -41,24 +41,32 @@ def prepare(folder, fetch=download, *, holdout=False):
 
 def prepare_trial(folder, rows, definition, fetch=download):
     """Put the feature and filings in a fresh database. Keep labels and offsets out."""
+    prepare_groups(folder, [[row] for row in rows], definition, fetch, every="month", start=DAY)
+
+
+def prepare_groups(folder, groups, definition, fetch, *, every, start):
+    """Load all dated filings for each subject before the first cutoff is read."""
     folder.mkdir()
     subjects = []
     with RecordStore(folder / "trial.sqlite", layer="pay-ratio-example") as db:
         db.define_feature(**definition, author_id="example")
-        db.schedule_feature(definition["key"], every="month", start=DAY)
-        for row in rows:
-            filing = row["filing"]
-            body = fetch(filing)
-            if sha256(body).hexdigest() != row["sha256"]:
-                raise ValueError(f"Markdown changed for {filing}")
-            company = db.create("Entity", text=row["company"], author_id="example",
-                                attributes={"cik": filing.split("/")[0].zfill(10)})
-            doc = db.ingest_source(description=f"{company.text} DEF 14A", document_text=body.decode(),
-                                   attributes={"published": row["published"], "form": "DEF 14A",
-                                               "url": f"https://www.sec.gov/Archives/edgar/data/{filing}"},
-                                   author_id="example")
-            db.create_link(doc.id, company.id, "about", author_id="example")
-            db.chunk_source(doc.id)
+        db.schedule_feature(definition["key"], every=every, start=start)
+        for rows in groups:
+            cik = rows[-1]["filing"].split("/")[0].zfill(10)
+            company = db.create("Entity", text=rows[-1]["company"], author_id="example", attributes={"cik": cik})
+            for row in rows:
+                filing = row["filing"]
+                if filing.split("/")[0].zfill(10) != cik:
+                    raise ValueError("a filing belongs to another issuer")
+                body = fetch(filing)
+                if sha256(body).hexdigest() != row["sha256"]:
+                    raise ValueError(f"Markdown changed for {filing}")
+                doc = db.ingest_source(description=f"{company.text} DEF 14A", document_text=body.decode(),
+                                       attributes={"published": row["published"], "form": "DEF 14A",
+                                                   "url": f"https://www.sec.gov/Archives/edgar/data/{filing}"},
+                                       author_id="example")
+                db.create_link(doc.id, company.id, "about", author_id="example")
+                db.chunk_source(doc.id)
             subjects.append(company.id)
     (folder / "subjects.txt").write_text("\n".join(subjects) + "\n", encoding="utf-8")
 

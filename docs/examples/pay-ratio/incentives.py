@@ -9,7 +9,7 @@ from pathlib import Path
 import benchmark
 
 KEY = "relative_tsr_role"
-DEFINITION = dict(key=KEY, type="category", categories=["component", "modifier", "neither"], instructions="""
+GRANT_RULE = """
 Classify how total shareholder return relative to peers or an index (relative TSR) determines the size
 or vesting of regular annual long-term equity grants to named executives for the latest completed
 fiscal year covered by this proxy. Follow the issuer's fiscal label. Include a formula setting the
@@ -23,8 +23,11 @@ Return null if the regular design is missing, ambiguous or there was no regular 
 
 Exclude one-off awards, annual cash incentives, older grants paying out this year, next year's
 changes, discretionary comparisons and Pay Versus Performance tables. Cite the grant year and terms.
-State the decisive mechanism in one sentence. Set period to FY followed by the fiscal year if known.
-""".strip())
+""".strip()
+
+DEFINITION = dict(key=KEY, type="category", categories=["component", "modifier", "neither"],
+                  instructions=GRANT_RULE + "\nState the decisive mechanism in one sentence. Set period to FY "
+                                            "followed by the fiscal year if known.")
 
 
 PERIOD_CHECK = """First determine the last fiscal year completed by publication. When the plan has the
