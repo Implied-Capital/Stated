@@ -20,11 +20,13 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
+import shlex
 import sys
 import tempfile
 import threading
 import time
 
+from .store import _names
 from .store import RecordStore
 from .harness import HarnessError, UsageLimit
 from .reranking import reranker_off
@@ -180,7 +182,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                                  session_minutes, forms, items, questions, redactions)
             else:
                 result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
-                                  session_minutes)
+                                  session_minutes, forms, items)
             report(result)
             if not result.done:
                 break
@@ -200,13 +202,6 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     return FeatureRun(tuple(d.key for d in definitions), tuple(results), remaining, tuple(derived))
 
 
-def _names(values, name: str) -> tuple[str, ...]:
-    values = (values,) if isinstance(values, str) else tuple(values)
-    if any(not isinstance(value, str) or not value.strip() for value in values):
-        raise ValueError(f"{name} must be nonblank strings")
-    return values
-
-
 def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, definitions, author: str, report,
                        forms: tuple[str, ...] = (), items: tuple[str, ...] = ()):
     """Confirm, without a session, each definition whose latest value about the subject was last read on or
@@ -216,14 +211,10 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
     from .features import _latest
     left = []
     with RecordStore(db_path, as_of=day) as db:
+        where, args = db._source_scope(subject_id, forms, items)
         published = db._db.execute(
-            f"""SELECT max(substr(json_extract(s.attributes, '$.published'), 1, 10)) FROM records s
-                JOIN links a ON a.from_key = s.record_key
-                WHERE s.kind = 'Source' AND a.relation = 'about' AND a.to_key = ? AND {db._seen('s')}
-                  AND (? OR json_extract(s.attributes, '$.form') IN (SELECT value FROM json_each(?))
-                       OR EXISTS (SELECT 1 FROM json_each(s.attributes, '$.items')
-                                  WHERE value IN (SELECT value FROM json_each(?))))""",
-            (db._record_key(subject_id), not (forms or items), json.dumps(forms), json.dumps(items))).fetchone()[0]
+            f"""SELECT max(substr(json_extract(r.attributes, '$.published'), 1, 10)) FROM records r
+                JOIN links a ON a.from_key = r.record_key WHERE {where}""", args).fetchone()[0]
         counted = "document about the subject" + (" of the forms and items this run counts" if forms or items else "")
         for definition in definitions:
             latest = _latest(db, definition.id, subject_id)
@@ -320,7 +311,7 @@ def _named(db_path: Path, subject_id: str, subject: str, day: str) -> str:
     return f"{subject}, named {row[0].strip()} on its latest document: one subject under both names"
 
 
-def _new_documents(db_path: Path, definitions, subject_id: str, day: str) -> str:
+def _new_documents(db_path: Path, definitions, subject_id: str, day: str, forms, items) -> str:
     """What the session is told about the documents it has to read: those about the subject published since
     the features due were last read, newest first, or the latest ones when a feature has no value yet."""
     from .features import _latest
@@ -333,29 +324,37 @@ def _new_documents(db_path: Path, definitions, subject_id: str, day: str) -> str
                 (db._record_key(latest.id), day)).fetchone()
             read_on.append(latest and (check[0] if check else latest.as_of))
         since = None if None in read_on else min(read_on)
-        page = db.sources_about(subject_id, since=since, limit=NEW_DOCUMENTS)
+        page = db.sources_about(subject_id, since=since, limit=NEW_DOCUMENTS, forms=forms, items=items)
+    flags = [f"--form={form}" for form in forms] + [f"--item={item}" for item in items]
+    scope = f"This run counts documents matching any of {shlex.join(flags)}. " if flags else ""
     if since is None:
         heading = "At least one feature has no value yet. The latest documents about the subject, newest first:"
     else:
         heading = (f"Documents about the subject published since these features were last read ({since}), "
                    "newest first:")
     if not page.records:
-        return ("No document about the subject is visible." if since is None else
-                f"No document about the subject has been published since these features were last read ({since}).")
+        noun = "matching document" if flags else "document"
+        return scope + (f"No {noun} about the subject is visible." if since is None else
+                        f"No {noun} about the subject has been published since these features were last read ({since}).")
     listed = "\n".join(f"- {r.attributes.get('published', 'undated')}: {' '.join(r.text.split())[:160]} "
                        f"(Source {r.id})" for r in page.records)
-    command = f"stated sources {subject_id}" + ("" if since is None else f" --since {since}")
-    more = f"\nThere are more; `{command}` lists them." if page.has_more else ""
-    return f"{heading}\n{listed}{more}\nRead each of them before you write or confirm a value."
+    more = ""
+    if page.has_more:
+        if since:
+            flags.extend(["--since", since])
+        command = shlex.join(["stated", "sources", subject_id, *flags, "--offset", str(len(page.records))])
+        more = (f"\nGet the next page with `{command}`. While has_more is true, increase --offset "
+                "by the number of records returned.")
+    return f"{scope}{heading}\n{listed}{more}\nRead each of them before you write or confirm a value."
 
 
 def _session(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
-             minutes: float) -> SessionResult:
+             minutes: float, forms, items) -> SessionResult:
     """One fresh session at the date's cutoff for every feature due then, tried again after a usage limit;
     done when each has a value or a check for the subject on the date afterwards."""
     env = os.environ | {"STATED_DB": str(db_path), "STATED_AS_OF": day, "STATED_FETCH": "0",
                         "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
-    documents = _new_documents(db_path, definitions, subject_id, day)
+    documents = _new_documents(db_path, definitions, subject_id, day, forms, items)
     subject = _named(db_path, subject_id, subject, day)
     prompt = _prompt(definitions, subject_id, subject, day, author, documents,
                      _latest_values(db_path, definitions, subject_id, day),

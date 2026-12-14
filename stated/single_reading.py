@@ -21,11 +21,8 @@ PASSAGES = 30  # Passages of up to 2,000 characters given to one reading.
 
 def newest_document(db, subject_id: str, forms=(), items=()):
     """The newest Source about the subject that the cutoff sees and the run counts, or None."""
-    for record in db.sources_about(subject_id, limit=100).records:
-        attributes = record.attributes
-        if not (forms or items) or attributes.get("form") in forms or set(attributes.get("items") or ()) & set(items):
-            return record
-    return None
+    page = db.sources_about(subject_id, forms=forms, items=items, limit=1)
+    return page.records[0] if page.records else None
 
 
 def question(definition) -> str:

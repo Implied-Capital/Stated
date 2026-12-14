@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import re
+import shlex
 from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
@@ -145,8 +146,10 @@ class FeatureRunTests(unittest.TestCase):
 
     def test_a_run_can_count_only_documents_of_named_forms_and_items(self):
         self.source(self.a, "2022-12-30", form="10-Q")
+        self.source(self.a, "2022-12-31", form="8-K", items=["9.01"])
         self.source(self.a, "2023-01-05", form="8-K", items=["5.02", "9.01"])  # Not results: no session.
         self.source(self.a, "2023-01-12", form="8-K", items=["2.02", "9.01"])
+        self.source(self.a, "2023-01-13", form="DEF 14A")  # Same interval as a counted 8-K.
         self.source(self.b, "2023-01-03", form="10-K")
         self.source(self.b, "2023-01-11", form="DEF 14A")
         harness, result, _ = self.run_with({}, skip_unchanged=True, forms=["10-Q", "10-K"], items=["2.02"])
@@ -157,13 +160,55 @@ class FeatureRunTests(unittest.TestCase):
         self.assertEqual(sorted(quiet), [("Bank A", "2023-01-09"), ("Bank B", "2023-01-16")])
         self.assertIn("of the forms and items this run counts", quiet[("Bank A", "2023-01-09")])
         self.assertEqual(result.remaining, 0)
+        first = next(p for s, d, *_, p in harness.calls if (s, d) == (self.a, "2023-01-02"))
+        self.assertIn("Filing of 2022-12-30", first)
+        self.assertNotIn("Filing of 2022-12-31", first)
         later = next(p for s, d, *_, p in harness.calls if (s, d) == (self.a, "2023-01-16"))
         self.assertIn("Filing of 2023-01-12", later)
+        self.assertNotIn("Filing of 2023-01-13", later)
         self.assertNotIn("Filing of 2023-01-05", later)  # Passed over on 2023-01-09, so not listed as new again.
         with self.assertRaisesRegex(ValueError, "need skip_unchanged"):
             self.run_with({}, items=["2.02"])
         with self.assertRaisesRegex(ValueError, "nonblank"):
             self.run_with({}, skip_unchanged=True, forms=[""])
+
+    def test_filtered_prompt_continues_after_matches_with_the_same_cutoff_and_since(self):
+        self.source(self.a, "2023-01-02", form="DEF 14A")
+        self.source(self.a, "2023-01-04", form="8-K", items=["2.02"])
+        self.source(self.a, "2023-01-05", form="8-K", items=["2.02"])
+        self.source(self.a, "2023-01-06", form="DEF 14A")
+        self.source(self.a, "2023-01-07", form="10-Q")
+        self.source(self.a, "2023-01-12", form="DEF 14A")  # Later than the page being read.
+        self.source(self.b, "2023-01-01", form="10-Q")
+        with mock.patch.object(feature_runs, "NEW_DOCUMENTS", 2):
+            harness, _, _ = self.run_with({}, skip_unchanged=True, forms="DEF 14A", items=["2.02"])
+        prompts = {(s, d): prompt for s, d, *_, prompt in harness.calls}
+        self.assertIn("No matching document", prompts[self.b, "2023-01-02"])
+        prompt = prompts[self.a, "2023-01-09"]
+        self.assertEqual(re.findall(r"Filing of ([\d-]+)", prompt), ["2023-01-06", "2023-01-05"])
+        command = re.search(r"`stated (sources [^`]+)`", prompt).group(1)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main(["--db", str(self.path), "--as-of", "2023-01-09", "--read-only",
+                                   *shlex.split(command)]), 0)
+        page = json.loads(out.getvalue())
+        self.assertEqual([row["published"] for row in page["records"]], ["2023-01-04"])
+        self.assertFalse(page["has_more"])
+        self.assertNotIn("next page", prompts[self.a, "2023-01-16"])
+
+    def test_source_pages_count_only_matches_even_with_same_day_filings(self):
+        for form in ("10-K", "8-K", "DEF 14A"):
+            self.source(self.a, "2023-01-01", form=form)
+        with RecordStore(self.path) as db:
+            for offset, form in enumerate(("DEF 14A", "10-K")):
+                page = db.sources_about(self.a, forms=["10-K", "DEF 14A"], limit=1, offset=offset)
+                self.assertEqual([r.attributes["form"] for r in page.records], [form])
+                self.assertEqual(page.has_more, offset == 0)
+            for invalid in (-1, True, 2**63):
+                with self.assertRaisesRegex(ValueError, "offset"):
+                    db.sources_about(self.a, offset=invalid)
+            with self.assertRaisesRegex(ValueError, "nonblank"):
+                db.sources_about(self.a, items=[" "])
 
     def test_a_run_with_the_reranker_off_tells_its_sessions_search_is_off(self):
         with mock.patch.dict("os.environ", {"STATED_RERANKER": "0"}):

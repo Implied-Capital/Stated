@@ -113,7 +113,7 @@ with RecordStore("research.sqlite") as db:
 
 `list_links(relation=None, author_id=None, created_by=None, since=None, after=None, limit=100)` pages through current links the same way and returns a `LinkPage` of `links` and `has_more`. `since` keeps links created or edited at or after the given UTC time, so an agent can see the connections others have added to the graph; `after` takes a link ID or unique prefix.
 
-`sources_about(record_id, since=None, limit=20)` returns a `RecordPage` of the Sources linked `about` a record, newest publication first and undated ones last. `since`, a date, keeps those published after it. At a cutoff it returns only what was published by then, which is how a feature run tells a session which documents are new.
+`sources_about(record_id, since=None, limit=20, offset=0, forms=(), items=())` returns a `RecordPage` of the Sources linked `about` a record, newest publication first and undated ones last. `since`, a date, keeps those published after it. At a cutoff it returns only what was published by then. Supply `forms` or `items` to select a document matching any listed form or item. The query skips `offset` matches before applying `limit`. Feature runs use the same filters when deciding whether to read and which documents to list.
 
 ## Check a model's formulas
 
