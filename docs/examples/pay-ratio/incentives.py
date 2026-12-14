@@ -50,12 +50,31 @@ def cases(holdout=False, *, reviewed=False):
     return [row | roles[row["filing"]] for row in benchmark.cases(holdout) if row["filing"] in roles]
 
 
+def later_cases():
+    """All subsequent filings in both original samples, with the expected fiscal year pinned separately."""
+    roles = labels("late.csv")
+    return [row | roles[row["filing"]] | {"sample": "later"}
+            for row in benchmark.cases() + benchmark.cases(True) if row["filing"] in roles]
+
+
 def score(folder, rows, definition=DEFINITION):
     report = benchmark.score_trial(folder, rows, definition)
     for result, row in zip(report["results"], rows, strict=True):
         result["sample"] = row["sample"]
+        if row.get("fiscal_year"):
+            year = row["fiscal_year"]
+            result["expected_period"] = year
+            result["period_matches"] = result["period"] in (
+                year, "FY " + year[2:], "FY" + year[-2:], "FY " + year[-2:])
     report["by_sample"] = {sample: Counter(r["status"] for r in report["results"] if r["sample"] == sample)
-                           for sample in ("base", "challenge")}
+                           for sample in sorted({r["sample"] for r in rows})}
+    dated = [r for r in report["results"] if "expected_period" in r]
+    if dated:
+        report["dated"] = len(dated)
+        report["exact_period_labels"] = sum(r["period"] == r["expected_period"] for r in dated)
+        report["period_matches"] = sum(r["period_matches"] for r in dated)
+        report["matches_with_period"] = sum(r["status"] in ("correct_unknown", "exact") and r["period_matches"]
+                                            for r in dated)
     return report
 
 
@@ -63,12 +82,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["prepare", "score"])
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--holdout", action="store_true", help="Use the second group of 30 issuers.")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--later", action="store_true", help="Use the 33 July through November filings.")
+    group.add_argument("--holdout", action="store_true", help="Use the second group of 30 issuers.")
     parser.add_argument("--reviewed", action="store_true", help="Apply the two post-run reference corrections.")
     parser.add_argument("--check-period", action="store_true", help="Use the follow-up instructions.")
     args = parser.parse_args()
     definition = CHECKED if args.check_period else DEFINITION
-    rows = cases(args.holdout, reviewed=args.reviewed)
+    if args.later and args.reviewed:
+        parser.error("--reviewed only applies to the first two groups")
+    rows = later_cases() if args.later else cases(args.holdout, reviewed=args.reviewed)
     if args.action == "prepare":
         benchmark.prepare_trial(args.folder, rows, definition)
     else:

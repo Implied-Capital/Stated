@@ -35,6 +35,33 @@ class IncentiveTests(unittest.TestCase):
             self.assertEqual(original, cases(holdout))
         self.assertEqual(len(filings), 60)
 
+    def test_later_study_includes_every_july_to_november_proxy_once(self):
+        source = self.study["benchmark"]
+        late = self.study["later_cases"]()
+        self.assertEqual(len(late), 33)
+        self.assertEqual({r["filing"] for r in late},
+                         {r["filing"] for r in source.cases() + source.cases(True)
+                          if "2026-07" <= r["published"] < "2026-12"})
+        earlier = self.study["cases"]() + self.study["cases"](holdout=True)
+        self.assertFalse({r["filing"] for r in earlier} & {r["filing"] for r in late})
+        for row in late:
+            self.assertIn(row["expected"], ["", "component", "neither", "modifier"])
+            self.assertIn(row["fiscal_year"], ["FY2025", "FY2026", ""])
+            self.assertLess(int(row["start"]), int(row["end"]))
+
+    def test_a_short_fiscal_label_can_match_the_year_but_missing_and_wrong_periods_cannot(self):
+        rows = [dict(sample="later", fiscal_year=year) for year in ["FY2026"] * 6 + [""]]
+        values = [("FY26", "exact"), ("FY 2026", "exact"), ("FY2026", "correct_unknown"), ("FY2025", "exact"),
+                  ("FY2026", "wrong_category"), (None, "pending"), (None, "correct_unknown")]
+        results = [dict(period=year, status=status) for year, status in values]
+        with patch.object(self.study["benchmark"], "score_trial", return_value={"results": results}):
+            report = self.study["score"](None, rows)
+        self.assertEqual(report["dated"], 6)
+        self.assertEqual(report["exact_period_labels"], 2)
+        self.assertEqual(report["period_matches"], 4)
+        self.assertEqual(report["matches_with_period"], 3)
+        self.assertNotIn("period_matches", results[-1])
+
     def test_category_mismatch_differs_from_unknown_even_with_the_right_citation(self):
         class Reader:
             name = "fixture"

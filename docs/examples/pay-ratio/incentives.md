@@ -97,4 +97,46 @@ The follow-up required evidence that a fiscal year labeled with the
 publication year had already ended. It also clarified how to treat a
 single new hire. This resolved the two 16-passage errors on the same
 cases used to revise the instructions. It took 34% longer. These are
-single runs and the follow-up needs a fresh sample.
+single runs. The next comparison uses new issuers.
+
+## Later filings from 33 different issuers
+
+After the follow-up, we selected **every** proxy from the two pay ratio
+samples accepted from July through November 2026. None of these issuers
+were in the first 60. Before running either definition, an AI coding
+agent used the full filings to pin [the answers](late.csv), including
+32 fiscal years, without independent human review. The Trade Desk's
+special meeting supplied no regular program or fiscal year. Credo
+explicitly skipped its fiscal 2026 annual grants.
+
+Repeat the commands above with `--later` on the Python commands. Omit
+`--holdout` and the `--reviewed` scoring step. Keep both search questions
+unchanged, including the year. We ran the revised instructions first,
+then the original at 16, eight and 30 passages. Each run made 33 calls
+on ten workers without retries.
+
+| Passages | Matches | Exact with selected range | Input tokens | Output tokens | Seconds | Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 | 33/33 | 16/31 | 696,587 | 41,298 | 30.0 | $0.2156 |
+| 16 | 33/33 | 13/31 | 457,136 | 38,490 | 24.4 | $0.1460 |
+| 8 | 32/33 | 10/31 | 306,173 | 37,884 | 23.9 | $0.0996 |
+| 16 with follow-up instructions | 32/33 | 14/31 | 461,742 | 54,941 | 34.1 | $0.1547 |
+
+The extra period check cost time and failed to improve results on new
+issuers. Both misses were abstentions on American Well. We counted the
+CEO's 2025 long-term award, following a 2024 award, as a regular grant.
+The model questioned whether it qualified given the separate grants to
+new hires. The reference remains unchanged.
+
+All four runs identified all 32 fiscal years. The scorer accepts a space
+after FY and two or four digits in this sample. It also reports exact
+string matches. The 30-passage run used 29 exact labels, the others 30.
+Keep the raw labels in view when matching on fiscal period.
+
+The selected byte range measures overlap with a single occurrence.
+For example, both the grant table and the footnotes give Jack Henry's
+relative return condition. The original 16-passage reading cited the
+table with the one-third weight. The reference points to another
+description. Inspect the actual cited ranges before treating a miss
+as unsupported. A citation can also be genuine while the interpretation
+is wrong.
