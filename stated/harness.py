@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 import json
+import math
 from pathlib import Path
 import re
 import shutil
@@ -97,6 +98,27 @@ class _Deadline:
             self._timer.cancel()
 
 
+def _claude_usage(result: dict) -> dict:
+    """Keep only counters from the final result. Assistant events and modelUsage can overlap them."""
+    fields = {}
+    models = result.get("modelUsage")
+    if isinstance(models, dict):
+        fields["models"] = tuple(sorted(models))
+    usage = result.get("usage")
+    if isinstance(usage, dict):
+        for field in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"):
+            value = usage.get(field)
+            if type(value) is int and value >= 0:
+                fields[field] = value
+    turns = result.get("num_turns")
+    if type(turns) is int and turns >= 0:
+        fields["num_turns"] = turns
+    cost = result.get("total_cost_usd")
+    if type(cost) in (int, float) and cost >= 0 and math.isfinite(cost):
+        fields["total_cost_usd"] = cost
+    return fields
+
+
 class ClaudeCode:
     """Claude Code in headless mode, with the user's own login and settings plus the permissions the
     product itself needs."""
@@ -111,19 +133,20 @@ class ClaudeCode:
         """Where Claude Code loads personal skills from, as the README's install step describes."""
         return (Path.home() / ".claude" / "skills",)
 
-    def run(self, prompt: str, *, cwd, env=None, timeout: float | None = None, writable=()) -> str:
+    def run(self, prompt: str, *, cwd, env=None, timeout: float | None = None, writable=(),
+            usage: dict | None = None) -> str:
         """The agent's final message. `writable` is for sandboxed harnesses; Claude Code's own CLI tool
         writes the database itself. The least the product needs: its own CLI and files in the workspace.
         Everything else follows the user's own settings, so a tool they have not allowed is refused as usual."""
         return self._call([self.executable, "-p", prompt, "--output-format", "stream-json", "--verbose",
-                           "--allowedTools", *ALLOWED_TOOLS], cwd, env, timeout)
+                           "--allowedTools", *ALLOWED_TOOLS], cwd, env, timeout, usage)
 
-    def answer(self, prompt: str, *, cwd, env=None, timeout: float | None = None) -> str:
+    def answer(self, prompt: str, *, cwd, env=None, timeout: float | None = None, usage: dict | None = None) -> str:
         """The model's reply to one request with every tool off: it can read nothing but the prompt."""
         return self._call([self.executable, "-p", prompt, "--output-format", "stream-json", "--verbose",
-                           "--tools", ""], cwd, env, timeout)
+                           "--tools", ""], cwd, env, timeout, usage)
 
-    def _call(self, command, cwd, env, timeout) -> str:
+    def _call(self, command, cwd, env, timeout, usage) -> str:
         try:
             process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8")
@@ -140,6 +163,8 @@ class ClaudeCode:
                 if isinstance(event, dict) and event.get("type") == "result":
                     result = event
         status = process.returncode
+        if result is not None and usage is not None:
+            usage.update(_claude_usage(result))
         if deadline.passed:
             raise HarnessError(_OVERTIME)
         if result is None:

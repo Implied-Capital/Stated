@@ -105,6 +105,11 @@ class FeatureRunTests(unittest.TestCase):
         quiet = [(s.subject, s.date) for s in result.sessions if not s.session]
         self.assertEqual(sorted(quiet), [("Bank A", "2023-01-09"), ("Bank B", "2023-01-16")])
         self.assertEqual(result.remaining, 0)
+        self.assertEqual(result.usage["calls"], 4)
+        self.assertTrue(all(not s.calls for s in result.sessions if not s.session))
+        self.assertIsNone(result.usage["input_tokens"])  # The custom harness reports no counters.
+        resumed = self.run_with({})[1]
+        self.assertEqual((resumed.usage["calls"], resumed.usage["total_cost_usd"]), (0, 0))
         with RecordStore(self.path) as db:
             check = db._db.execute("SELECT author_id FROM feature_checks").fetchall()
             self.assertEqual({row[0] for row in check}, {"feature-run/fake/no-new-documents"})
@@ -238,6 +243,7 @@ class FeatureRunTests(unittest.TestCase):
         self.assertEqual([(s.subject, s.date) for s in failed], [("Bank A", "2023-01-09"), ("Bank B", "2023-01-02")])
         self.assertIn("without a value or a check for runnable", failed[0].detail)
         self.assertIn("crashed", failed[1].detail)
+        self.assertEqual(result.usage["failed_calls"], 1)  # A reply without a write is a successful call.
         self.assertEqual(result.remaining, 5)
         harness, result, _ = self.run_with({}, max_sessions=2)
         self.assertEqual([(s, d) for s, d, *_ in harness.calls], [(self.a, "2023-01-09"), (self.a, "2023-01-16")])
@@ -258,6 +264,30 @@ class FeatureRunTests(unittest.TestCase):
             result = run_features(self.path, "runnable", [self.a], harness=harness, end="2023-01-02")
         sleep.assert_called_once_with(feature_runs.RETRY_MINUTES * 60)
         self.assertEqual((len(harness.calls), result.sessions[0].done), (2, True))
+        self.assertEqual([c.outcome for c in result.sessions[0].calls], ["limited", "ok"])
+        self.assertEqual((result.usage["usage_limits"], result.usage["calls"]), (1, 2))
+
+    def test_cli_reports_parallel_usage_without_mixing_subjects_or_inventing_totals(self):
+        def respond(prompt, *, usage, **options):
+            usage.update(input_tokens=10 if self.a in prompt else 20, total_cost_usd=0.05)
+            if self.a in prompt:
+                usage["output_tokens"] = 2
+            return "No value written."
+
+        output, errors = io.StringIO(), io.StringIO()
+        with mock.patch("stated.harness.install_skills"), mock.patch("stated.harness.ClaudeCode.run", side_effect=respond), \
+                contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            self.assertEqual(main(["--db", str(self.path), "run-features", "runnable", "--subject", self.a,
+                                   "--subject", self.b, "--to", "2023-01-02", "--workers", "2"]), 0)
+        summary = json.loads(output.getvalue())
+        self.assertGreater(summary["elapsed_seconds"], 0)
+        self.assertEqual(summary["remaining"], 2)
+        usage = summary["usage"]
+        self.assertEqual((usage["calls"], usage["input_tokens"], usage["total_cost_usd"]), (2, 30, 0.1))
+        self.assertIsNone(usage["output_tokens"])
+        calls = {row["subject_id"]: row["calls"][0] for row in map(json.loads, errors.getvalue().splitlines())}
+        self.assertEqual((calls[self.a]["input_tokens"], calls[self.b]["input_tokens"]), (10, 20))
+        self.assertAlmostEqual(usage["call_seconds"], sum(call["seconds"] for call in calls.values()))
 
     def test_runs_take_workers_and_limits_in_range(self):
         for options in ({"workers": 0}, {"workers": 33}, {"max_sessions": 0}):

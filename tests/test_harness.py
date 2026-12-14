@@ -36,6 +36,28 @@ class ClaudeCodeTests(unittest.TestCase):
                          ["-p", "Write the value.", "--output-format", "stream-json", "--verbose",
                           "--allowedTools", "Bash(stated:*)", "Read", "Write"])
 
+    def test_usage_is_only_the_final_counters_even_on_error(self):
+        counts = {"input_tokens": 2, "cache_creation_input_tokens": 118, "cache_read_input_tokens": 314,
+                  "output_tokens": 7}
+        result = {"type": "result", "result": "private reply", "usage": {**counts, "iterations": [counts]},
+                  "modelUsage": {"claude-haiku-5-5": {"inputTokens": 99}}, "num_turns": 2, "total_cost_usd": 0.01}
+        for error in (False, True):
+            harness = ClaudeCode(self.executable({"type": "assistant", "usage": counts}, dict(result, is_error=error)))
+            usage = {}
+            if error:
+                with self.assertRaises(HarnessError):
+                    harness.run("Read.", cwd=self.directory, usage=usage)
+            else:
+                self.assertEqual(harness.answer("Read.", cwd=self.directory, usage=usage), "private reply")
+            self.assertEqual(usage, {**counts, "models": ("claude-haiku-5-5",), "num_turns": 2, "total_cost_usd": 0.01})
+
+    def test_malformed_or_missing_counters_do_not_invalidate_a_reply(self):
+        result = {"type": "result", "result": "answer", "modelUsage": [], "total_cost_usd": "unknown",
+                  "usage": {"input_tokens": -1, "output_tokens": True, "cache_read_input_tokens": 0}}
+        usage = {}
+        self.assertEqual(ClaudeCode(self.executable(result)).answer("Read.", cwd=self.directory, usage=usage), "answer")
+        self.assertEqual(usage, {"cache_read_input_tokens": 0})
+
     def test_an_agent_past_its_time_is_stopped(self):
         path = self.directory / "claude"
         path.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(30)\n")
