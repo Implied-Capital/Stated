@@ -2,7 +2,7 @@
 
 A session reads across a subject's documents with the `stated` commands and writes its own value. A single
 reading is given one excerpt, the passages of the subject's newest counted document nearest the feature's
-question, and answers in JSON with a quote for every value. Stated then does the writing: each quote is
+question, and answers in JSON with evidence for each value. Stated then does the writing: each quote is
 resolved against the stored text as any citation is, and an answer with a quote that is not there writes
 nothing. It is a way to run an agentic feature, chosen for a run and not kept on the definition, for a field
 read once a year for a thousand companies. See docs/map.md.
@@ -90,6 +90,7 @@ def locate(passages, quote: str) -> dict:
 def prompt(definition, subject: str, day: str, document, passages, standing=None) -> str:
     from .feature_runs import _value_type
     if _is_set(definition):
+        body = "\n\n".join(f"[bytes {start}-{end}]\n{text.strip()}" for start, end, text in passages)
         shape = ('{"members": [{"member": "<one of the list>", "value": 0.0, "quote": "<a passage copied from the '
                  'excerpt, word for word, under 200 characters>"}]}\nGive only the members that apply. Answer '
                  '{"members": []} if the excerpt does not let you tell.')
@@ -104,10 +105,17 @@ def prompt(definition, subject: str, day: str, document, passages, standing=None
                        "another only if the excerpt shows the business itself changed or the member plainly "
                        "does not fit it.")
     else:
-        shape = ('{"value": <a value of the type, or null>, "quote": "<a passage copied from the excerpt, word for '
-                 'word, under 200 characters, that the value rests on; null with a null value>"}')
+        shape = ('{"value": <typed value or null>, "period": <label as instructed or null>, '
+                 '"text": "<explain the reading as instructed, including why if null>", '
+                 '"passages": [<supporting passage numbers>], "expires": <"YYYY-MM-DD" or null>}\n'
+                 'Cite the fewest numbered passages that support the reading, including both labels and figures. '
+                 'For null, cite any explicit reason. If the excerpt lacks evidence, say what is missing '
+                 'and use an empty list. Never infer non-disclosure from an incomplete excerpt. '
+                 'Keep text concise. Do not copy the passages. '
+                 'If the instructions limit the age of the evidence, give the first future date the reading '
+                 'would lapse without another document in expires. Otherwise use null.')
         listed = ""
-    body = "\n\n".join(f"[bytes {start}-{end}]\n{text.strip()}" for start, end, text in passages)
+        body = "\n\n".join(f"[Passage {i}]\n{text.strip()}" for i, (_, _, text) in enumerate(passages, 1))
     return (f"You are given an excerpt of one document about {subject} and a question to answer from it, as of "
             f"{day}. Describe what the excerpt says. Do not forecast, and use nothing you know about the subject "
             "from elsewhere or from later. Run no command and read nothing else.\n\n"
@@ -120,13 +128,11 @@ def prompt(definition, subject: str, day: str, document, passages, standing=None
 def again(prompt: str, reply: str, error) -> str:
     """The request to send after an answer that could not be written: the same one, with that answer and why."""
     return (f"{prompt}\n\n### Your earlier answer\n{reply.strip()[:4000]}\n\nIt could not be written: {error}. "
-            "Answer again in the same shape. Copy each quote from the excerpt exactly, one unbroken passage with "
-            "nothing left out or put together, and give only values the value type allows.")
+            "Answer again in the same shape. Use only the supplied passages and give only values the type allows.")
 
 
 def parse(definition, answer: str) -> dict:
-    """The answer as {"members": {member: (value, quote)}} for a set or {"value", "quote"}; ValueError if it is
-    not the shape asked for or a value does not fit the definition."""
+    """Check the answer's shape and value type before resolving its quotes."""
     found = re.search(r"\{.*\}", answer, flags=re.S)
     try:
         raw = json.loads(found.group(0)) if found else None
@@ -136,10 +142,26 @@ def parse(definition, answer: str) -> dict:
         raise ValueError("the answer is not a JSON object")
     quoted = lambda q: isinstance(q, str) and len(q.strip()) >= 12
     if not _is_set(definition):
-        value, quote = raw.get("value"), raw.get("quote")
-        if isinstance(value, list) or not fits(definition, value) or (value is not None and not quoted(quote)):
-            raise ValueError(f"{value!r} with the quote {quote!r} is not a value of {definition.key} and its passage")
-        return {"value": value, "quote": quote if value is not None else None}
+        value = raw.get("value")
+        if "value" not in raw or isinstance(value, list) or not fits(definition, value):
+            raise ValueError(f"give a value of {definition.key} or explicit null")
+        # Continue accepting a harness that answers with the original single quote.
+        quote, selected = raw.get("quote"), raw.get("passages", [])
+        if ("quote" in raw) == ("passages" in raw):
+            raise ValueError("use only passage numbers to cite evidence")
+        if quote is not None and not quoted(quote):
+            raise ValueError("give a supporting passage")
+        if not isinstance(selected, list) or any(type(i) is not int or i < 1 for i in selected):
+            raise ValueError("passages must be a list of positive passage numbers")
+        if value is not None and not (selected or quote):
+            raise ValueError("cite at least one passage supporting the value")
+        text, period = raw.get("text"), raw.get("period")
+        if (text is not None or "passages" in raw) and (not isinstance(text, str) or not text.strip()):
+            raise ValueError("explain the reading in text, including why if null")
+        if period is not None and (not isinstance(period, str) or not period.strip()):
+            raise ValueError("period must be a nonblank label or null")
+        return {"value": value, "quote": quote, "passages": sorted(set(selected)),
+                "period": period, "text": text, "expires": raw.get("expires")}
     out = {}
     for item in raw.get("members") if isinstance(raw.get("members"), list) else [None]:
         if isinstance(item, dict) and item.get("value") in (0, None) and not isinstance(item.get("value"), bool):
@@ -177,7 +199,7 @@ def write(db, definition, subject_id: str, source_id: str | None, passages, answ
     Every quote is found in the excerpt the reading was given and resolved against the document's stored text
     there; one that is not in the excerpt refuses the whole write."""
     latest = _latest(db, definition.id, subject_id)
-    cite = lambda quote: [{"source_id": source_id} | locate(passages, quote)]
+    cite = lambda quote: {"source_id": source_id} | locate(passages, quote)
     about = lambda ref: {"from_id": ref, "to_id": subject_id, "relation": "about"}
     units = {"units": definition.units} if definition.units else {}
     records, links = [], []
@@ -203,7 +225,7 @@ def write(db, definition, subject_id: str, source_id: str | None, passages, answ
             records.append({"ref": ref, "kind": "Variable", "attributes": attributes,
                             "text": f"{name}: {value}, read from one excerpt." if value is not None
                             else f"{name} is no longer in the latest report's mix."}
-                           | ({"citations": cite(quote)} if quote else {}))
+                           | ({"citations": [cite(quote)]} if quote else {}))
             links.append(about(ref))
             if before is not None:
                 links.append({"from_id": ref, "to_id": before["id"], "relation": "updates"})
@@ -212,20 +234,37 @@ def write(db, definition, subject_id: str, source_id: str | None, passages, answ
             value = definition.max  # The members' rounding, within the tolerance the head is checked to.
     else:
         value = answer["value"]
-    same = latest is not None and not records and (
+    citations = [cite(answer["quote"])] if answer.get("quote") else []
+    for number in answer.get("passages", ()):
+        if number > len(passages):
+            raise ValueError(f"passage {number} is outside the excerpt of {len(passages)} passages")
+        start, end, text = passages[number - 1]
+        if db.read_source_text(source_id, start_byte=start, end_byte=end) != text:
+            raise ValueError(f"passage {number} does not match the source")
+        citations.append({"source_id": source_id, "start_byte": start, "end_byte": end})
+    details = {k: answer[k] for k in ("period", "expires") if answer.get(k) is not None}
+    same = latest is not None and not records and latest.attributes.get("period") == details.get("period") and (
         latest.attributes.get("value") == value or (isinstance(value, (int, float)) and not isinstance(value, bool)
         and isinstance(latest.attributes.get("value"), (int, float)) and abs(latest.attributes["value"] - value) <= 1e-9))
+    if same and not _is_set(definition) and (details or value is None):
+        # Renewing time-bound evidence or changing the reason for an unknown needs its own basis.
+        # A plain unchanged count without a period or expiry still gets a confirmation.
+        previous = latest.attributes.get("citations") or ()
+        same = [(c["source_id"], c["start_byte"]) for c in previous] == [
+            (c["source_id"], c["start_byte"]) for c in citations]
+        if not citations and answer.get("text") and latest.text != answer["text"]:
+            same = False
     if same and latest.as_of < db._stamp():
-        db.confirm_value(latest.id, author_id=author)
+        db.confirm_value(latest.id, author_id=author, expires=details.get("expires"))
         return f"{definition.key}: confirmed {latest.id}, the reading is unchanged."
     if same:
         return f"{definition.key}: {latest.id} already stands for this date."
-    quote = None if _is_set(definition) else answer["quote"]
+    text = (f"A single reading of {source_id}." if source_id else
+            "No document about the subject that the run counts was visible, so the value is unknown.")
     records.append({"ref": "head", "kind": "Variable",
-                    "text": f"A single reading of {source_id}." if source_id else
-                    "No document about the subject that the run counts was visible, so the value is unknown.",
-                    "attributes": {"feature": definition.id, "key": definition.key, "value": value} | units}
-                   | ({"citations": cite(quote)} if quote else {}))
+                    "text": answer.get("text") or text,
+                    "attributes": {"feature": definition.id, "key": definition.key, "value": value} | units | details}
+                   | ({"citations": citations} if citations else {}))
     links.append(about("head"))
     if latest is not None:
         links.append({"from_id": "head", "to_id": latest.id, "relation": "updates"})
