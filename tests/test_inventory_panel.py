@@ -64,3 +64,49 @@ class InventoryPanelTests(unittest.TestCase):
         first["sha256"] = "changed"
         with self.assertRaisesRegex(ValueError, "citation mismatch"):
             list(panel.export(trial, rows))
+
+
+class InventoryAuditTests(unittest.TestCase):
+    def setUp(self):
+        loader = importlib.util.spec_from_file_location("inventory_score", path.with_name("score.py"))
+        self.score = importlib.util.module_from_spec(loader)
+        loader.loader.exec_module(self.score)
+        common = dict(cik="1", form="10-Q", period="", published="", cutoff="2021-03-31",
+                      filing="1/2/f.htm", stratum="hit", sha256="hash", hits="1")
+        self.plan = [dict(common, ranges=[[0, 10]])]
+        self.row = dict(common, status="headwind", indicator="1", citations="[[0,10]]")
+        self.audit = [dict(common, reference="headwind", start="2", end="10")]
+
+    def test_agreement_excludes_unscreened_dates_and_counts_abstentions(self):
+        missing = dict(cik="1", cutoff="2021-06-30")
+        blank = dict.fromkeys(self.row, "") | missing | dict(status="no_report", citations="[]")
+        unknown = dict(self.row, status="uncertain", indicator="", citations="[]")
+        result = self.score.check(self.plan + [missing], [self.row, blank], self.audit, [unknown, blank])
+        self.assertEqual(result["repeat"], {"headwind/uncertain": 1})
+        self.assertEqual(result["evidence"]["with_reference"], 1)
+        self.assertEqual(result["audit"]["hit/headwind"], {"headwind": 1})
+        self.audit[0]["end"] = "11"
+        result = self.score.check(self.plan, [self.row], self.audit, [self.row])
+        self.assertEqual(result["evidence"]["with_reference"], 0)
+
+    def test_rejects_different_inputs_missing_repeats_and_broken_evidence(self):
+        for changes in (dict(sha256="changed"), dict(cutoff="later"), dict(citations="[[0,11]]"),
+                        dict(status="pending"), dict(indicator="0"), dict(citations="[]")):
+            with self.subTest(changes), self.assertRaises(ValueError):
+                self.score.check(self.plan, [self.row], self.audit, [self.row | changes])
+        for audit, repeat in (([], [self.row]), (self.audit, [])):
+            with self.assertRaises(ValueError):
+                self.score.check(self.plan, [self.row], audit, repeat)
+
+    def test_usage_counts_earlier_attempts_only_after_completion(self):
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        summary = folder / "summary.jsonl"
+        usage = dict(calls=3, models=["fixture"], total_cost_usd=0.1, input_tokens=1, output_tokens=2,
+                     cache_creation_input_tokens=3, cache_read_input_tokens=4, usage_limits=0, failed_calls=0)
+        first = json.dumps(dict(elapsed=10, usage=usage, remaining=1))
+        summary.write_text(first)
+        with self.assertRaisesRegex(ValueError, "unfinished"):
+            self.score.usage(folder)
+        summary.write_text(first + "\n" + json.dumps(dict(elapsed=5, usage=usage, remaining=0)))
+        totals = self.score.usage(folder)
+        self.assertEqual((totals["calls"], totals["seconds"], totals["total_cost_usd"]), (6, 15, 0.2))

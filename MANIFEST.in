@@ -37,3 +37,5 @@ include docs/map.md docs/python-api.md docs/releasing.md docs/risk-statistics.md
 include tools/check-package.sh
 include docs/examples/inventory/panel.py
 include docs/examples/inventory/README.md
+include docs/examples/inventory/score.py
+include docs/examples/inventory/audit.csv

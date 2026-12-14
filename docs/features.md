@@ -157,6 +157,8 @@ JSON
 
 The [oil and gas example](examples/oil-and-gas/) goes through every step on real filings: 18 producers, three features, weekly from January 2025 to December 2026, on the hosted base layer.
 
+The [customer inventory example](examples/inventory/) follows 500 companies for 20 quarters. It measures the cost and repeatability of reading screened passages and audits both selected and skipped reports.
+
 ## Import a feature from a table
 
 Use an existing CSV Source from `ingest-table`, an unscheduled scalar feature from `define-feature` and the Entities whose values the table supplies. No agent or model is involved. For example, suppose a table released on February 2 has columns `issuer,month,amount,released,edition`. Define `sales` as a number in USD. For a row like `0000000001,2026-01,15,2026-02-01T10:00:00Z,1`, save this mapping as `sales.json`.
