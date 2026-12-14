@@ -30,7 +30,7 @@ For a live run, review the [feature example](examples/feature-run/) and
 [provider and privacy guidance](base-layer.md) first. The offline timings
 exclude installation unless stated. A live answer or reading can cost money.
 
-The [CEO pay ratio benchmark](examples/pay-ratio/) checks live single readings against source references prepared before the model runs. It compares two passage limits across 300 companies, reporting exact answers and citation coverage separately.
+The [CEO pay ratio benchmark](examples/pay-ratio/) checks live single readings against source references prepared before the model runs. It compares two passage limits across 300 companies, reporting exact answers and citation coverage separately. A [second study](examples/pay-ratio/incentives.md) tests three passage limits on 60 executive pay plans, including how often a reading mistakes a new plan for the last completed year’s grants.
 
 ## Map coverage
 
