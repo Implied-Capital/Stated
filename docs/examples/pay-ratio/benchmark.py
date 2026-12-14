@@ -1,0 +1,121 @@
+"""Prepare and score one CEO pay ratio reading per proxy. Neither step calls a model."""
+
+import argparse
+from collections import Counter
+import csv
+from hashlib import sha256
+import json
+from pathlib import Path
+from urllib.request import urlopen
+
+from stated import RecordStore
+
+DAY = "2026-11-30"
+KEY = "ceo_pay_ratio"
+INSTRUCTIONS = """Report the primary disclosed CEO to median employee annual total compensation ratio for the
+issuer for the latest completed fiscal year. Give the CEO multiple as printed, preserving decimals. Use the
+issuer's main workforce disclosure. Exclude supplemental, alternative, subgroup and subsidiary ratios.
+If shown as 1 to N and the CEO earns more, report N. Do not compute a missing ratio from dollar amounts.
+If there is no explicit ratio, or there are separate co-CEO ratios without one primary figure, return null.
+Cite the passage containing the ratio or explaining why it is unavailable. Set period to FY followed by the
+year if known. Keep the explanation to one short sentence."""
+
+
+def cases():
+    with Path(__file__).with_name("cases.csv").open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def download(filing):
+    with urlopen(f"https://data.statedlabs.com/edgar/data/{filing}.md", timeout=30) as response:
+        return response.read()
+
+
+def prepare(folder, fetch=download):
+    folder.mkdir()
+    subjects = []
+    with RecordStore(folder / "trial.sqlite", layer="pay-ratio-example") as db:
+        db.define_feature(key=KEY, type="number", units="times", min=0, instructions=INSTRUCTIONS, author_id="example")
+        db.schedule_feature(KEY, every="month", start=DAY)
+        for row in cases():
+            filing = row["filing"]
+            body = fetch(filing)
+            if sha256(body).hexdigest() != row["sha256"]:
+                raise ValueError(f"Markdown changed for {filing}")
+            company = db.create("Entity", text=row["company"], author_id="example",
+                                attributes={"cik": filing.split("/")[0].zfill(10)})
+            doc = db.ingest_source(description=f"{company.text} DEF 14A", document_text=body.decode(),
+                                   attributes={"published": row["published"], "form": "DEF 14A",
+                                               "url": f"https://www.sec.gov/Archives/edgar/data/{filing}"},
+                                   author_id="example")
+            db.create_link(doc.id, company.id, "about", author_id="example")
+            db.chunk_source(doc.id)
+            subjects.append(company.id)
+    (folder / "subjects.txt").write_text("\n".join(subjects) + "\n", encoding="utf-8")
+
+
+def classify(expected, actual):
+    if expected is None:
+        return "correct_unknown" if actual is None else "false_positive"
+    if actual is None:
+        return "abstained"
+    return "exact" if actual == expected else "wrong_number"
+
+
+def covers(start, end, citations):
+    """Adjacent citations can cover a reference split across two passages."""
+    for left, right in sorted(citations):
+        if left > start:
+            return False
+        start = max(start, right)
+        if start >= end:
+            return True
+    return False
+
+
+def score(folder):
+    """Count each reference once, even if the run stopped before reaching it."""
+    rows = cases()
+    subjects = (folder / "subjects.txt").read_text(encoding="utf-8").splitlines()
+    if len(set(subjects)) != len(rows) or len(subjects) != len(rows):
+        raise ValueError("expected a distinct subject for each filing")
+    results = []
+    with RecordStore(folder / "trial.sqlite", as_of=DAY, read_only=True) as db:
+        if db.read_feature(KEY).instructions != INSTRUCTIONS:
+            raise ValueError("the trial used different instructions")
+        page = db.feature_values(KEY, start=DAY, end=DAY, limit=1000)
+        values = {v["entity_id"]: v for v in page.values}
+        if page.has_more or len(values) != len(page.values) or values.keys() - set(subjects):
+            raise ValueError("unexpected or duplicate readings")
+        for row, subject in zip(rows, subjects, strict=True):
+            source, = db.sources_about(subject).records
+            if db.source_fingerprint(source.id)[0] != row["sha256"] or source.attributes["published"] != row["published"]:
+                raise ValueError(f"wrong source for {row['company']}")
+            expected = float(row["expected"]) if row["expected"] else None
+            v = values.get(subject)
+            actual = v["value"] if v else None
+            status = classify(expected, actual) if v else "pending"
+            spans = []
+            for citation in v["evidence"] if v else ():
+                start, end = citation["start_byte"], citation["end_byte"]
+                if citation["source_id"] != source.id or citation["quote"] != db.read_source_text(
+                        source.id, start_byte=start, end_byte=end):
+                    raise ValueError(f"citation mismatch for {row['company']}")
+                spans.append((start, end))
+            cited = covers(int(row["start"]), int(row["end"]), spans) if row["start"] else None
+            results.append(dict(company=row["company"], filing=row["filing"], expected=expected,
+                                actual=actual, status=status, reference_cited=cited))
+    return {"total": len(results), "counts": Counter(r["status"] for r in results),
+            "exact_with_reference": sum(r["status"] == "exact" and r["reference_cited"] is True for r in results),
+            "results": results}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["prepare", "score"])
+    parser.add_argument("folder", type=Path)
+    args = parser.parse_args()
+    if args.action == "prepare":
+        prepare(args.folder)
+    else:
+        print(json.dumps(score(args.folder), indent=2))
