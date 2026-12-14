@@ -73,6 +73,52 @@ class FeatureRunTests(unittest.TestCase):
                              attributes={"published": published, **attributes})
             db.create_link(made.id, subject, "about", author_id="setup")
 
+    def test_a_run_visits_subjects_beyond_the_pending_list_limit(self):
+        with RecordStore(self.path) as db:
+            subjects = [db.create("Entity", text=f"Company {i}", author_id="setup").id for i in range(101)]
+            db.schedule_feature("runnable", every="day", start="2020-01-01")
+            page = db.pending_work("runnable", subjects, end="2022-09-26", limit=1)
+            self.assertEqual((page.total, len(page.tasks)), (101000, 1))
+            with self.assertRaisesRegex(ValueError, "limit"):
+                db.pending_work("runnable", subjects, end="2022-09-26", limit=101000)
+
+        # Stop at each subject's first date so the test needs no model or large export.
+        def stop(path, definitions, subject_id, name, day, *args):
+            return feature_runs.SessionResult(subject_id, name, day, tuple(d.key for d in definitions),
+                                              False, "stopped", True)
+
+        with mock.patch.object(feature_runs, "_session", stop), mock.patch.object(feature_runs, "derive_features",
+                                                                                 return_value=()):
+            run = run_features(self.path, "runnable", subjects, harness=FakeHarness(self.path, {}), workers=3,
+                               end="2022-09-26", skip_unchanged=False)
+        self.assertEqual(run.remaining, page.total)
+        self.assertCountEqual([s.subject_id for s in run.sessions], subjects)
+        self.assertTrue(all(s.date == "2020-01-01" for s in run.sessions))
+
+    def test_waiting_subjects_pick_up_values_already_written_by_another_run(self):
+        def finish_b(result):
+            if isinstance(result, feature_runs.SessionResult) and result.subject_id == self.a:
+                with RecordStore(self.path, as_of=result.date) as db:
+                    definition = db.read_feature("runnable")
+                    db.contribute(author_id="other", records=[{"ref": "v", "kind": "Variable", "text": "reading",
+                                  "attributes": {"key": "runnable", "feature": definition.id, "value": 0.5}}],
+                                  links=[{"from_id": "v", "to_id": self.b, "relation": "about"}])
+
+        harness = FakeHarness(self.path, {})
+        run = run_features(self.path, ["runnable", "stable"], [self.a, self.b], harness=harness,
+                           workers=1, end="2023-01-02", on_result=finish_b)
+        self.assertEqual(run.remaining, 0)
+        self.assertEqual([(r.subject_id, r.keys) for r in run.sessions],
+                         [(self.a, ("runnable", "stable")), (self.b, ("stable",))])
+
+    def test_validate_the_last_subject_and_schedule_before_any_session(self):
+        harness = FakeHarness(self.path, {})
+        with self.assertRaises(KeyError):
+            run_features(self.path, "runnable", [self.a, "unknown"], harness=harness, end="2023-01-02")
+        with self.assertRaisesRegex(ValueError, "no schedule"):
+            run_features(self.path, ["runnable", "runnable_pct"], [self.a], harness=harness, end="2023-01-02")
+        self.assertEqual(harness.calls, [])
+
     def test_each_subject_runs_its_dates_in_order_at_their_cutoffs(self):
         harness, result, seen = self.run_with({(self.a, "2023-01-09"): "confirm"}, workers=2)
         for subject in (self.a, self.b):

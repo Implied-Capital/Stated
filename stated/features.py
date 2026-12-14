@@ -336,39 +336,55 @@ def scheduled_dates(every: str, start: str, first: str, last: str) -> list[str]:
     return dates
 
 
-def pending(store, feature: str, subject_ids: Iterable[str], *, start: str | None = None, end: str | None = None,
-            limit: int = 1000) -> PendingWork:
-    """The scheduled dates from `start` (default: the schedule's start) to `end` (default: the store's cutoff,
-    or today) on which a subject has neither a value of the feature's definition nor a check."""
-    definition = read(store, feature)
-    if definition.every is None:
-        raise ValueError(f"feature {definition.key} has no schedule; set one with schedule-feature")
+def _subjects(store, subject_ids):
     if isinstance(subject_ids, (str, bytes)) or not isinstance(subject_ids, Iterable):
         raise ValueError("subject_ids must be a list of Entity IDs")
     subjects = [store.read(store.resolve_id(s)) for s in dict.fromkeys(subject_ids)]
     if not subjects or any(s.kind != "Entity" for s in subjects):
         raise ValueError("subject_ids must name one or more Entities")
-    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100000:
-        raise ValueError("limit must be an integer from 1 to 100,000")
+    return {s.id: s.text for s in subjects}
+
+
+def _schedule(store, definition, start, end):
+    if definition.every is None:
+        raise ValueError(f"feature {definition.key} has no schedule; set one with schedule-feature")
     end = _day(end or store.as_of or datetime.now(UTC).date().isoformat(), "end")
     start = _day(start or definition.start, "start")
     if store.as_of is not None and end > store.as_of:
         raise ValueError(f"end is after the cutoff {store.as_of}")
     dates = scheduled_dates(definition.every, definition.start, start, end)
+    return start, end, dates
+
+
+def _missing_dates(store, definition, subject_id, end, dates):
+    """Scheduled dates without a value or check for this subject, before any display limit."""
+    subject_key = store._record_key(subject_id)
+    done = {row[0] for row in store._db.execute(
+        f"""SELECT v.as_of FROM records v JOIN links a ON a.from_key = v.record_key
+            WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') = ? AND a.relation = 'about'
+              AND a.to_key = ? AND {store._seen('v')} AND {store._seen('a', link=True)}
+            UNION SELECT c.as_of FROM feature_checks c JOIN records v ON v.record_key = c.value_key
+            JOIN links a ON a.from_key = v.record_key
+            WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') = ? AND a.relation = 'about'
+              AND a.to_key = ? AND c.as_of <= ?""",
+        (definition.id, subject_key, definition.id, subject_key, end))}
+    return [day for day in dates if day not in done]
+
+
+def pending(store, feature: str, subject_ids: Iterable[str], *, start: str | None = None, end: str | None = None,
+            limit: int = 1000) -> PendingWork:
+    """The scheduled dates from `start` (default: the schedule's start) to `end` (default: the store's cutoff,
+    or today) on which a subject has neither a value of the feature's definition nor a check."""
+    definition = read(store, feature)
+    subjects = _subjects(store, subject_ids)
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100000:
+        raise ValueError("limit must be an integer from 1 to 100,000")
+    start, end, dates = _schedule(store, definition, start, end)
     total, tasks = 0, []
-    for subject in subjects:
-        done = {row[0] for row in store._db.execute(
-            f"""SELECT v.as_of FROM records v JOIN links a ON a.from_key = v.record_key
-                WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') = ? AND a.relation = 'about'
-                  AND a.to_key = ? AND {store._seen('v')} AND {store._seen('a', link=True)}
-                UNION SELECT c.as_of FROM feature_checks c JOIN records v ON v.record_key = c.value_key
-                JOIN links a ON a.from_key = v.record_key
-                WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') = ? AND a.relation = 'about'
-                  AND a.to_key = ? AND c.as_of <= ?""",
-            (definition.id, store._record_key(subject.id), definition.id, store._record_key(subject.id), end))}
-        missing = [day for day in dates if day not in done]
+    for subject_id, name in subjects.items():
+        missing = _missing_dates(store, definition, subject_id, end, dates)
         total += len(missing)
-        tasks.extend(Task(subject.id, subject.text, day) for day in missing[:limit - len(tasks)])
+        tasks.extend(Task(subject_id, name, day) for day in missing[:limit - len(tasks)])
     return PendingWork(definition.id, definition.key, start, end, total, tuple(tasks))
 
 
