@@ -153,7 +153,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                  start: str | None = None, end: str | None = None, author_id: str | None = None,
                  max_sessions: int | None = None, session_minutes: float = 20, skip_unchanged: bool = True,
                  forms=(), items=(), on_result=lambda result: None, reading: str = "session",
-                 questions=(), redactions=None, max_age_months: int | None = None) -> FeatureRun:
+                 questions=(), redactions=None, max_age_months: int | None = None,
+                 passage_limit: int | None = None) -> FeatureRun:
     """Run the pending dates of `features` over `subject_ids` from `start` to `end`, as pending_work reads
     them, with up to `workers` subjects at a time and at most `max_sessions` agent sessions. At each of a
     subject's dates, in order, a feature that has a value and no new document about the subject since it
@@ -166,6 +167,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     With `reading` "single", each feature due is read by one request with no tools, given an excerpt of the
     subject's newest counted document, and Stated writes what it answers (single_reading.py). The excerpt is
     what a search of the document for each of `questions` returns, or for the start of the instructions.
+    With `passage_limit`, all questions share that many passages at most for each reading.
     With `max_age_months`, the document must have been published strictly after the cutoff less that many
     calendar months. Stated computes the expiry and writes an unknown without a request once it lapses."""
     began = time.monotonic()
@@ -180,6 +182,11 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     if reading not in ("session", "single"):
         raise ValueError("reading is session or single")
     questions = _names(questions, "questions")
+    if passage_limit is not None:
+        from .single_reading import passage_limits
+        if reading != "single":
+            raise ValueError("passage_limit requires a single reading")
+        passage_limits(len(questions) or 1, passage_limit)
     if questions and reading != "single":
         raise ValueError("questions choose a single reading's excerpt; a session searches for itself")
     if reading == "single" and not hasattr(harness, "answer"):
@@ -237,7 +244,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                 break
             if reading == "single":
                 result = _single(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
-                                 session_minutes, forms, items, questions, redactions, max_age_months)
+                                 session_minutes, forms, items, questions, redactions, max_age_months, passage_limit)
             else:
                 result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                   session_minutes, forms, items)
@@ -323,7 +330,8 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
 
 
 def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
-            minutes: float, forms, items, questions=(), redactions=None, max_age_months=None) -> SessionResult:
+            minutes: float, forms, items, questions=(), redactions=None, max_age_months=None,
+            passage_limit=None) -> SessionResult:
     """One request with no tools for each feature due, over an excerpt of the subject's newest counted
     document, and what it answers written by Stated; done when each has a value or a check on the date."""
     from . import single_reading
@@ -343,7 +351,8 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                                           f"{max_age_months}-month window on {expires}.")
                     notes.append(single_reading.write(db, definition, subject_id, None, (), answer, author))
                     continue
-                passages = single_reading.excerpt(db, document.id, questions or single_reading.question(definition))
+                queries = questions or single_reading.question(definition)
+                passages = single_reading.excerpt(db, document.id, queries, limit=passage_limit)
                 standing = {m["member"]: m["value"] for m in single_reading.members(db, definition.id, subject_id)} \
                     if single_reading._is_set(definition) else None
             if not passages:

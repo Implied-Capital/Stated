@@ -30,16 +30,33 @@ def question(definition) -> str:
     return " ".join(definition.instructions.strip().split("\n\n")[0].split())[:1000]
 
 
-def excerpt(db, source_id: str, queries, limit: int = PASSAGES) -> list[tuple[int, int, str]]:
-    """The passages of one document nearest each of the questions, in the document's order, each (start, end,
-    text): all of them when it has no more than `limit`. With several questions each brings its own share of
-    `limit`, at least ten. A document held here is searched here; one a catalog names is searched by the
-    service."""
+def passage_limits(count: int, limit: int | None) -> list[int]:
+    """Allocate a reading's passages across its search questions in the order given."""
+    if not count:
+        raise ValueError("a reading needs at least one search question")
+    if limit is None:
+        return [max(10, PASSAGES // count)] * count
+    if type(limit) is not int or not 1 <= limit <= PASSAGES:
+        raise ValueError(f"passage_limit must be an integer from 1 to {PASSAGES}")
+    if limit < count:
+        raise ValueError("allow at least one passage per question")
+    each, extra = divmod(limit, count)
+    return [each + 1] * extra + [each] * (count - extra)
+
+
+def excerpt(db, source_id: str, queries, limit: int | None = None) -> list[tuple[int, int, str]]:
+    """Search one document and return distinct (start, end, text) passages in document order.
+
+    By default each question gets an equal share of 30 passages, at least ten. An explicit limit
+    splits a fixed total across questions, with any remainder going to the first questions.
+    """
     queries = [queries] if isinstance(queries, str) else list(queries)
-    if len(queries) > 1:
-        each = max(10, limit // len(queries))
-        return sorted({passage for query in queries for passage in excerpt(db, source_id, query, each)})
-    query = queries[0]
+    limits = passage_limits(len(queries), limit)
+    return sorted({passage for query, share in zip(queries, limits, strict=True)
+                   for passage in _search(db, source_id, query, share)})
+
+
+def _search(db, source_id: str, query: str, limit: int):
     held, elsewhere = db.text_held([source_id])
     if held and db.count_passages(held)[0] <= limit:
         text = db.read_source_text(held[0]).encode("utf-8")
@@ -56,7 +73,7 @@ def excerpt(db, source_id: str, queries, limit: int = PASSAGES) -> list[tuple[in
         if address is None:
             raise ValueError(f"the text of {source_id} is with a service, and reading from one is turned off")
         passages = [p[1:] for p in search(address, query, as_of=db.as_of, filings=tuple(elsewhere), limit=limit)[0]]
-    return sorted(set(passages))
+    return passages[:limit]
 
 
 def locate(passages, quote: str) -> dict:

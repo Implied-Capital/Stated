@@ -209,6 +209,9 @@ def _parser():
     runner.add_argument("--max-age-months", type=int, metavar="N",
                         help="With --reading single, count only documents published in the trailing N calendar "
                              "months. Stated calculates expiry and skips the model for older evidence.")
+    runner.add_argument("--passages", dest="passage_limit", type=int, metavar="N",
+                        help="With --reading single, give the model at most N passages per feature, split "
+                             "across all questions. Use 1 to 30, with at least one per question.")
     runner.add_argument("--ask", dest="questions", action="append", default=[], metavar="QUESTION",
                         help="With --reading single: a question to search the document for; repeat for more. "
                              "The passages found make the excerpt. Default: the start of the instructions.")
@@ -386,7 +389,8 @@ def _run_features(path, options, cutoff):
                               max_sessions=options["max_sessions"], session_minutes=options["session_minutes"],
                               skip_unchanged=options["skip_unchanged"], forms=options["forms"],
                               items=options["items"], on_result=report, reading=options["reading"],
-                              questions=options["questions"], max_age_months=options["max_age_months"])
+                              questions=options["questions"], max_age_months=options["max_age_months"],
+                              passage_limit=options["passage_limit"])
     except (OSError, ValueError, KeyError, sqlite3.Error) as error:
         message = f"Not found: {error.args[0]}" if isinstance(error, KeyError) and error.args else str(error)
         print(json.dumps({"error": message}), file=sys.stderr)
