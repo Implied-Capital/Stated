@@ -41,6 +41,7 @@ python "$study" run "$work"
 python "$study" export "$work"
 python "$study" run "$work" --repeat
 python "$study" export "$work" --repeat
+python docs/examples/inventory/score.py "$work"
 ```
 
 Compare `main/panel.csv` and `repeat/panel.csv` by CIK and cutoff.
@@ -63,3 +64,82 @@ at `https://data.statedlabs.com/edgar/data/{filing}.md`.
 
 Zero means no qualifying disclosure found. It cannot establish the
 absence of economic pressure. No value carries across quarters.
+
+## Measured run
+
+On December 14, 2026, one definition ran without issuer-specific edits.
+The main feature ID was `b9d5f1e0-060b-4b48-bd12-d57830e915b0`.
+Stated retrieved all 8,919 selected reports across 484 issuers. Of these,
+1,127 reports from 159 issuers reached Haiku.
+
+| Form | Reports | No match | Headwind | Other | Uncertain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10-K | 2,233 | 1,772 | 95 | 213 | 153 |
+| 10-Q | 6,686 | 6,020 | 239 | 234 | 193 |
+| Total | 8,919 | 7,792 | 334 | 447 | 346 |
+
+The indicator was present for 8,573/10,000 dates. The 1,081 quarters
+without a filing stayed blank. Only 781/1,127 readings had a definite
+model answer. All 781 cited original filing bytes checked at export.
+The 334 positives came from 72 issuers. They count disclosures, so
+several may describe the same event. We did no returns test.
+
+Claude Code reported **$2.019** for 1,131 calls including four retries,
+6,398,408 input tokens including cache writes and reads, and 826,940
+output tokens. That is $0.24 per thousand populated indicators, or
+$2.58 per thousand definite model answers counting all calls. The
+difference depends on how many reports the screen skips. These estimates
+exclude development, review, downloads and local compute.
+
+With the index on disk, fetching and screening took about 280 seconds,
+building both databases took 3.6, reading with 16 workers took 354
+and exporting took 3.6. Allow about 11 minutes for that run. The trial
+overlapped 12 download threads and four screening processes. The example
+uses one thread pool and reproduced the same hashes and byte ranges
+from cached documents. Its duration can differ.
+
+## Audit
+
+Before inspecting model answers, an AI agent searched the full filings
+with broader terms and reviewed passages. No human adjudicated the
+[references](audit.csv). Within each group take the lowest SHA-256
+digests of the filing paths. The audit covers 80 candidates, 40 of
+3,427 near misses (related terms or looser proximity) and 40 of 4,365
+remaining reports. The scorer checks both exports against the frozen
+inputs. Rows below are the original candidate judgments.
+
+| Reference | Model headwind | Model other | Model uncertain |
+| --- | ---: | ---: | ---: |
+| Headwind | 18 | 2 | 1 |
+| Other | 0 | 29 | 23 |
+| Uncertain | 4 | 0 | 3 |
+
+Of 22 positive calls, 18 matched and four had ambiguous references.
+In 12 of those 18 matches a citation contained the whole reference
+range. Another passage can support the same answer. For example,
+Caterpillar described dealer inventory changes for both the quarter
+and the six months. Matching bytes alone cannot validate the reasoning.
+
+Two omitted passages matter. Hasbro discussed reducing retail inventories
+in operating results, while the selected language described a risk.
+Newell Brands tied retailer order cuts to inventory rebalancing outside
+the selected passage. One reference itself was wrong. The FY2025 filing
+for CIK 0000820318 described FY2024 versus FY2023 in the marked passage.
+Haiku correctly excluded that prior period. Keeping the original labels
+gives 18/21 reference positives found among candidates, or 18/20 with
+that correction.
+
+Among skipped reports, two near misses were ambiguous. One background
+report from Norfolk Southern linked weaker rock salt demand to high
+inventories. The owner was implicit, so treat this as a possible miss.
+For the other 77, `not_found` means the broader search found no qualifying
+passage. This small stratified review cannot establish population recall.
+
+## Independent repeat
+
+The fresh 50-company run cost $0.249 for 128 calls in 107 seconds.
+**116/128** model decisions agreed, including 58 of the 60 original
+positives. Ten changed between other and uncertain. One positive became
+other and one became uncertain. The 872 dates without a model call are
+excluded from agreement. Both runs finished with no pending dates or
+reported usage limits.
