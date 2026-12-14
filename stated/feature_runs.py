@@ -154,7 +154,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                  max_sessions: int | None = None, session_minutes: float = 20, skip_unchanged: bool = True,
                  forms=(), items=(), on_result=lambda result: None, reading: str = "session",
                  questions=(), redactions=None, max_age_months: int | None = None,
-                 passage_limit: int | None = None) -> FeatureRun:
+                 passage_limit: int | None = None,
+                 passage_ranges: dict[str, list[tuple[int, int]]] | None = None) -> FeatureRun:
     """Run the pending dates of `features` over `subject_ids` from `start` to `end`, as pending_work reads
     them, with up to `workers` subjects at a time and at most `max_sessions` agent sessions. At each of a
     subject's dates, in order, a feature that has a value and no new document about the subject since it
@@ -169,6 +170,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     what a search of the document for each of `questions` returns, or for the start of the instructions.
     With `reading` "pair", a scalar reading compares the two newest counted documents in one request.
     With `passage_limit`, all questions share that many passages at most for each reading.
+    For a single reading, `passage_ranges` supplies exact UTF-8 byte ranges per Source ID instead of
+    a search. Stated still selects the Source at the cutoff and resolves every citation there.
     With `max_age_months`, the document must have been published strictly after the cutoff less that many
     calendar months. Stated computes the expiry and writes an unknown without a request once it lapses."""
     began = time.monotonic()
@@ -183,6 +186,11 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     if reading not in ("session", "single", "pair"):
         raise ValueError("reading is session, single or pair")
     questions = _names(questions, "questions")
+    if passage_ranges is not None:
+        if reading != "single" or questions:
+            raise ValueError("passage_ranges requires a single reading without search questions")
+        if not isinstance(passage_ranges, dict):
+            raise ValueError("passage_ranges must map Source IDs to byte ranges")
     if reading == "session":
         if passage_limit is not None:
             raise ValueError("passage_limit requires a single reading or pair")
@@ -254,7 +262,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
             if reading != "session":
                 result = _single(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                  session_minutes, forms, items, questions, redactions, max_age_months, passage_limit,
-                                 pair=reading == "pair")
+                                 pair=reading == "pair", passage_ranges=passage_ranges)
             else:
                 result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                   session_minutes, forms, items)
@@ -341,7 +349,7 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
 
 def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
             minutes: float, forms, items, questions=(), redactions=None, max_age_months=None,
-            passage_limit=None, *, pair=False) -> SessionResult:
+            passage_limit=None, *, pair=False, passage_ranges=None) -> SessionResult:
     """One request without tools per feature over the newest counted document or pair."""
     from . import single_reading
     notes = []
@@ -368,7 +376,10 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                 limits = single_reading.passage_limits(2, passage_limit) if pair else [passage_limit]
                 excerpts = []
                 for doc, share in zip(documents, limits, strict=True):
-                    passages = single_reading.excerpt(db, doc.id, queries, limit=share)
+                    if passage_ranges is not None:
+                        passages = single_reading.selected(db, doc.id, passage_ranges.get(doc.id), share)
+                    else:
+                        passages = single_reading.excerpt(db, doc.id, queries, limit=share)
                     if not passages:
                         raise ValueError(f"no passage of {doc.id} could be read")
                     excerpts.append((doc, passages))

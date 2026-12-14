@@ -296,6 +296,50 @@ class SingleReadingTests(unittest.TestCase):
         with RecordStore(self.path) as db:
             self.assertFalse(db.feature_values("employees").values)
 
+    def test_selected_ranges_follow_the_cutoff_and_cite_original_utf8_bytes(self):
+        body = "México — details.\n\nYear-end count 5,100. More unrelated words."
+        source = self.document("Annual update", body, "2024-03-01")
+        later = self.document("Next report", "Later report from June.", "2024-06-15")
+        start = body.encode().index(b"Year-end")
+        end = body.encode().index(b" More")
+        harness = Answers({"value": 5100, "text": "At year end.", "passages": [1]})
+        with mock.patch("stated.single_reading.excerpt", side_effect=AssertionError):
+            run = run_features(self.path, ["employees"], [self.company], reading="single", harness=harness,
+                               end="2024-03-31", passage_ranges={source: [(start, end)], later: [(0, 23)]})
+        self.assertEqual((run.remaining, run.usage["calls"]), (0, 1))
+        prompt, = harness.prompts
+        self.assertIn("[Passage 1]\nYear-end count 5,100.", prompt)
+        for absent in ("México", "unrelated words", "Later report"):
+            self.assertNotIn(absent, prompt)
+        with RecordStore(self.path) as db:
+            citation, = db.feature_values("employees").values[0]["evidence"]
+            self.assertEqual((citation["source_id"], citation["start_byte"], citation["end_byte"]),
+                             (source, start, end))
+
+    def test_retry_can_only_cite_the_supplied_ranges(self):
+        source = self.document("Latest report", "Sales grew. Staff exceeded 5,000.", "2024-03-01")
+        harness = Answers({"value": 5000, "text": "Unseen claim.", "passages": [2]},
+                          {"value": None, "text": "No count here.", "passages": []})
+        run = run_features(self.path, ["employees"], [self.company], reading="single", harness=harness,
+                           end="2024-03-31", passage_ranges={source: [(0, 11)]})
+        self.assertEqual((run.remaining, run.usage["calls"]), (0, 2))
+        self.assertIn("outside the excerpt", harness.prompts[1])
+        self.assertNotIn("Staff exceeded", harness.prompts[1])
+
+    def test_missing_or_invalid_ranges_leave_work_pending_without_a_request(self):
+        source = self.document("Annual update", "é  " + "a" * 2100, "2024-03-01")
+        for spans in (None, [], [None], [(0, 1)], [(2, 4)], [(4, 4)], [(4, 9000)], [(4, 2050)],
+                      [(0, True)], [(3, 6), (0, 2)], [(0, 2), (4, 6), (6, 8)]):
+            with self.subTest(spans=spans):
+                run = run_features(self.path, ["employees"], [self.company], reading="single", harness=Answers(),
+                                   end="2024-03-31", passage_ranges={} if spans is None else {source: spans},
+                                   passage_limit=2)
+                self.assertEqual((run.remaining, run.usage["calls"]), (1, 0))
+        for reading, questions in (("session", []), ("pair", []), ("single", ["employment"])):
+            with self.assertRaisesRegex(ValueError, "passage_ranges"):
+                run_features(self.path, ["employees"], [self.company], reading=reading, harness=Answers(),
+                             end="2024-03-31", passage_ranges={}, questions=questions)
+
     def test_pairs_move_forward_at_the_cutoff_and_renew_evidence_for_identical_values(self):
         second = self.document("Annual update", "Second year. The company employed 4,870.", "2024-05-02")
         third = self.document("Next update", "Third year. The company employed 4,870.", "2024-11-05")
