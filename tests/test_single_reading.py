@@ -245,6 +245,57 @@ class SingleReadingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "questions choose a single reading"):
             run_features(self.path, ["business_mix"], [self.company], harness=harness, questions=("Revenue",))
 
+    def test_cli_limits_the_excerpt_and_rejects_a_citation_outside_it(self):
+        from stated.cli import main
+        self.document("Updated employment", "\n\n".join(
+            f"Factory {i}. " + "The company employed 4,870 people. " * 40 for i in range(12)), "2024-03-01")
+        output = io.StringIO()
+        with mock.patch("stated.harness.install_skills"), mock.patch("stated.harness.ClaudeCode.answer") as answer, \
+                contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
+            answer.side_effect = [json.dumps({"value": 4870, "text": "Employment.", "passages": [i]}) for i in (3, 1)]
+            self.assertEqual(main(["--db", str(self.path), "run-features", "employees", "--subject", self.company,
+                                   "--reading", "single", "--to", "2024-03-31", "--ask", "employed",
+                                   "--passages", "2"]), 0)
+        self.assertEqual(json.loads(output.getvalue())["remaining"], 0)
+        self.assertEqual(answer.call_count, 2)
+        for call in answer.call_args_list:
+            self.assertEqual(call.args[0].count("[Passage "), 2)
+        with RecordStore(self.path) as db:
+            value, = db.feature_values("employees").values
+            self.assertIn("4,870", value["evidence"][0]["quote"])
+
+    def test_multiple_questions_share_a_fixed_budget_before_deduplication(self):
+        from stated.single_reading import excerpt
+        db = mock.Mock(as_of="2024-03-31")
+        db.text_held.return_value = ([], ["doc"])
+
+        def search(address, query, **kwargs):
+            # One overlapping hit and an extra result beyond each request.
+            hits = (8, 4, 2, 10) if query == "a" else (4, 6, 12)
+            return [("doc", i, i + 1, str(i)) for i in hits], (), "keywords"
+
+        with mock.patch("stated.hosted.service_address", return_value="service"), \
+                mock.patch("stated.hosted.search", side_effect=search) as searches:
+            found = excerpt(db, "doc", ["a", "b"], limit=5)
+            self.assertEqual([start for start, _, _ in found], [2, 4, 6, 8])
+            self.assertEqual([c.kwargs["limit"] for c in searches.call_args_list], [3, 2])
+            searches.reset_mock()
+            excerpt(db, "doc", ["a", "b", "c", "d"])
+            self.assertEqual([c.kwargs["limit"] for c in searches.call_args_list], [10] * 4)
+
+    def test_invalid_passage_limits_fail_before_even_a_no_document_write(self):
+        for limit in (0, True, -1, 1.5, "8", 31):
+            with self.assertRaisesRegex(ValueError, "passage_limit"):
+                run_features(self.path, ["employees"], [self.company], harness=Answers(), reading="single",
+                             forms=["DEF 14A"], passage_limit=limit)
+        with self.assertRaisesRegex(ValueError, "single reading"):
+            run_features(self.path, ["employees"], [self.company], harness=Answers(), passage_limit=8)
+        with self.assertRaisesRegex(ValueError, "one passage per question"):
+            run_features(self.path, ["employees"], [self.company], harness=Answers(), reading="single",
+                         forms=["DEF 14A"], questions=["employees", "headcount"], passage_limit=1)
+        with RecordStore(self.path) as db:
+            self.assertFalse(db.feature_values("employees").values)
+
     def test_a_plain_value_is_written_with_its_quote(self):
         (result,) = self.run_single(Answers({"value": 4870, "quote": "The company employed 4,870 people at year end."}),
                                     features=("employees",))

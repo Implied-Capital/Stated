@@ -21,8 +21,9 @@ Cite the passage containing the ratio or explaining why it is unavailable. Set p
 year if known. Keep the explanation to one short sentence."""
 
 
-def cases():
-    with Path(__file__).with_name("cases.csv").open(encoding="utf-8", newline="") as f:
+def cases(holdout=False):
+    path = Path(__file__).with_name("holdout.csv" if holdout else "cases.csv")
+    with path.open(encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
 
 
@@ -31,13 +32,13 @@ def download(filing):
         return response.read()
 
 
-def prepare(folder, fetch=download):
+def prepare(folder, fetch=download, *, holdout=False):
     folder.mkdir()
     subjects = []
     with RecordStore(folder / "trial.sqlite", layer="pay-ratio-example") as db:
         db.define_feature(key=KEY, type="number", units="times", min=0, instructions=INSTRUCTIONS, author_id="example")
         db.schedule_feature(KEY, every="month", start=DAY)
-        for row in cases():
+        for row in cases(holdout):
             filing = row["filing"]
             body = fetch(filing)
             if sha256(body).hexdigest() != row["sha256"]:
@@ -73,9 +74,9 @@ def covers(start, end, citations):
     return False
 
 
-def score(folder):
+def score(folder, *, holdout=False):
     """Count each reference once, even if the run stopped before reaching it."""
-    rows = cases()
+    rows = cases(holdout)
     subjects = (folder / "subjects.txt").read_text(encoding="utf-8").splitlines()
     if len(set(subjects)) != len(rows) or len(subjects) != len(rows):
         raise ValueError("expected a distinct subject for each filing")
@@ -114,8 +115,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["prepare", "score"])
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--holdout", action="store_true", help="Use the second sample of 150 companies.")
     args = parser.parse_args()
     if args.action == "prepare":
-        prepare(args.folder)
+        prepare(args.folder, holdout=args.holdout)
     else:
-        print(json.dumps(score(args.folder), indent=2))
+        print(json.dumps(score(args.folder, holdout=args.holdout), indent=2))

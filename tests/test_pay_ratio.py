@@ -13,11 +13,13 @@ class PayRatioTests(unittest.TestCase):
         self.b = runpy.run_path(str(Path(__file__).resolve().parents[1] / "docs/examples/pay-ratio/benchmark.py"))
 
     def test_reference_set_is_pinned_and_includes_unknowns(self):
-        rows = self.b["cases"]()
-        self.assertEqual(len(rows), 150)
-        self.assertEqual(len({r["filing"].split("/")[0] for r in rows}), 150)
-        self.assertEqual(sum(not r["expected"] for r in rows), 8)
-        for r in rows:
+        first = self.b["cases"]()
+        holdout = self.b["cases"](holdout=True)
+        self.assertEqual((len(first), len(holdout)), (150, 150))
+        self.assertEqual(len({r["filing"].split("/")[0] for r in first + holdout}), 300)
+        self.assertEqual(sum(not r["expected"] for r in first), 8)
+        self.assertEqual(sum(not r["expected"] for r in holdout), 10)
+        for r in first + holdout:
             self.assertLessEqual(r["published"][:10], self.b["DAY"])
             self.assertRegex(r["sha256"], r"^[a-f0-9]{64}$")
             if r["expected"]:
@@ -45,7 +47,7 @@ class PayRatioTests(unittest.TestCase):
         rows = [dict(company="Example", filing="12/345/form.htm", published="2026-03-01", expected="42",
                      sha256=sha256(body).hexdigest(), start=start, end=start + 7)]
         prepare, score = self.b["prepare"], self.b["score"]
-        with patch.dict(prepare.__globals__, cases=lambda: rows):
+        with patch.dict(prepare.__globals__, cases=lambda holdout: rows):
             prepare(folder, fetch=lambda _: body)
             self.assertEqual(score(folder)["counts"], {"pending": 1})
             run_features(folder / "trial.sqlite", self.b["KEY"], (folder / "subjects.txt").read_text().splitlines(),
