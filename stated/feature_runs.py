@@ -26,12 +26,27 @@ import threading
 import time
 
 from .store import RecordStore
-from .harness import HarnessError, UsageLimit
+from .harness import ClaudeCode, HarnessError, UsageLimit
 from .reranking import reranker_off
 
 RETRY_MINUTES = 15  # How long to wait at a usage limit when the harness does not say when it resets.
 NEW_DOCUMENTS = 20  # How many of the documents a session has to read its prompt lists.
 _sleep = time.sleep
+
+
+@dataclass(frozen=True)
+class CallUsage:
+    """One harness invocation. Missing counters stay unknown, including on timeouts."""
+
+    seconds: float
+    outcome: str
+    models: tuple[str, ...] = ()
+    input_tokens: int | None = None
+    cache_creation_input_tokens: int | None = None
+    cache_read_input_tokens: int | None = None
+    output_tokens: int | None = None
+    total_cost_usd: float | None = None
+    num_turns: int | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +58,7 @@ class SessionResult:
     done: bool  # Each of them has a value or a check for the subject on the date.
     detail: str  # The agent's last message, why the session failed, or why no session was needed.
     session: bool  # Whether an agent session ran; False when nothing new had been published.
+    calls: tuple[CallUsage, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -61,6 +77,40 @@ class FeatureRun:
     sessions: tuple[SessionResult, ...]
     remaining: int  # Scheduled dates still pending over the subjects and range when the run ended.
     derived: tuple[DerivedAt, ...] = ()
+    elapsed_seconds: float = 0
+
+    @property
+    def usage(self) -> dict:
+        """Only report a total if every invocation reported that counter."""
+        calls = [call for result in self.sessions for call in result.calls]
+        totals = {}
+        for field in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens",
+                      "output_tokens", "num_turns", "total_cost_usd"):
+            values = [getattr(call, field) for call in calls]
+            totals[field] = None if None in values else sum(values)
+        return {"calls": len(calls), "models": sorted({model for call in calls for model in call.models}),
+                "usage_limits": sum(call.outcome == "limited" for call in calls),
+                "failed_calls": sum(call.outcome == "failed" for call in calls),
+                "call_seconds": sum(call.seconds for call in calls), **totals}
+
+
+def _invoke(harness, calls, prompt, *, single=False, **options):
+    """Keep the meter local to this attempt even when subjects share a harness."""
+    usage = {}
+    outcome = "failed"
+    if isinstance(harness, ClaudeCode):
+        options["usage"] = usage
+    start = time.monotonic()
+    try:
+        invoke = harness.answer if single else harness.run
+        reply = invoke(prompt, **options)
+        outcome = "ok"
+        return reply
+    except UsageLimit:
+        outcome = "limited"
+        raise
+    finally:
+        calls.append(CallUsage(time.monotonic() - start, outcome, **usage))
 
 
 def derive_features(db_path: str | Path, subject_ids, *, author_id: str, start: str | None = None,
@@ -113,6 +163,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     With `reading` "single", each feature due is read by one request with no tools, given an excerpt of the
     subject's newest counted document, and Stated writes what it answers (single_reading.py). The excerpt is
     what a search of the document for each of `questions` returns, or for the start of the instructions."""
+    began = time.monotonic()
     forms, items = _names(forms, "forms"), _names(items, "items")
     if redactions is not None and reading != "single":
         raise ValueError("redactions require a single reading with tools off")
@@ -197,7 +248,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     with RecordStore(db_path) as db:
         remaining = sum(db.pending_work(d.id, subject_ids, start=start, end=w.end, limit=1).total
                         for d, w in zip(definitions, works))
-    return FeatureRun(tuple(d.key for d in definitions), tuple(results), remaining, tuple(derived))
+    return FeatureRun(tuple(d.key for d in definitions), tuple(results), remaining, tuple(derived),
+                      time.monotonic() - began)
 
 
 def _names(values, name: str) -> tuple[str, ...]:
@@ -249,6 +301,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
     document, and what it answers written by Stated; done when each has a value or a check on the date."""
     from . import single_reading
     notes = []
+    calls = []
     for definition in definitions:
         try:
             with RecordStore(db_path, as_of=day) as db:
@@ -274,7 +327,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                 while True:
                     try:
                         with tempfile.TemporaryDirectory() as folder:
-                            reply = harness.answer(prompt, cwd=folder, timeout=minutes * 60)
+                            reply = _invoke(harness, calls, prompt, single=True, cwd=folder, timeout=minutes * 60)
                         break
                     except UsageLimit as limit:
                         _sleep(limit.resets_at - time.time() + 30 if limit.resets_at and limit.resets_at > time.time()
@@ -301,7 +354,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
     with RecordStore(db_path, as_of=day) as db:
         undone = [d.key for d in definitions if db.pending_work(d.id, [subject_id], start=day, end=day).total]
     return SessionResult(subject_id, subject, day, tuple(d.key for d in definitions), not undone,
-                         " ".join(notes)[:2000], True)
+                         " ".join(notes)[:2000], True, tuple(calls))
 
 
 def _named(db_path: Path, subject_id: str, subject: str, day: str) -> str:
@@ -360,11 +413,12 @@ def _session(db_path: Path, definitions, subject_id: str, subject: str, day: str
     prompt = _prompt(definitions, subject_id, subject, day, author, documents,
                      _latest_values(db_path, definitions, subject_id, day),
                      _standing_members(db_path, definitions, subject_id, day))
+    calls = []
     while True:
         try:
             with tempfile.TemporaryDirectory() as folder:
-                reply = harness.run(prompt, cwd=folder, env=env,
-                                    writable=(db_path.parent,), timeout=minutes * 60)
+                reply = _invoke(harness, calls, prompt, cwd=folder, env=env,
+                                writable=(db_path.parent,), timeout=minutes * 60)
             detail = reply.strip()
             break
         except UsageLimit as limit:
@@ -378,7 +432,8 @@ def _session(db_path: Path, definitions, subject_id: str, subject: str, day: str
                   if db.pending_work(d.id, [subject_id], start=day, end=day).total]
     if undone and not detail.startswith("The session failed"):
         detail = f"The session ended without a value or a check for {', '.join(undone)} on {day}: {detail}"
-    return SessionResult(subject_id, subject, day, tuple(d.key for d in definitions), not undone, detail[:2000], True)
+    return SessionResult(subject_id, subject, day, tuple(d.key for d in definitions), not undone, detail[:2000],
+                         True, tuple(calls))
 
 
 def _latest_values(db_path: Path, definitions, subject_id: str, day: str) -> list:

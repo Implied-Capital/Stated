@@ -110,3 +110,71 @@ The `subject` column carries each company's name as the base layer has it, which
 A session opens only on the forms and items the run counts. Guidance changed in an 8-K under another item is read at the company's next counted filing, not the week it appears.
 
 `inventory_disclosure` can move back and forth for a company whose releases state a count of drilling locations in some quarters and not others. Devon's value changes four times in two years for that reason.
+
+## Measure reading time and tokens
+
+The [benchmark setup](prepare_benchmark.py) downloads three proxy statements
+from [Stated's SEC compilation](https://statedlabs.com/data/), checks the
+Markdown hashes and creates three copies of a local database. Each has just
+one proxy per company and the same bonus definition due on May 4, 2026.
+Run from a checkout with Stated installed. Use a fresh folder outside the
+checkout. Setup needs no model. The three runs below install the bundled
+skills and use your signed-in Claude Code account. They can incur charges.
+
+```bash
+work=$(mktemp -d)
+python docs/examples/oil-and-gas/prepare_benchmark.py "$work/proxies"
+cd "$work/proxies"
+export ANTHROPIC_MODEL=claude-haiku-5-5 STATED_RERANKER=0
+
+measure_bonus() {
+  name=$1
+  shift
+  stated --db "$name.sqlite" run-features bonus_weight_on_growth \
+    --subjects-file subjects.txt --to 2026-05-04 --form "DEF 14A" \
+    --workers 3 --session-minutes 3 --author pilot/claude-haiku-5-5 "$@" \
+    > "$name.json" 2> "$name.jsonl"
+  cat "$name.json"
+  stated --db "$name.sqlite" values bonus_weight_on_growth > "$name-values.json"
+}
+
+measure_bonus single --reading single
+measure_bonus targeted --reading single \
+  --ask "annual incentive plan production volumes reserves target weight" \
+  --ask "annual cash bonus individual goals discretion performance weights weightings" \
+  --ask "CEO bonus corporate scorecard financial operational metrics payout targets"
+measure_bonus session --reading session
+```
+
+The single readings use local keyword search. The first uses the start of
+the instructions and the second uses three questions. The full sessions
+read the same filings with Stated's tools. Compare the [usage summaries](../../cli.md#measure-a-feature-run),
+check for remaining work and inspect the quotes in each values file.
+Save the first outputs before rerunning a command to resume it.
+
+Check for 10% on [APA](https://www.sec.gov/Archives/edgar/data/1841666/000119312526149453/apa-20260409.htm)
+(net production), zero on [Range](https://www.sec.gov/Archives/edgar/data/315852/000119312526134699/rrc-20260325.htm)
+(cost per unit of production measures efficiency) and unknown on
+[Matador](https://www.sec.gov/Archives/edgar/data/1520006/000152000626000013/mtdr-20260429.htm)
+(no individual weights). These three cases exercise different answers.
+They cannot establish accuracy across issuers or throughput on a long backfill.
+
+One run on December 14, 2026 used Claude Code 2.1.341 with Haiku 5.5 and
+three workers. Counts and reported costs cover all three companies together.
+The input column excludes cache writes and reads, which are shown separately.
+
+| Reading | Seconds elapsed | Turns | Input | Cache writes | Cache reads | Output | Reported USD |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Single | 5.8 | 3 | 6 | 69,335 | 1,947 | 1,938 | 0.0216 |
+| Single with three questions | 5.6 | 3 | 6 | 58,902 | 1,947 | 2,159 | 0.0184 |
+| Full session | 46.3 | 38 | 66 | 131,154 | 1,281,004 | 25,039 | 0.0528 |
+
+All three runs returned the expected values. Both single runs omitted the
+fiscal period and the reason for Matador's unknown. Their APA quote named
+the metric but omitted its weight. Full sessions recorded the periods and
+cited Matador's explanation. Check the surrounding table for APA in all
+three cases. Quote matching alone cannot validate the interpretation.
+
+In a separate pilot, one full session reported a file permission prompt and
+left its value pending. Including the resume, that comparison took 110.1
+seconds of full-session runs and reported $0.0792 for four calls.

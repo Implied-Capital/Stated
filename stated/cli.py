@@ -384,6 +384,7 @@ def _run_features(path, options, cutoff):
         print(json.dumps({"error": message}), file=sys.stderr)
         return 1
     print(json.dumps({"features": list(result.keys), "remaining": result.remaining,
+                      "elapsed_seconds": result.elapsed_seconds, "usage": result.usage,
                       "sessions": sum(s.session for s in result.sessions),
                       "confirmed_without_session": sum(not s.session for s in result.sessions),
                       "done": sum(s.done for s in result.sessions),

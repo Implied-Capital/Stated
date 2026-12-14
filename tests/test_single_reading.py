@@ -111,6 +111,7 @@ class SingleReadingTests(unittest.TestCase):
         self.assertTrue(result.done, result.detail)
         self.assertEqual(self.mix("2024-03-31")[0], {"power generation": 0.6})
         self.assertEqual(len(harness.prompts), 2)
+        self.assertEqual([call.outcome for call in result.calls], ["ok", "ok"])
         self.assertTrue(harness.prompts[1].startswith(harness.prompts[0]))
         self.assertIn("power generation was all of its revenue' is not in the excerpt", harness.prompts[1])
         harness = Answers("I could not tell.")
@@ -231,6 +232,17 @@ class SingleReadingTests(unittest.TestCase):
         self.assertTrue(result.done, result.detail)
         with RecordStore(self.path, as_of="2024-03-31", read_only=True) as db:
             self.assertEqual([v["value"] for v in db.feature_values("employees").values], [4870])
+
+    def test_two_features_share_one_date_but_make_separate_calls(self):
+        harness = Answers({"members": []}, {"value": 4870, "quote": "The company employed 4,870 people at year end."})
+        result = run_features(self.path, ["business_mix", "employees"], [self.company], harness=harness,
+                              end="2024-03-31", reading="single")
+        self.assertEqual((result.remaining, len(result.sessions), result.usage["calls"]), (0, 1, 2))
+
+    def test_no_matching_document_uses_no_model(self):
+        result = run_features(self.path, ["employees"], [self.company], harness=Answers(), forms=["DEF 14A"],
+                              end="2024-03-31", reading="single")
+        self.assertEqual((result.remaining, result.usage["calls"], result.usage["input_tokens"]), (0, 0, 0))
 
     def test_a_harness_that_cannot_answer_without_tools_is_refused(self):
         class Sessions:
