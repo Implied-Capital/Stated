@@ -7,6 +7,9 @@ include docs/examples/feature-run/README.md
 include docs/examples/feature-run/example.py
 include docs/examples/feature-run/advanced.py
 include docs/examples/feature-run/reports.json
+include docs/examples/pay-ratio/README.md
+include docs/examples/pay-ratio/benchmark.py
+include docs/examples/pay-ratio/cases.csv
 include docs/examples/risk/README.md
 include docs/examples/risk/example.py
 include docs/examples/risk/main.py
