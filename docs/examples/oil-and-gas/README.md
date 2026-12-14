@@ -192,3 +192,51 @@ The default search got the same values but missed Matador's explicit
 statement. It explained that the excerpt lacked weights. The two runs
 also disagreed by a day on Range's expiry. Check the retrieved passages
 and dates before carrying these readings forward.
+
+### Measure a 100-week backfill
+
+The [filing list](proxies.csv) pins 50 public proxies by acceptance time,
+SEC path and SHA-256 of the Markdown from Stated's SEC compilation.
+For each of the 18 companies it includes the latest proxy at the first
+cutoff and each new one through the last cutoff. Company names here
+follow the filing index. Match companies by CIK when a name differs from
+the older table.
+
+Run from a checkout with Claude Code signed in. Setup downloads the
+filings without model calls. The timed run uses your account and can incur
+charges. Use the same options to resume and save the first logs separately.
+
+```bash
+work=$(mktemp -d)
+python docs/examples/oil-and-gas/prepare_benchmark.py "$work/history" --history
+cd "$work/history"
+ANTHROPIC_MODEL=claude-haiku-5-5 STATED_RERANKER=0 stated --db single.sqlite \
+  run-features bonus_weight_on_growth --subjects-file subjects.txt \
+  --to 2026-11-30 --workers 4 --session-minutes 3 --reading single \
+  --form "DEF 14A" --max-age-months 15 --author pilot/claude-haiku-5-5 \
+  --ask "annual incentive plan production volumes reserves target weight" \
+  --ask "annual cash bonus individual goals discretion performance weights weightings" \
+  --ask "CEO bonus corporate scorecard financial operational metrics payout targets" \
+  > summary.json 2> readings.jsonl
+cat summary.json
+stated --db single.sqlite values bonus_weight_on_growth > values.json
+```
+
+One local run on December 14, 2026 completed all 1,800 company-weeks in
+155 seconds after setup. Claude Code 2.1.341 reported 50 Haiku 5.5 calls,
+100 uncached input tokens, 948,845 cache writes, 32,450 cache reads,
+114,963 output tokens and $0.3335 estimated cost. There were 1,746
+confirmations and four expirations without model calls. All 50 readings
+had supporting passages, with 103 verified byte ranges in total. One
+unknown lacked a fiscal period.
+
+The single readings agreed with the older full-session table for 45 of 50
+filings, including 13 shared unknowns. This measures agreement only.
+All five differences were unknowns where the earlier table had a number.
+For two ConocoPhillips proxies and one EOG proxy, the question left open
+how to treat a combined weight covering both growth and other metrics.
+One ConocoPhillips answer that agreed with the table used a 30% ceiling
+as the value. Specify how to treat undisclosed splits before a new run.
+For Chord and Range the excerpts missed weights. Check which passages the
+questions retrieve. Separately, the 15-month rule stopped carrying Hess's
+25% forward for the final 22 weeks after its last proxy aged out.

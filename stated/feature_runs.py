@@ -15,8 +15,10 @@ with the web off and Stated's own fetching off, so what they can read is what th
 After a subject's sessions, its derived features are computed mechanically, date by date.
 """
 
+from calendar import monthrange
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
+from datetime import date, timedelta
 import json
 import os
 from pathlib import Path
@@ -151,7 +153,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                  start: str | None = None, end: str | None = None, author_id: str | None = None,
                  max_sessions: int | None = None, session_minutes: float = 20, skip_unchanged: bool = True,
                  forms=(), items=(), on_result=lambda result: None, reading: str = "session",
-                 questions=(), redactions=None) -> FeatureRun:
+                 questions=(), redactions=None, max_age_months: int | None = None) -> FeatureRun:
     """Run the pending dates of `features` over `subject_ids` from `start` to `end`, as pending_work reads
     them, with up to `workers` subjects at a time and at most `max_sessions` agent sessions. At each of a
     subject's dates, in order, a feature that has a value and no new document about the subject since it
@@ -163,9 +165,16 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     A usage limit is waited out and the session tried again.
     With `reading` "single", each feature due is read by one request with no tools, given an excerpt of the
     subject's newest counted document, and Stated writes what it answers (single_reading.py). The excerpt is
-    what a search of the document for each of `questions` returns, or for the start of the instructions."""
+    what a search of the document for each of `questions` returns, or for the start of the instructions.
+    With `max_age_months`, the document must have been published strictly after the cutoff less that many
+    calendar months. Stated computes the expiry and writes an unknown without a request once it lapses."""
     began = time.monotonic()
     forms, items = _names(forms, "forms"), _names(items, "items")
+    if max_age_months is not None:
+        if type(max_age_months) is not int or max_age_months < 1:
+            raise ValueError("max_age_months must be a positive integer")
+        if reading != "single":
+            raise ValueError("max_age_months requires a single reading of the newest matching document")
     if redactions is not None and reading != "single":
         raise ValueError("redactions require a single reading with tools off")
     if reading not in ("session", "single"):
@@ -220,14 +229,15 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         for day, definitions_due in sorted(due.items()):
             if skip_unchanged:
                 definitions_due = _confirm_unchanged(db_path, subject_id, names[subject_id], day, definitions_due,
-                                                     f"{author}/no-new-documents", report, forms, items)
+                                                     f"{author}/no-new-documents", report, forms, items,
+                                                     max_age_months)
             if not definitions_due:
                 continue
             if not claim():
                 break
             if reading == "single":
                 result = _single(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
-                                 session_minutes, forms, items, questions, redactions)
+                                 session_minutes, forms, items, questions, redactions, max_age_months)
             else:
                 result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                   session_minutes, forms, items)
@@ -263,8 +273,20 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                       time.monotonic() - began)
 
 
+def _expiry(published: str, months: int) -> str:
+    """First cutoff whose trailing window excludes the publication day. If that day is missing
+    in the target month, every day of that month still includes it, so expire on the next first."""
+    day = date.fromisoformat(published[:10])
+    years, month = divmod(day.month - 1 + months, 12)
+    year, month = day.year + years, month + 1
+    if year > 9999:
+        raise ValueError("max_age_months places expiry beyond the calendar")
+    offset = min(day.day - 1, monthrange(year, month)[1])
+    return (date(year, month, 1) + timedelta(days=offset)).isoformat()
+
+
 def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, definitions, author: str, report,
-                       forms: tuple[str, ...] = (), items: tuple[str, ...] = ()):
+                       forms: tuple[str, ...] = (), items: tuple[str, ...] = (), max_age_months=None):
     """Confirm, without a session, each definition whose latest value about the subject was last read on or
     after the latest publication date of a document about it and whose latest reading has not expired by the
     date; return the definitions that need a session. With `forms` or `items`, only the documents they name
@@ -276,6 +298,7 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
         published = db._db.execute(
             f"""SELECT max(substr(json_extract(r.attributes, '$.published'), 1, 10)) FROM records r
                 JOIN links a ON a.from_key = r.record_key WHERE {where}""", args).fetchone()[0]
+        window_end = _expiry(published, max_age_months) if published and max_age_months else None
         counted = "document about the subject" + (" of the forms and items this run counts" if forms or items else "")
         for definition in definitions:
             latest = _latest(db, definition.id, subject_id)
@@ -286,6 +309,10 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
                 "SELECT as_of, expires FROM feature_checks WHERE value_key = ? AND as_of < ? ORDER BY as_of DESC "
                 "LIMIT 1", (db._record_key(latest.id), day)).fetchone()
             read_on, expires = check or (latest.as_of, latest.attributes.get("expires"))
+            if window_end:
+                # Also covers an earlier run whose model omitted or miscalculated the expiry.
+                expired_unknown = read_on >= window_end and latest.attributes.get("value") is None
+                expires = None if expired_unknown else window_end
             if (published is not None and published > read_on) or (expires is not None and expires <= day):
                 left.append(definition)
                 continue
@@ -296,7 +323,7 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
 
 
 def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
-            minutes: float, forms, items, questions=(), redactions=None) -> SessionResult:
+            minutes: float, forms, items, questions=(), redactions=None, max_age_months=None) -> SessionResult:
     """One request with no tools for each feature due, over an excerpt of the subject's newest counted
     document, and what it answers written by Stated; done when each has a value or a check on the date."""
     from . import single_reading
@@ -306,10 +333,15 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
         try:
             with RecordStore(db_path, as_of=day) as db:
                 document = single_reading.newest_document(db, subject_id, forms, items)
-                if document is None:
-                    # Nothing to read yet is a reading too: the value is unknown as of this date.
-                    notes.append(single_reading.write(db, definition, subject_id, None, (),
-                                                      single_reading.nothing(definition), author))
+                expires = (_expiry(document.attributes["published"], max_age_months)
+                           if document and max_age_months else None)
+                if document is None or (expires and day >= expires):
+                    answer = single_reading.nothing(definition)
+                    if document:
+                        answer["text"] = (f"The latest counted document {document.id}, published "
+                                          f"{document.attributes['published'][:10]}, fell outside the "
+                                          f"{max_age_months}-month window on {expires}.")
+                    notes.append(single_reading.write(db, definition, subject_id, None, (), answer, author))
                     continue
                 passages = single_reading.excerpt(db, document.id, questions or single_reading.question(definition))
                 standing = {m["member"]: m["value"] for m in single_reading.members(db, definition.id, subject_id)} \
@@ -323,6 +355,9 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                 prompt = blind.prompt(definition, day, document)
             else:
                 prompt = single_reading.prompt(definition, subject, day, document, passages, standing)
+            if expires:
+                prompt += ("\nThe document qualifies under the configured publication window. "
+                           "Stated calculates the expiry. Leave expires out of the answer.")
             for second in (False, True):
                 while True:
                     try:
@@ -336,6 +371,8 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                     answer = single_reading.parse(definition, reply)
                     if blind:
                         answer = blind.restore(answer)
+                    if expires:
+                        answer["expires"] = expires
                     with RecordStore(db_path, as_of=day) as db:
                         notes.append(single_reading.write(db, definition, subject_id, document.id, passages, answer,
                                                           author))

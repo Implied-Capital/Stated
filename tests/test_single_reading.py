@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -338,6 +340,80 @@ class SingleReadingTests(unittest.TestCase):
         result = run_features(self.path, ["business_mix", "employees"], [self.company], harness=harness,
                               end="2024-03-31", reading="single")
         self.assertEqual((result.remaining, len(result.sessions), result.usage["calls"]), (0, 1, 2))
+
+    def test_document_window_excludes_the_day_exactly_n_calendar_months_ago(self):
+        from stated.feature_runs import _expiry
+        for published, months, expires in (("2026-04-09T18:40:14Z", 15, "2027-07-09"),
+                                           ("2026-03-31", 15, "2027-07-01"),
+                                           ("2024-02-29", 12, "2025-03-01"),
+                                           ("2023-12-31", 2, "2024-03-01"),
+                                           ("2024-01-29", 1, "2024-02-29")):
+            self.assertEqual(_expiry(published, months), expires)
+        with self.assertRaisesRegex(ValueError, "beyond the calendar"):
+            _expiry("9999-11-01", 2)
+
+    def test_a_document_ages_out_once_and_a_later_report_restarts_the_window(self):
+        self.document("New report", "We employed 5,012 people.", "2025-02-25")
+        harness = Answers({"value": 4870, "text": "Headcount.", "passages": [1], "expires": "2030-01-01"},
+                          {"value": 5012, "text": "New headcount.", "passages": [1]})
+        result = run_features(self.path, ["employees"], [self.company], reading="single", forms="10-K",
+                              end="2025-03-31", harness=harness, max_age_months=6)
+        self.assertEqual((result.remaining, result.usage["calls"]), (0, 2))
+        self.assertIn("Stated calculates the expiry", harness.prompts[0])
+        self.assertEqual([r.date for r in result.sessions if r.session],
+                         ["2024-03-31", "2024-09-30", "2025-03-31"])
+        with RecordStore(self.path) as db:
+            first, expired, new = sorted(db.feature_values("employees").values, key=lambda v: v["date"])
+            self.assertEqual([v["value"] for v in (first, expired, new)], [4870, None, 5012])
+            self.assertEqual(db.read(first["id"]).attributes["expires"], "2024-08-20")
+            self.assertIn("outside the 6-month window on 2024-08-20", expired["text"])
+            self.assertEqual(expired["evidence"], [])
+            self.assertEqual((expired["updates"], new["updates"]), (first["id"], expired["id"]))
+            self.assertEqual(db.read(new["id"]).attributes["expires"], "2025-08-25")
+            checks = db._db.execute("SELECT expires FROM feature_checks ORDER BY as_of")
+            self.assertEqual([row[0] for row in checks], ["2024-08-20", None])
+
+    def test_a_window_applied_to_an_existing_unbounded_reading_catches_a_missed_expiry(self):
+        self.run_single(Answers({"value": 4870, "quote": "The company employed 4,870 people at year end."}),
+                        features=("employees",))
+        with mock.patch("stated.single_reading.excerpt", side_effect=AssertionError):
+            run = run_features(self.path, ["employees"], [self.company], reading="single", harness=Answers(),
+                               max_age_months=3, end="2024-09-30")
+        self.assertEqual((run.remaining, run.usage["calls"]), (0, 0))
+        with RecordStore(self.path) as db:
+            values = db.feature_values("employees").values
+            self.assertEqual({v["date"]: v["value"] for v in values}, {"2024-03-31": 4870, "2024-06-30": None})
+
+    def test_an_expired_set_retires_its_members_without_a_request(self):
+        harness = Answers({"members": [{"member": "power generation", "value": 0.6,
+                                        "quote": "power generation was 60% of revenue"}]})
+        run = run_features(self.path, ["business_mix"], [self.company], harness=harness, reading="single",
+                           max_age_months=3, end="2024-09-30")
+        self.assertEqual((run.remaining, run.usage["calls"]), (0, 1))
+        self.assertEqual(self.mix("2024-03-31")[0], {"power generation": 0.6})
+        self.assertEqual(self.mix("2024-06-30")[0], {})
+
+    def test_document_age_is_a_positive_whole_number_only_for_single_readings(self):
+        for months in (0, False, -1, 1.5, "15"):
+            with self.assertRaisesRegex(ValueError, "positive integer"):
+                run_features(self.path, ["employees"], [self.company], harness=Answers(),
+                             reading="single", max_age_months=months)
+        with self.assertRaisesRegex(ValueError, "single reading"):
+            run_features(self.path, ["employees"], [self.company], harness=Answers(), max_age_months=15)
+
+    def test_cli_skips_an_already_expired_document_on_the_first_date(self):
+        from stated.cli import main
+        output = io.StringIO()
+        with mock.patch("stated.harness.install_skills"), mock.patch("stated.harness.ClaudeCode.answer") as answer, \
+                contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["--db", str(self.path), "run-features", "employees", "--subject", self.company,
+                                   "--reading", "single", "--to", "2024-03-31", "--max-age-months", "1"]), 0)
+        answer.assert_not_called()
+        self.assertEqual(json.loads(output.getvalue())["remaining"], 0)
+        with RecordStore(self.path) as db:
+            value, = db.feature_values("employees").values
+            self.assertIsNone(value["value"])
+            self.assertIn("2024-03-20", value["text"])
 
     def test_no_matching_document_uses_no_model(self):
         result = run_features(self.path, ["employees"], [self.company], harness=Answers(), forms=["DEF 14A"],
