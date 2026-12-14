@@ -35,3 +35,5 @@ include CHANGELOG.md CONTRIBUTING.md SECURITY.md
 include docs/capabilities.md docs/base-layer.md docs/cli.md docs/factors.md docs/features.md
 include docs/map.md docs/python-api.md docs/releasing.md docs/risk-statistics.md
 include tools/check-package.sh
+include docs/examples/inventory/panel.py
+include docs/examples/inventory/README.md
