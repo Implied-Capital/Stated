@@ -11,6 +11,10 @@ include docs/examples/pay-ratio/README.md
 include docs/examples/pay-ratio/benchmark.py
 include docs/examples/pay-ratio/cases.csv
 include docs/examples/pay-ratio/holdout.csv
+include docs/examples/pay-ratio/incentives.py
+include docs/examples/pay-ratio/incentives.md
+include docs/examples/pay-ratio/roles.csv
+include docs/examples/pay-ratio/review.csv
 include docs/examples/risk/README.md
 include docs/examples/risk/example.py
 include docs/examples/risk/main.py

@@ -21,6 +21,9 @@ Cite the passage containing the ratio or explaining why it is unavailable. Set p
 year if known. Keep the explanation to one short sentence."""
 
 
+DEFINITION = dict(key=KEY, type="number", units="times", min=0, instructions=INSTRUCTIONS)
+
+
 def cases(holdout=False):
     path = Path(__file__).with_name("holdout.csv" if holdout else "cases.csv")
     with path.open(encoding="utf-8", newline="") as f:
@@ -33,12 +36,17 @@ def download(filing):
 
 
 def prepare(folder, fetch=download, *, holdout=False):
+    prepare_trial(folder, cases(holdout), DEFINITION, fetch)
+
+
+def prepare_trial(folder, rows, definition, fetch=download):
+    """Put the feature and filings in a fresh database. Keep labels and offsets out."""
     folder.mkdir()
     subjects = []
     with RecordStore(folder / "trial.sqlite", layer="pay-ratio-example") as db:
-        db.define_feature(key=KEY, type="number", units="times", min=0, instructions=INSTRUCTIONS, author_id="example")
-        db.schedule_feature(KEY, every="month", start=DAY)
-        for row in cases(holdout):
+        db.define_feature(**definition, author_id="example")
+        db.schedule_feature(definition["key"], every="month", start=DAY)
+        for row in rows:
             filing = row["filing"]
             body = fetch(filing)
             if sha256(body).hexdigest() != row["sha256"]:
@@ -60,7 +68,9 @@ def classify(expected, actual):
         return "correct_unknown" if actual is None else "false_positive"
     if actual is None:
         return "abstained"
-    return "exact" if actual == expected else "wrong_number"
+    if actual == expected:
+        return "exact"
+    return "wrong_category" if isinstance(expected, str) else "wrong_number"
 
 
 def covers(start, end, citations):
@@ -76,15 +86,22 @@ def covers(start, end, citations):
 
 def score(folder, *, holdout=False):
     """Count each reference once, even if the run stopped before reaching it."""
-    rows = cases(holdout)
+    return score_trial(folder, cases(holdout), DEFINITION)
+
+
+def score_trial(folder, rows, definition):
+    key = definition["key"]
     subjects = (folder / "subjects.txt").read_text(encoding="utf-8").splitlines()
     if len(set(subjects)) != len(rows) or len(subjects) != len(rows):
         raise ValueError("expected a distinct subject for each filing")
     results = []
     with RecordStore(folder / "trial.sqlite", as_of=DAY, read_only=True) as db:
-        if db.read_feature(KEY).instructions != INSTRUCTIONS:
+        feature = db.read_feature(key)
+        if feature.instructions != definition["instructions"] or feature.type != definition["type"]:
             raise ValueError("the trial used different instructions")
-        page = db.feature_values(KEY, start=DAY, end=DAY, limit=1000)
+        if feature.type == "category" and tuple(definition["categories"]) != feature.categories:
+            raise ValueError("the trial used different categories")
+        page = db.feature_values(key, start=DAY, end=DAY, limit=1000)
         values = {v["entity_id"]: v for v in page.values}
         if page.has_more or len(values) != len(page.values) or values.keys() - set(subjects):
             raise ValueError("unexpected or duplicate readings")
@@ -92,7 +109,9 @@ def score(folder, *, holdout=False):
             source, = db.sources_about(subject).records
             if db.source_fingerprint(source.id)[0] != row["sha256"] or source.attributes["published"] != row["published"]:
                 raise ValueError(f"wrong source for {row['company']}")
-            expected = float(row["expected"]) if row["expected"] else None
+            expected = row["expected"] or None
+            if expected is not None and feature.type == "number":
+                expected = float(expected)
             v = values.get(subject)
             actual = v["value"] if v else None
             status = classify(expected, actual) if v else "pending"
@@ -105,7 +124,8 @@ def score(folder, *, holdout=False):
                 spans.append((start, end))
             cited = covers(int(row["start"]), int(row["end"]), spans) if row["start"] else None
             results.append(dict(company=row["company"], filing=row["filing"], expected=expected,
-                                actual=actual, status=status, reference_cited=cited))
+                                actual=actual, status=status, reference_cited=cited,
+                                period=v["period"] if v else None, citations=spans))
     return {"total": len(results), "counts": Counter(r["status"] for r in results),
             "exact_with_reference": sum(r["status"] == "exact" and r["reference_cited"] is True for r in results),
             "results": results}

@@ -7,6 +7,9 @@ answers and whether the supporting passages contain a specific
 occurrence of the answer. A byte match cannot establish that a
 model interpreted a passage correctly.
 
+For a classification that requires interpreting a grant design across
+passages, see the [relative shareholder return study](incentives.md).
+
 ## Reproduce the run
 
 Run from a checkout with Stated installed. Preparation downloads about
