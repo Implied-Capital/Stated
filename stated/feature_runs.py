@@ -15,7 +15,7 @@ with the web off and Stated's own fetching off, so what they can read is what th
 After a subject's sessions, its derived features are computed mechanically, date by date.
 """
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 import json
 import os
@@ -26,8 +26,7 @@ import tempfile
 import threading
 import time
 
-from .store import _names
-from .store import RecordStore
+from .store import RecordStore, _names
 from .harness import ClaudeCode, HarnessError, UsageLimit
 from .reranking import reranker_off
 
@@ -193,17 +192,15 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                       for key in subject_ids}
         if any(names is None for names in redactions.values()):
             raise ValueError("supply a list of issuer aliases")
+    from .features import _missing_dates, _schedule, _subjects
     with RecordStore(db_path) as db:
         definitions = list({d.id: d for d in (db.read_feature(f) for f in features)}.values())
         if not definitions:
             raise ValueError("name one or more features")
-        works = [db.pending_work(d.id, subject_ids, start=start, end=end, limit=100000) for d in definitions]
-    due: dict[str, dict[str, list]] = {}  # Subject → date → the definitions due then.
-    names = {}
-    for definition, work in zip(definitions, works):
-        for task in work.tasks:
-            names[task.subject_id] = task.subject
-            due.setdefault(task.subject_id, {}).setdefault(task.date, []).append(definition)
+        names = _subjects(db, subject_ids)
+        schedules = [_schedule(db, d, start, end) for d in definitions]
+    first = min(begin for begin, _, _ in schedules)
+    last = max(finish for _, finish, _ in schedules)
     author = author_id or f"feature-run/{harness.name}"
     lock, results, derived, started = threading.Lock(), [], [], [0]
 
@@ -219,8 +216,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
             results.append(result)
         on_result(result)
 
-    def subject_run(subject_id: str) -> None:
-        for day, definitions_due in sorted(due[subject_id].items()):
+    def subject_run(subject_id: str, due: dict) -> None:
+        for day, definitions_due in sorted(due.items()):
             if skip_unchanged:
                 definitions_due = _confirm_unchanged(db_path, subject_id, names[subject_id], day, definitions_due,
                                                      f"{author}/no-new-documents", report, forms, items)
@@ -237,19 +234,31 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
             report(result)
             if not result.done:
                 break
-        made = derive_features(db_path, [subject_id], author_id=author, start=min(w.start for w in works),
-                               end=max(w.end for w in works))
+        made = derive_features(db_path, [subject_id], author_id=author, start=first, end=last)
         with lock:
             derived.extend(made)
         for item in made:
             on_result(item)
 
-    with ThreadPoolExecutor(workers) as pool:
-        for future in [pool.submit(subject_run, subject) for subject in due]:
+    # Plan at most one subject per worker. The public pending list is paged and may end
+    # halfway through a subject, so use the same underlying dates without its result limit.
+    with RecordStore(db_path) as db, ThreadPoolExecutor(workers) as pool:
+        running = set()
+        for subject_id in names:
+            if len(running) == workers:
+                finished, running = wait(running, return_when=FIRST_COMPLETED)
+                for future in finished:
+                    future.result()
+            due = {}
+            for definition, (_, finish, dates) in zip(definitions, schedules):
+                for day in _missing_dates(db, definition, subject_id, finish, dates):
+                    due.setdefault(day, []).append(definition)
+            if due:
+                running.add(pool.submit(subject_run, subject_id, due))
+        for future in running:
             future.result()
-    with RecordStore(db_path) as db:
-        remaining = sum(db.pending_work(d.id, subject_ids, start=start, end=w.end, limit=1).total
-                        for d, w in zip(definitions, works))
+        remaining = sum(len(_missing_dates(db, definition, subject_id, finish, dates))
+                        for definition, (_, finish, dates) in zip(definitions, schedules) for subject_id in names)
     return FeatureRun(tuple(d.key for d in definitions), tuple(results), remaining, tuple(derived),
                       time.monotonic() - began)
 
