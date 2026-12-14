@@ -40,7 +40,7 @@ class BlindReading:
 
     def prompt(self, definition, day, document):
         generic = replace(document, text="Selected document")
-        request = single_reading.prompt(definition, "an unnamed issuer", day, generic, self.passages)
+        request = single_reading.prompt(definition, "an unnamed issuer", day, [(generic, self.passages)])
         if self.pattern.search(request):
             raise ValueError("issuer alias still present in the question or excerpt")
         return request
