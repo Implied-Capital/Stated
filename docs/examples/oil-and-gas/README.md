@@ -159,7 +159,7 @@ Check for 10% on [APA](https://www.sec.gov/Archives/edgar/data/1841666/000119312
 (no individual weights). These three cases exercise different answers.
 They cannot establish accuracy across issuers or throughput on a long backfill.
 
-One run on December 14, 2026 used Claude Code 2.1.341 with Haiku 5.5 and
+An earlier run on December 14, 2026 used Claude Code 2.1.341 with Haiku 5.5 and
 three workers. Counts and reported costs cover all three companies together.
 The input column excludes cache writes and reads, which are shown separately.
 
@@ -178,3 +178,17 @@ three cases. Quote matching alone cannot validate the interpretation.
 In a separate pilot, one full session reported a file permission prompt and
 left its value pending. Including the resume, that comparison took 110.1
 seconds of full-session runs and reported $0.0792 for four calls.
+
+### Checking evidence with numbered passages
+
+Single readings now select supporting passages by number. On the same
+three proxies, the targeted run took 13.0 seconds, used 5,989 output
+tokens and reported $0.0203. It recorded FY2025 for each value and cited
+APA's 10% weight, Range's scorecard and Matador's statement that it
+assigns no specific weights. An experiment asking the model to copy the
+supporting passages took 17.7 seconds and 11,177 output tokens.
+
+The default search got the same values but missed Matador's explicit
+statement. It explained that the excerpt lacked weights. The two runs
+also disagreed by a day on Range's expiry. Check the retrieved passages
+and dates before carrying these readings forward.

@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
 from stated import RecordStore
 from stated.feature_runs import run_features
@@ -248,6 +249,89 @@ class SingleReadingTests(unittest.TestCase):
         self.assertTrue(result.done, result.detail)
         with RecordStore(self.path, as_of="2024-03-31", read_only=True) as db:
             self.assertEqual([v["value"] for v in db.feature_values("employees").values], [4870])
+
+    def test_numbered_evidence_uses_the_original_bytes_even_when_masked(self):
+        first = "Vistra Corp reported the following headcount. " * 25 + "\n\n"
+        last = "Résumé. Vistra Corp employed 4,870 people at year end."
+        source = self.document("Employees", first + last + "\n\n" + last * 22, "2024-03-01")
+        harness = Answers({"value": 4870, "passages": [2, 1, 2], "period": "FY2023",
+                           "text": "Headcount at fiscal year end.", "expires": "2025-06-01"})
+        result = run_features(self.path, ["employees"], [self.company], harness=harness, end="2024-03-31",
+                              reading="single", redactions={self.company: []})
+        self.assertEqual(result.remaining, 0, result.sessions)
+        self.assertIn("[Passage 2]", harness.prompts[0])
+        self.assertNotIn("Vistra", harness.prompts[0])
+        with RecordStore(self.path) as db:
+            reading, = db.feature_values("employees").values
+            self.assertEqual((reading["period"], reading["text"]), ("FY2023", "Headcount at fiscal year end."))
+            self.assertEqual(db.read(reading["id"]).attributes["expires"], "2025-06-01")
+            body = db.read_source_text(source).encode()
+            self.assertEqual(len(reading["evidence"]), 2)
+            for citation in reading["evidence"]:
+                self.assertEqual(citation["source_id"], source)
+                self.assertEqual(body[citation["start_byte"]:citation["end_byte"]].decode(), citation["quote"])
+                self.assertIn("Vistra Corp", citation["quote"])
+
+    def test_numbered_passage_must_match_the_canonical_source(self):
+        harness = Answers({"value": 4870, "passages": [1], "text": "Year-end headcount."})
+        with mock.patch("stated.single_reading.excerpt", return_value=[(0, 14, "Different text")]):
+            (result,) = self.run_single(harness, features=("employees",))
+        self.assertFalse(result.done)
+        self.assertIn("does not match the source", result.detail)
+        with RecordStore(self.path) as db:
+            self.assertFalse(db.feature_values("employees").values)
+
+    def test_null_can_cite_its_reason_and_missing_value_is_not_a_null(self):
+        self.document("Change in reporting", "We no longer report headcount.", "2024-03-01")
+        answer = {"text": "The report explicitly withholds the count.", "passages": [1]}
+        harness = Answers(answer, dict(answer, value=None))
+        (result,) = self.run_single(harness, features=("employees",))
+        self.assertTrue(result.done, result.detail)
+        self.assertEqual(len(harness.prompts), 2)
+        with RecordStore(self.path) as db:
+            reading, = db.feature_values("employees").values
+            self.assertIsNone(reading["value"])
+            self.assertEqual(reading["text"], answer["text"])
+            self.assertEqual(reading["evidence"][0]["quote"], "We no longer report headcount.")
+
+    def test_invalid_evidence_or_metadata_cannot_confirm_an_equal_value(self):
+        answer = {"value": 4870, "passages": [1], "text": "Year-end headcount."}
+        self.run_single(Answers(answer), features=("employees",))
+        self.document("New filing", REPORT + " Unchanged.", "2024-06-01")
+        for change in ({"passages": []}, {"passages": [0]}, {"passages": [True]}, {"passages": [1, 2]},
+                       {"period": 2024}, {"text": " "}, {"expires": "2024-06-30"}, {"expires": "tomorrow"},
+                       {"quote": "The company employed 4,870 people at year end."}):
+            with self.subTest(change=change):
+                harness = Answers(answer | change)
+                (result,) = self.run_single(harness, features=("employees",), end="2024-06-30")
+                self.assertFalse(result.done)
+                self.assertEqual(len(harness.prompts), 2)
+        with RecordStore(self.path) as db:
+            self.assertEqual(len(db.feature_values("employees").values), 1)
+
+    def test_a_new_filing_or_period_keeps_its_own_evidence_even_if_the_number_is_unchanged(self):
+        answer = {"value": 4870, "passages": [1], "period": "FY2023", "text": "Fiscal year end."}
+        self.run_single(Answers(answer), features=("employees",))
+        updated = self.document("Correction", REPORT + " Corrected.", "2024-04-12T01:00:00Z")
+        self.run_single(Answers(answer), features=("employees",), end="2024-06-30")
+        run_features(self.path, ["employees"], [self.company], harness=Answers(answer | {"period": "FY2024"}),
+                     end="2024-09-30", reading="single", skip_unchanged=False)
+        with RecordStore(self.path) as db:
+            first, second, third = sorted(db.feature_values("employees").values, key=lambda v: v["date"])
+            self.assertEqual((second["updates"], third["updates"]), (first["id"], second["id"]))
+            self.assertEqual(second["evidence"][0]["source_id"], updated)
+            self.assertEqual((second["period"], third["period"]), ("FY2023", "FY2024"))
+
+    def test_expiry_advances_on_confirmation_and_triggers_a_fresh_read(self):
+        answer = {"value": 4870, "passages": [1], "text": "Fiscal year end."}
+        harness = Answers(answer | {"expires": "2024-09-01"}, answer | {"expires": "2025-03-01"},
+                          {"value": None, "text": "The evidence is now too old.", "passages": []})
+        sessions = self.run_single(harness, features=("employees",), end="2025-03-31")
+        self.assertEqual([s.date for s in sessions], ["2024-03-31", "2024-09-30", "2025-03-31"])
+        self.assertIn("confirmed", sessions[1].detail)
+        with RecordStore(self.path) as db:
+            values = db.feature_values("employees").values
+            self.assertEqual({v["date"]: v["value"] for v in values}, {"2024-03-31": 4870, "2025-03-31": None})
 
     def test_two_features_share_one_date_but_make_separate_calls(self):
         harness = Answers({"members": []}, {"value": 4870, "quote": "The company employed 4,870 people at year end."})
