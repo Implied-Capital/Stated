@@ -1,7 +1,7 @@
 """A single reading: one request, with no tools, in place of a session, for a feature run over many subjects.
 
 A session reads across a subject's documents with the `stated` commands and writes its own value. A single
-reading is given one excerpt, the passages of the subject's newest counted document nearest the feature's
+reading is given excerpts of the newest counted document or pair of documents nearest the feature's
 question, and answers in JSON with evidence for each value. Stated then does the writing: each quote is
 resolved against the stored text as any citation is, and an answer with a quote that is not there writes
 nothing. It is a way to run an agentic feature, chosen for a run and not kept on the definition, for a field
@@ -17,12 +17,6 @@ from .relationships import TOLERANCE, members
 
 ROUNDING = 0.02  # How far over the maximum a set's members may add up and still be taken as rounding.
 PASSAGES = 30  # Passages of up to 2,000 characters given to one reading.
-
-
-def newest_document(db, subject_id: str, forms=(), items=()):
-    """The newest Source about the subject that the cutoff sees and the run counts, or None."""
-    page = db.sources_about(subject_id, forms=forms, items=items, limit=1)
-    return page.records[0] if page.records else None
 
 
 def question(definition) -> str:
@@ -104,10 +98,9 @@ def locate(passages, quote: str) -> dict:
     raise ValueError(f"the quote {quote[:80]!r} is not in the excerpt")
 
 
-def prompt(definition, subject: str, day: str, document, passages, standing=None) -> str:
+def prompt(definition, subject: str, day: str, excerpts, standing=None) -> str:
     from .feature_runs import _value_type
     if _is_set(definition):
-        body = "\n\n".join(f"[bytes {start}-{end}]\n{text.strip()}" for start, end, text in passages)
         shape = ('{"members": [{"member": "<one of the list>", "value": 0.0, "quote": "<a passage copied from the '
                  'excerpt, word for word, under 200 characters>"}]}\nGive only the members that apply. Answer '
                  '{"members": []} if the excerpt does not let you tell.')
@@ -132,13 +125,30 @@ def prompt(definition, subject: str, day: str, document, passages, standing=None
                  'If the instructions limit the age of the evidence, give the first future date the reading '
                  'would lapse without another document in expires. Otherwise use null.')
         listed = ""
-        body = "\n\n".join(f"[Passage {i}]\n{text.strip()}" for i, (_, _, text) in enumerate(passages, 1))
-    return (f"You are given an excerpt of one document about {subject} and a question to answer from it, as of "
-            f"{day}. Describe what the excerpt says. Do not forecast, and use nothing you know about the subject "
+    task = f"an excerpt of one document about {subject} and a question to answer from it"
+    material = "the excerpt says"
+    if len(excerpts) == 2:
+        task = f"excerpts of two documents about {subject}, newest first, and a question to answer from them"
+        material = "the excerpts say"
+        shape += (" For a non-null value cite at least one passage from EACH document. "
+                  "If either side lacks the required evidence, return null.")
+    sections = []
+    first = 1
+    for document, passages in excerpts:
+        heading = f"Document {len(sections) + 1}" if len(excerpts) == 2 else "The document"
+        lines = [f"### {heading}\n{' '.join(document.text.split())}, published "
+                 f"{document.attributes.get('published', 'on an unknown date')}. Excerpt, in the document's order:"]
+        for i, (start, end, text) in enumerate(passages, first):
+            label = f"bytes {start}-{end}" if _is_set(definition) else f"Passage {i}"
+            lines.append(f"[{label}]\n{text.strip()}")
+        first += len(passages)
+        sections.append("\n\n".join(lines))
+    body = "\n\n".join(sections)
+    return (f"You are given {task}, as of "
+            f"{day}. Describe what {material}. Do not forecast, and use nothing you know about the subject "
             "from elsewhere or from later. Run no command and read nothing else.\n\n"
             f"### {definition.key}\nValue type: {_value_type(definition)}.{listed}\nInstructions:\n"
-            f"{definition.instructions.strip()}\n\n### The document\n{' '.join(document.text.split())}, published "
-            f"{document.attributes.get('published', 'on an unknown date')}. Excerpt, in the document's order:\n\n"
+            f"{definition.instructions.strip()}\n\n"
             f"{body}\n\n### Answer\nJSON only, no other text:\n{shape}")
 
 
@@ -211,11 +221,12 @@ def nothing(definition) -> dict:
     return {"members": {}} if _is_set(definition) else {"value": None, "quote": None}
 
 
-def write(db, definition, subject_id: str, source_id: str | None, passages, answer: dict, author: str) -> str:
+def write(db, definition, subject_id: str, excerpts, answer: dict, author: str) -> str:
     """Write what a reading found, at the store's cutoff, or confirm the latest value when it found the same.
     Every quote is found in the excerpt the reading was given and resolved against the document's stored text
     there; one that is not in the excerpt refuses the whole write."""
     latest = _latest(db, definition.id, subject_id)
+    source_id, passages = (excerpts[0][0].id, excerpts[0][1]) if excerpts else (None, ())
     cite = lambda quote: {"source_id": source_id} | locate(passages, quote)
     about = lambda ref: {"from_id": ref, "to_id": subject_id, "relation": "about"}
     units = {"units": definition.units} if definition.units else {}
@@ -251,19 +262,24 @@ def write(db, definition, subject_id: str, source_id: str | None, passages, answ
             value = definition.max  # The members' rounding, within the tolerance the head is checked to.
     else:
         value = answer["value"]
+    if len(excerpts) == 2 and answer.get("quote"):
+        raise ValueError("cite the pair using numbered passages")
     citations = [cite(answer["quote"])] if answer.get("quote") else []
+    numbered = [(doc.id, *span) for doc, spans in excerpts for span in spans]
     for number in answer.get("passages", ()):
-        if number > len(passages):
-            raise ValueError(f"passage {number} is outside the excerpt of {len(passages)} passages")
-        start, end, text = passages[number - 1]
-        if db.read_source_text(source_id, start_byte=start, end_byte=end) != text:
+        if number > len(numbered):
+            raise ValueError(f"passage {number} is outside the excerpt of {len(numbered)} passages")
+        source, start, end, text = numbered[number - 1]
+        if db.read_source_text(source, start_byte=start, end_byte=end) != text:
             raise ValueError(f"passage {number} does not match the source")
-        citations.append({"source_id": source_id, "start_byte": start, "end_byte": end})
+        citations.append({"source_id": source, "start_byte": start, "end_byte": end})
+    if len(excerpts) == 2 and value is not None and len({c["source_id"] for c in citations}) != 2:
+        raise ValueError("cite evidence from both documents for a non-null comparison")
     details = {k: answer[k] for k in ("period", "expires") if answer.get(k) is not None}
     same = latest is not None and not records and latest.attributes.get("period") == details.get("period") and (
         latest.attributes.get("value") == value or (isinstance(value, (int, float)) and not isinstance(value, bool)
         and isinstance(latest.attributes.get("value"), (int, float)) and abs(latest.attributes["value"] - value) <= 1e-9))
-    if same and not _is_set(definition) and (details or value is None):
+    if same and not _is_set(definition) and (len(excerpts) == 2 or details or value is None):
         # Renewing time-bound evidence or changing the reason for an unknown needs its own basis.
         # A plain unchanged count without a period or expiry still gets a confirmation.
         previous = latest.attributes.get("citations") or ()

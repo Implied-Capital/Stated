@@ -296,6 +296,74 @@ class SingleReadingTests(unittest.TestCase):
         with RecordStore(self.path) as db:
             self.assertFalse(db.feature_values("employees").values)
 
+    def test_pairs_move_forward_at_the_cutoff_and_renew_evidence_for_identical_values(self):
+        second = self.document("Annual update", "Second year. The company employed 4,870.", "2024-05-02")
+        third = self.document("Next update", "Third year. The company employed 4,870.", "2024-11-05")
+        with RecordStore(self.path) as db:
+            wrong = db.ingest_source(description="Interim", document_text="Unrelated quarterly release.",
+                                     attributes={"published": "2024-06-29", "form": "10-Q"}, author_id="r")
+            db.create_link(wrong.id, self.company, "about", author_id="r")
+            db.chunk_source(wrong.id)
+        harness = Answers({"value": 4870, "passages": [2, 1], "text": "Same headcount both years."})
+        from stated.single_reading import excerpt
+        with mock.patch("stated.single_reading.excerpt", wraps=excerpt) as search:
+            run = run_features(self.path, ["employees"], [self.company], reading="pair", forms="10-K",
+                               end="2024-12-31", harness=harness, passage_limit=5, questions=["employed", "people"])
+        self.assertEqual((run.remaining, run.usage["calls"]), (0, 2))
+        self.assertEqual([c.kwargs["limit"] for c in search.call_args_list], [3, 2, 3, 2])
+        first, last = harness.prompts
+        self.assertIn("2024-05-02", first)
+        self.assertIn("2024-02-20", first)
+        self.assertNotIn("quarterly release", first)
+        self.assertNotIn("Third year", first)
+        self.assertNotIn("fiscal 2023", last)
+        self.assertIn("[Passage 1]\nThird year", last)
+        self.assertIn("[Passage 2]\nSecond year", last)
+        with RecordStore(self.path) as db:
+            unknown, older, newer = sorted(db.feature_values("employees").values, key=lambda v: v["date"])
+            self.assertIsNone(unknown["value"])
+            self.assertIn("Fewer than two", unknown["text"])
+            self.assertEqual(newer["updates"], older["id"])
+            self.assertEqual({c["source_id"] for c in newer["evidence"]}, {second, third})
+            for v in (older, newer):
+                self.assertEqual(len(v["evidence"]), 2)
+                for c in v["evidence"]:
+                    self.assertEqual(c["quote"], db.read_source_text(c["source_id"], start_byte=c["start_byte"],
+                                                                     end_byte=c["end_byte"]))
+
+    def test_pair_rejects_one_sided_evidence_and_allows_an_explained_abstention(self):
+        self.document("Earlier update", "Earlier year. There was no count.", "2023-02-21")
+        harness = Answers({"value": 4870, "passages": [1, 1], "text": "Recent year only."},
+                          {"value": 4870, "quote": "The company employed 4,870 people at year end."})
+        run = run_features(self.path, ["employees"], [self.company], reading="pair",
+                           end="2024-03-31", harness=harness)
+        self.assertEqual(run.remaining, 1)
+        self.assertIn("both documents", harness.prompts[1])
+        harness = Answers({"value": None, "passages": [2], "text": "Earlier year unavailable."})
+        run = run_features(self.path, ["employees"], [self.company], reading="pair",
+                           end="2024-03-31", harness=harness)
+        self.assertEqual(run.remaining, 0)
+        with RecordStore(self.path) as db:
+            value, = db.feature_values("employees").values
+            self.assertIsNone(value["value"])
+            self.assertIn("no count", value["evidence"][0]["quote"])
+
+    def test_pair_refuses_incompatible_options_and_missing_passages_before_writing(self):
+        for options in (dict(max_age_months=12), dict(redactions={self.company: []}), dict(passage_limit=1),
+                        dict(passage_limit=3, questions=["count", "employed"]), dict(questions=["x"] * 16)):
+            with self.assertRaises(ValueError):
+                run_features(self.path, ["employees"], [self.company], reading="pair", harness=Answers(), **options)
+        with self.assertRaisesRegex(ValueError, "set"):
+            run_features(self.path, ["employees", "business_mix"], [self.company], reading="pair", harness=Answers())
+        self.document("Earlier update", "Earlier year. No data.", "2023-02-21")
+        with mock.patch("stated.single_reading.excerpt", side_effect=[[(0, 1, "A")], []]) as search:
+            run = run_features(self.path, ["employees"], [self.company], reading="pair",
+                               end="2024-03-31", harness=Answers())
+        self.assertEqual([c.kwargs["limit"] for c in search.call_args_list], [15, 15])
+        self.assertEqual((run.remaining, run.usage["calls"]), (1, 0))
+        with RecordStore(self.path) as db:
+            self.assertFalse(db.feature_values("employees").values)
+
     def test_a_plain_value_is_written_with_its_quote(self):
         (result,) = self.run_single(Answers({"value": 4870, "quote": "The company employed 4,870 people at year end."}),
                                     features=("employees",))

@@ -202,18 +202,18 @@ def _parser():
     runner.add_argument("--session-minutes", type=float, default=20, help="Each session is stopped after this long.")
     runner.add_argument("--author", dest="author_id", help="author_id for what the sessions write "
                                                            "(default: feature-run/HARNESS).")
-    runner.add_argument("--reading", default="session", choices=["session", "single"],
+    runner.add_argument("--reading", default="session", choices=["session", "single", "pair"],
                         help="session (default): a session that reads with the stated commands. single: one "
-                             "request with no tools over an excerpt of the newest counted document, with every "
-                             "quote checked before Stated writes the value.")
+                             "request without tools on the newest counted document. pair: compare the two "
+                             "newest in one request, with citations to both for a non-null value.")
     runner.add_argument("--max-age-months", type=int, metavar="N",
                         help="With --reading single, count only documents published in the trailing N calendar "
                              "months. Stated calculates expiry and skips the model for older evidence.")
     runner.add_argument("--passages", dest="passage_limit", type=int, metavar="N",
-                        help="With --reading single, give the model at most N passages per feature, split "
-                             "across all questions. Use 1 to 30, with at least one per question.")
+                        help="With single or pair, give the model at most N passages per feature, split "
+                             "across documents and questions. Up to 30, at least one per question per document.")
     runner.add_argument("--ask", dest="questions", action="append", default=[], metavar="QUESTION",
-                        help="With --reading single: a question to search the document for; repeat for more. "
+                        help="With single or pair, search each document for this question. Repeat for more. "
                              "The passages found make the excerpt. Default: the start of the instructions.")
     runner.add_argument("--harness", default="claude-code", choices=["claude-code", "codex"])
     runner.add_argument("--model", help="With --harness codex: the model to pass to codex exec.")

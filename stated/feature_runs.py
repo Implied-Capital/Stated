@@ -167,6 +167,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     With `reading` "single", each feature due is read by one request with no tools, given an excerpt of the
     subject's newest counted document, and Stated writes what it answers (single_reading.py). The excerpt is
     what a search of the document for each of `questions` returns, or for the start of the instructions.
+    With `reading` "pair", a scalar reading compares the two newest counted documents in one request.
     With `passage_limit`, all questions share that many passages at most for each reading.
     With `max_age_months`, the document must have been published strictly after the cutoff less that many
     calendar months. Stated computes the expiry and writes an unknown without a request once it lapses."""
@@ -179,18 +180,24 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
             raise ValueError("max_age_months requires a single reading of the newest matching document")
     if redactions is not None and reading != "single":
         raise ValueError("redactions require a single reading with tools off")
-    if reading not in ("session", "single"):
-        raise ValueError("reading is session or single")
+    if reading not in ("session", "single", "pair"):
+        raise ValueError("reading is session, single or pair")
     questions = _names(questions, "questions")
-    if passage_limit is not None:
-        from .single_reading import passage_limits
-        if reading != "single":
-            raise ValueError("passage_limit requires a single reading")
-        passage_limits(len(questions) or 1, passage_limit)
-    if questions and reading != "single":
-        raise ValueError("questions choose a single reading's excerpt; a session searches for itself")
-    if reading == "single" and not hasattr(harness, "answer"):
-        raise ValueError(f"a single reading needs a harness that answers one request without tools; {harness.name} does not")
+    if reading == "session":
+        if passage_limit is not None:
+            raise ValueError("passage_limit requires a single reading or pair")
+        if questions:
+            raise ValueError("questions choose a single reading or pair's excerpts; a session searches for itself")
+    else:
+        from .single_reading import PASSAGES, passage_limits
+        if not hasattr(harness, "answer"):
+            raise ValueError(f"a single reading needs a harness that answers one request without tools; {harness.name} does not")
+        if reading == "pair":
+            if passage_limit is None:
+                passage_limit = PASSAGES
+            passage_limits(2 * (len(questions) or 1), passage_limit)
+        elif passage_limit is not None:
+            passage_limits(len(questions) or 1, passage_limit)
     if (forms or items) and not skip_unchanged:
         raise ValueError("forms and items choose the documents that count as new, so they need skip_unchanged")
     if not isinstance(workers, int) or isinstance(workers, bool) or not 1 <= workers <= 32:
@@ -213,6 +220,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         definitions = list({d.id: d for d in (db.read_feature(f) for f in features)}.values())
         if not definitions:
             raise ValueError("name one or more features")
+        if reading == "pair" and any(_is_set(d) for d in definitions):
+            raise ValueError("a pair reading requires a single value per feature, not a set")
         names = _subjects(db, subject_ids)
         schedules = [_schedule(db, d, start, end) for d in definitions]
     first = min(begin for begin, _, _ in schedules)
@@ -242,9 +251,10 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                 continue
             if not claim():
                 break
-            if reading == "single":
+            if reading != "session":
                 result = _single(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
-                                 session_minutes, forms, items, questions, redactions, max_age_months, passage_limit)
+                                 session_minutes, forms, items, questions, redactions, max_age_months, passage_limit,
+                                 pair=reading == "pair")
             else:
                 result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                   session_minutes, forms, items)
@@ -331,39 +341,46 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
 
 def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
             minutes: float, forms, items, questions=(), redactions=None, max_age_months=None,
-            passage_limit=None) -> SessionResult:
-    """One request with no tools for each feature due, over an excerpt of the subject's newest counted
-    document, and what it answers written by Stated; done when each has a value or a check on the date."""
+            passage_limit=None, *, pair=False) -> SessionResult:
+    """One request without tools per feature over the newest counted document or pair."""
     from . import single_reading
     notes = []
     calls = []
     for definition in definitions:
         try:
             with RecordStore(db_path, as_of=day) as db:
-                document = single_reading.newest_document(db, subject_id, forms, items)
+                count = 2 if pair else 1
+                documents = db.sources_about(subject_id, forms=forms, items=items, limit=count).records
+                document = documents[0] if documents else None
                 expires = (_expiry(document.attributes["published"], max_age_months)
                            if document and max_age_months else None)
-                if document is None or (expires and day >= expires):
+                if len(documents) < count or (expires and day >= expires):
                     answer = single_reading.nothing(definition)
-                    if document:
+                    if pair:
+                        answer["text"] = "Fewer than two matching documents were visible at the cutoff."
+                    elif document:
                         answer["text"] = (f"The latest counted document {document.id}, published "
                                           f"{document.attributes['published'][:10]}, fell outside the "
                                           f"{max_age_months}-month window on {expires}.")
-                    notes.append(single_reading.write(db, definition, subject_id, None, (), answer, author))
+                    notes.append(single_reading.write(db, definition, subject_id, (), answer, author))
                     continue
                 queries = questions or single_reading.question(definition)
-                passages = single_reading.excerpt(db, document.id, queries, limit=passage_limit)
+                limits = single_reading.passage_limits(2, passage_limit) if pair else [passage_limit]
+                excerpts = []
+                for doc, share in zip(documents, limits, strict=True):
+                    passages = single_reading.excerpt(db, doc.id, queries, limit=share)
+                    if not passages:
+                        raise ValueError(f"no passage of {doc.id} could be read")
+                    excerpts.append((doc, passages))
                 standing = {m["member"]: m["value"] for m in single_reading.members(db, definition.id, subject_id)} \
                     if single_reading._is_set(definition) else None
-            if not passages:
-                raise ValueError(f"no passage of {document.id} could be read")
             blind = None
             if redactions is not None:
                 from .redactions import BlindReading
-                blind = BlindReading(subject, redactions[subject_id], passages)
+                blind = BlindReading(subject, redactions[subject_id], excerpts[0][1])
                 prompt = blind.prompt(definition, day, document)
             else:
-                prompt = single_reading.prompt(definition, subject, day, document, passages, standing)
+                prompt = single_reading.prompt(definition, subject, day, excerpts, standing)
             if expires:
                 prompt += ("\nThe document qualifies under the configured publication window. "
                            "Stated calculates the expiry. Leave expires out of the answer.")
@@ -383,8 +400,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                     if expires:
                         answer["expires"] = expires
                     with RecordStore(db_path, as_of=day) as db:
-                        notes.append(single_reading.write(db, definition, subject_id, document.id, passages, answer,
-                                                          author))
+                        notes.append(single_reading.write(db, definition, subject_id, excerpts, answer, author))
                     break
                 except ValueError as error:
                     if second:
