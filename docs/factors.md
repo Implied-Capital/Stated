@@ -248,8 +248,10 @@ from stated.harness import ClaudeCode
 
 aliases = {first_id: ["Sample Industries", "SAMP"], second_id: ["River Equipment", "RIVR"]}
 result = run_features(path, ["exposure_reread"], list(aliases), harness=ClaudeCode(),
-                      reading="single", redactions=aliases, forms=["10-K"], end="2025-12-31")
+                      redactions=aliases, forms=["10-K"], end="2025-12-31")
 ```
+
+The mask applies to the reader. Search providers receive the original material before masking. Pass `passage_ranges` to bypass search.
 
 Stated masks whole names case-insensitively in the selected passages, hides
 the document title, renumbers the displayed offsets and withholds prior set

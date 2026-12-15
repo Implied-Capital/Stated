@@ -48,7 +48,7 @@ Run `stated COMMAND --help` for flags and the expected payload fields. Positiona
 | `features [--replaced]` | List the current feature definitions by key, under `features`; `--replaced` includes replaced ones. |
 | `schedule-feature FEATURE --input FILE` | Set when a value is due for each subject: `every` (`day`, `weekday`, `week`, `month` or `quarter`) and `start`, a date; `every` null clears it. A monthly or quarterly schedule keeps the start's day of the month, or the month's last day. A derived feature has no schedule. |
 | `pending FEATURE (--subject ID ... \| --subjects-file FILE) [--from DATE] [--to DATE] [--limit N]` | List the scheduled dates on which a subject has neither a value of the feature's definition dated that day nor a check: `total`, and `tasks` (subject_id, subject, date) subject by subject in date order, up to the limit. The list can show up to 100,000 tasks. This display limit does not cap `run-features`, which checks the pending dates of each subject as a worker becomes available. `--from` defaults to the schedule's start and `--to` to the cutoff, or today. A subjects file holds one Entity ID per line. |
-| `run-features FEATURE ... (--subject ID ... \| --subjects-file FILE) [--from DATE] [--to DATE] [--workers N] [--max-sessions N] [--session-minutes M] [--reading session\|single\|pair\|filing] [--max-age-months N] [--passages N] [--ask QUESTION ...] [--every-date] [--form FORM ...] [--item ITEM ...] [--author ID] [--harness claude-code\|codex] [--model M] [--effort E]` | Run the dates `pending` lists for one or more features. At each of a subject's dates, in order, a feature that already has a value and no new document about the subject (a Source linked `about` its Entity) published since it was last read is confirmed without a session, by `AUTHOR/no-new-documents`, unless its latest reading (the value or its latest check) `expires` on or before the date; such a check carries the expiry forward; `--every-date` turns this off. `--form` and `--item` narrow which documents count as new, for a feature only some documents can change: with `--form 10-Q --form 10-K --item 2.02`, a session opens only when a 10-Q, a 10-K or an 8-K reporting item 2.02 (results) has been published since the last reading, and every other date is confirmed. They are matched against the Sources' `form` and `items` attributes, not their text. A document passed over this way is not listed as new to a later session, so use them only where the other documents cannot change the value. The other features due that date share one fresh headless session of the user's own harness, in an empty folder, with `STATED_AS_OF` set to the date, the web and `ingest --url` off and the stated-state skill, which writes each value or confirms the latest. Up to `--workers` subjects run at once; a session that leaves a feature undone stops that subject. `--max-sessions` counts agent sessions. A usage limit is waited out. Each result (`subject_id`, `subject`, `date`, `keys`, `done`, `detail`, `session`, `calls`) is printed to stderr as it ends, and a summary (`features`, `sessions`, `confirmed_without_session`, `done`, `failed`, `remaining`, `derived`, `not_derived`, `elapsed_seconds`, `usage`) to stdout; each subject's derived features are computed after its dates, as `derive-features` does. Run it again to resume; it takes no cutoff. With Codex, the sandbox can still read files on disk, so keep later documents out of its reach. |
+| `run-features FEATURE ... (--subject ID ... \| --subjects-file FILE) [--from DATE] [--to DATE] [--workers N] [--max-sessions N] [--session-minutes M] [--reading filing\|pair\|session] [--max-age-months N] [--passages N] [--ask QUESTION ...] [--every-date] [--form FORM ...] [--item ITEM ...] [--author ID] [--harness claude-code\|codex] [--model M] [--effort E]` | Run the dates `pending` lists for one or more features. At each of a subject's dates, in order, a feature that already has a value and no new document about the subject (a Source linked `about` its Entity) published since it was last read is confirmed without a session, by `AUTHOR/no-new-documents`, unless its latest reading (the value or its latest check) `expires` on or before the date; such a check carries the expiry forward; `--every-date` turns this off. `--form` and `--item` narrow which documents count as new, for a feature only some documents can change: with `--form 10-Q --form 10-K --item 2.02`, a session opens only when a 10-Q, a 10-K or an 8-K reporting item 2.02 (results) has been published since the last reading, and every other date is confirmed. They are matched against the Sources' `form` and `items` attributes, not their text. A document passed over this way is not listed as new to a later session, so use them only where the other documents cannot change the value. By default each feature due gets a [filing reading](#read-one-filing). With `--reading session` the features due share one tool-using agent session at the cutoff. Up to `--workers` subjects run at once; a session that leaves a feature undone stops that subject. `--max-sessions` counts agent sessions. A usage limit is waited out. Each result (`subject_id`, `subject`, `date`, `keys`, `done`, `detail`, `session`, `calls`) is printed to stderr as it ends, and a summary (`features`, `sessions`, `confirmed_without_session`, `done`, `failed`, `remaining`, `derived`, `not_derived`, `elapsed_seconds`, `usage`) to stdout; each subject's derived features are computed after its dates, as `derive-features` does. Run it again to resume; it takes no cutoff. With Codex, the sandbox can still read files on disk, so keep later documents out of its reach. |
 | `derive-features (--subject ID ... \| --subjects-file FILE) [--from DATE] [--to DATE] [--author ID]` | Compute each subject's derived features (definitions with a `formula`) at every date from `--from` to `--to` on which a value of a feature they read is dated, in date order, each from the latest value of each input about the subject as of that date, a derived feature after those it reads. Where the result differs from the latest value, or there is none, a new value is written dated that day, linked `about` the subject, `depends_on` the inputs and `updates` the previous value. Nothing is computed for a date when an input has no value yet, when inputs carry different `period`s, or when an input holds a list over periods; those dates are reported with the reason under `derived`, as is a result outside the feature's type. Running it again after more inputs are written brings derived values in line. `run-features` does this for each subject after its sessions. |
 | `confirm VALUE_ID --input FILE` | Record that a feature value, the latest of its definition about its one subject, still holds on the session's date, which marks that date done without writing the value again; the payload gives `author_id` and optionally `expires`, a date after the session's date on which the reading would no longer hold with no new document. |
 | `get ID` | Read current record contents. |
@@ -89,54 +89,57 @@ Run `stated COMMAND --help` for flags and the expected payload fields. Positiona
 
 ## Read one filing
 
-Use `--reading filing` for one scalar value from the newest matching document
-at each cutoff. This opt-in mode uses Claude Code with Haiku 5.5, low effort
-and tools disabled. The default remains a session. Use a session if a
-question needs multiple sources or a set of values.
+By default `run-features` searches the newest matching document at each
+cutoff and reads it with Claude Haiku 5.5, low effort and tools off. Use
+`--reading pair` for a comparison or `--reading session` for a tool-using
+agent that can search across documents. Choosing `--harness codex` selects
+a session. The former `single` mode has been removed. Drop that flag to
+use the new reader. Changing readers leaves completed dates in place.
 
 After defining and scheduling a feature, start with a few dates. For example,
 with the [uninsured share definition](../README.md#build-features) and
 a file of bank Entity IDs, run the following command.
 
 ```bash
-stated run-features uninsured_share --subjects-file banks.txt --reading filing \
+stated run-features uninsured_share --subjects-file banks.txt \
   --form 10-K --form 10-Q --ask "How much of deposits is uninsured?" \
   --max-age-months 6 --max-sessions 5 --workers 2
 stated values uninsured_share
 ```
 
-- **Search** uses one question per feature. Supply one `--ask` to override the
-  first paragraph of each definition. The [hybrid search](python-api.md)
-  has its own fixed budget. Omit `--passages`. The base service logs search
+- **Search** uses the first paragraph of each definition. Supply `--ask`
+  once or more to search for specific questions instead. The [hybrid search](python-api.md)
+  selects up to 16 source chunks per question. The base service logs search
   questions for documents it holds. The client reads the filing text too.
 - **Providers** receive the data they process. Set `OPENROUTER_API_KEY` for
   long filings. OpenRouter receives the question and up to 64 candidates
   with headers for `cohere/rerank-5-fast` unless `STATED_RERANKER_MODEL`
-  overrides the model. `STATED_RERANKER=0` disables filing mode. Large local
+  overrides the model. `STATED_RERANKER=0` disables search for both filing and pair readings. Large local
   filings need matching passage embeddings. If missing, run `stated chunk
   SOURCE_ID` with the embedding key set. This replaces the passage index
   for that source and sends text to the embedding provider. Claude Code
   receives the definition and selected excerpts.
-- **Review** the answers, including unknowns. No relevant segment yields an
-  unknown without calling the reader. A provider error or a repeatedly invalid
+- **Review** the answers, including unknowns. An empty search records an unknown for
+  a scalar. A set or pair with missing evidence stays pending. A provider error or a repeatedly invalid
   answer leaves that date pending, stops that subject and gives a nonzero exit
   status. Inspect `failed` in the JSON summary. Fix the cause and rerun the
   same command to resume. A planned stop at `--max-sessions` is successful.
   The `usage` field covers reader calls. Embeddings and ranking are billed separately.
 
-In Python, pass `reading="filing"` and `harness=ClaudeCode()` to `run_features`.
+In Python, pass `harness=ClaudeCode()` to `run_features`. For Codex pass
+`harness=Codex(), reading="session"`.
 Use `filing_search=FilingSearch(...)` to supply your own providers. The
 [pilot](examples/inventory/efficiency.md#scheduled-pilot) measures cost and repeatability.
 
 ## Limit the passages in a single reading
 
-Use `--reading single --passages 8` or `run_features(..., reading="single", passage_limit=8)`
+Use `--passages 8` or `run_features(..., passage_limit=8)`
 to send at most eight passages per feature. With multiple `--ask` questions the
 limit is split equally, with any extra passages going to the first questions.
-Overlapping results appear once, in document order. The limit must be an
-integer from 1 to 30 and allow at least one passage per question. Without
-it each question receives an equal share of 30 rounded down, with a minimum
-of ten per question.
+Identical ranges appear once in document order. The limit must be an
+integer from 1 to 30 and allow at least one passage per question. The
+default total is 30. A smaller allowance can also reduce the number of
+chunks considered for inclusion in each segment.
 
 A smaller excerpt can miss evidence. Compare values, citations and usage on
 a sample in separate fresh databases before choosing a limit. Changing it
@@ -167,7 +170,7 @@ are unavailable in pair mode. Keep the same options when resuming.
 
 ## Limit the age of a single reading
 
-Use `--reading single --form "DEF 14A" --max-age-months 15` when a feature depends only on the latest proxy in the previous 15 months. The equivalent Python arguments to `run_features` are `reading="single", forms=["DEF 14A"], max_age_months=15`. The limit must be a positive integer and applies to every feature in that run. Keep the same options when resuming.
+Use `--form "DEF 14A" --max-age-months 15` when a feature depends only on the latest proxy in the previous 15 months. The equivalent Python arguments to `run_features` are `forms=["DEF 14A"], max_age_months=15`. The limit must be a positive integer and applies to every feature in that run. Keep the same options when resuming.
 
 A document qualifies if its UTC publication day is **after** the cutoff minus that many calendar months and no later than the cutoff. Subtracting months clips the day to the last day of the earlier month when needed. For example, a March 31, 2026 filing still qualifies on June 30, 2027. It drops out on July 1. Stated computes this expiry in place of a model-supplied date, carries it through checks and writes an unknown at the first scheduled cutoff outside the window, unless a newer filing qualifies. Expired documents require no search or model call. A set loses its standing members when its evidence expires.
 
@@ -288,4 +291,4 @@ This runs the existing BM25 → reranking → score transformation → RSE pipel
 
 Defaults select up to five excerpts within a total 6,000-token budget (2,000 per excerpt), using Voyage rerank-2.5 and the existing RSE defaults. Optional `--limit` and `--max-tokens` control output size. The budget counts source text plus document headers in the configured encoding; JSON metadata and the rest of the agent's prompt are additional.
 
-Deployment settings can override `STATED_RERANKER_MODEL` with `typesafe/jev-1.13`, `cohere/rerank-4-pro` or `voyageai/rerank-2.5`, and `STATED_TOKEN_ENCODING` with a tiktoken encoding (default `cl100k_base`). `STATED_RERANKER=0` turns scoring off: nothing is sent to the reranker, `search-documents` is refused with a message saying to read the document with `source-text` and find passages with `locate`, and a feature run started with it tells each session so. It suits a feature whose sessions read a few known documents whole. Every feature run's prompt also tells the session to run each command as `stated ...` by itself, since a headless run allows no other shell command, and to read a long filing in parts: `locate` for where words stand, then `source-text` with `--start-byte` and `--end-byte`, at most 20,000 bytes at a time. It also says that every document listed is about the subject and was public by the cutoff, whatever name or date it carries: sessions otherwise set aside the filings of a company listed under a former name, or a release dated the day after it was filed. When the subject's latest visible document carries a `company` attribute that differs from the Entity's name, the prompt gives both names as one subject. These are setup choices, not decisions the research agent needs to make for each query. Token counts refer to that encoding; select one appropriate to the consuming model. Tokenizer data may download on first use. Searches send the query, candidate text and document context to OpenRouter. `ingest` sends the first ~6,000 words of each new document to OpenRouter's chat model for its document context: `openai/gpt-6-luna` with `low` reasoning effort by default. Deployment settings can override these with `STATED_CONTEXT_MODEL` and `STATED_CONTEXT_REASONING`. The [Python API guide](python-api.md#retrieve-evidence) explains the underlying retrieval contract.
+Deployment settings can override `STATED_RERANKER_MODEL` with `typesafe/jev-1.13`, `cohere/rerank-4-pro`, `cohere/rerank-5-fast` or `voyageai/rerank-2.5`, and `STATED_TOKEN_ENCODING` with a tiktoken encoding (default `cl100k_base`). `STATED_RERANKER=0` turns scoring off: nothing is sent to the reranker, `search-documents` is refused with a message saying to read the document with `source-text` and find passages with `locate`, and a feature run started with it tells each session so. It suits a feature whose sessions read a few known documents whole. Every feature run's prompt also tells the session to run each command as `stated ...` by itself, since a headless run allows no other shell command, and to read a long filing in parts: `locate` for where words stand, then `source-text` with `--start-byte` and `--end-byte`, at most 20,000 bytes at a time. It also says that every document listed is about the subject and was public by the cutoff, whatever name or date it carries: sessions otherwise set aside the filings of a company listed under a former name, or a release dated the day after it was filed. When the subject's latest visible document carries a `company` attribute that differs from the Entity's name, the prompt gives both names as one subject. These are setup choices, not decisions the research agent needs to make for each query. Token counts refer to that encoding; select one appropriate to the consuming model. Tokenizer data may download on first use. Searches send the query, candidate text and document context to OpenRouter. `ingest` sends the first ~6,000 words of each new document to OpenRouter's chat model for its document context: `openai/gpt-6-luna` with `low` reasoning effort by default. Deployment settings can override these with `STATED_CONTEXT_MODEL` and `STATED_CONTEXT_REASONING`. The [Python API guide](python-api.md#retrieve-evidence) explains the underlying retrieval contract.

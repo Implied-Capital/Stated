@@ -73,7 +73,7 @@ def _overlaps(chunks, hits, body):
             i += 1
 
 
-def _ranges(chunks, indices, scores):
+def _ranges(chunks, indices, scores, budget=16):
     # Count characters for the secondary limits. The binding budget is 16 source
     # chunks across all segments, including intervening unscored chunks.
     aligned = [None] * len(chunks)
@@ -82,7 +82,7 @@ def _ranges(chunks, indices, scores):
     raw = [replace(c, document_context=None) for c in chunks]
     segments = extract_segments(raw, aligned, count_tokens=len, max_segment_tokens=12000,
                                 max_total_tokens=12800, max_segment_passages=15,
-                                max_total_passages=16, max_segments=16)
+                                max_total_passages=budget, max_segments=budget)
     starts = {c.start_byte: i for i, c in enumerate(chunks)}
     ranges = []
     for result in segments:
@@ -133,15 +133,20 @@ class FilingSearch:
             vector = self._vector(query)
         return db.nearest_passages(vector, source_ids=held, limit=_LIMIT)
 
-    def ranges(self, db, doc, query):
+    def ranges(self, db, doc, query, *, limit=16):
         """Return exact byte ranges in source order. A successful search can select no evidence."""
         if not isinstance(query, str) or not query.strip():
             raise ValueError("supply a nonblank filing question")
+        if type(limit) is not int or limit < 1:
+            raise ValueError("the passage limit must be a positive integer")
+        budget = min(limit, 16)
         text = db.read_source_text(doc.id)
         body = text.encode()
         chunks = list(_chunks(doc, text, body))
         if len(chunks) <= 16:
-            return [(chunk.start_byte, chunk.end_byte) for chunk in chunks if chunk.text.strip()]
+            whole = [(a, b) for a, b in split_ranges(text) if body[a:b].strip()]
+            if len(whole) <= limit:
+                return whole
         if self.reranker is None:
             raise ValueError("Set OPENROUTER_API_KEY to score passages in long filings")
         indices = list(range(len(chunks)))
@@ -151,4 +156,4 @@ class FilingSearch:
                 raise ValueError(f"no indexed passages returned for {doc.id}")
             indices = _fuse(_overlaps(chunks, hits, body), _keywords(chunks, query))
         raw = self.reranker.score(query, [chunks[i] for i in indices])
-        return _ranges(chunks, indices, (self.reranker.transform(s) for s in raw))
+        return _ranges(chunks, indices, (self.reranker.transform(s) for s in raw), budget)

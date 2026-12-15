@@ -31,7 +31,7 @@ class CompactReader(ClaudeCode):
 
     effort = ()
 
-    def answer(self, prompt, *, cwd, env=None, timeout=None, usage=None):
+    def answer_filing(self, prompt, *, cwd, env=None, timeout=None, usage=None):
         return self._call([self.executable, "-p", prompt, "--output-format", "stream-json", "--verbose",
                            "--tools", "", "--no-session-persistence", "--system-prompt", self.system,
                            "--strict-mcp-config", "--disable-slash-commands", *self.effort],

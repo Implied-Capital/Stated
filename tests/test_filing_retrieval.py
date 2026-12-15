@@ -72,14 +72,14 @@ class ReadingCostTests(unittest.TestCase):
         reader = costs["CompactReader"]("claude")
         usage = {}
         with patch.object(reader, "_call", return_value="answer") as call:
-            self.assertEqual(reader.answer("Read this", cwd="folder", usage=usage, timeout=4), "answer")
+            self.assertEqual(reader.answer_filing("Read this", cwd="folder", usage=usage, timeout=4), "answer")
         call.assert_called_once_with(
             ["claude", "-p", "Read this", "--output-format", "stream-json", "--verbose",
              "--tools", "", "--no-session-persistence", "--system-prompt", reader.system,
              "--strict-mcp-config", "--disable-slash-commands"], "folder", None, 4, usage)
         brief = costs["BriefReader"]("claude")
         with patch.object(brief, "_call") as short:
-            brief.answer("Read this", cwd="folder", usage=usage, timeout=4)
+            brief.answer_filing("Read this", cwd="folder", usage=usage, timeout=4)
         args = [brief.system if s == reader.system else s for s in call.call_args.args[0]]
         self.assertIn("15 words", brief.system)
         short.assert_called_once_with(args + ["--effort", "low"], "folder", None, 4, usage)

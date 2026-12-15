@@ -51,7 +51,7 @@ class PayRatioTests(unittest.TestCase):
             prepare(folder, fetch=lambda _: body)
             self.assertEqual(score(folder)["counts"], {"pending": 1})
             run_features(folder / "trial.sqlite", self.b["KEY"], (folder / "subjects.txt").read_text().splitlines(),
-                         harness=Reader(), reading="single", end=self.b["DAY"])
+                         harness=Reader(), end=self.b["DAY"])
             self.assertEqual(score(folder)["exact_with_reference"], 1)
             rows[0]["sha256"] = "0" * 64
             with self.assertRaisesRegex(ValueError, "wrong source"):

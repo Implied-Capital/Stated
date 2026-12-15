@@ -43,7 +43,7 @@ stated --db "$db" schedule-feature apple_revenue_share --input - <<'JSON'
 {"every":"quarter","start":"2025-12-31"}
 JSON
 stated --db "$db" run-features apple_revenue_share --subject "$company" \
-  --reading filing --form 10-K --to 2025-12-31
+  --form 10-K --to 2025-12-31
 stated --db "$db" values apple_revenue_share
 stated --db "$db" feature-table --feature apple_revenue_share \
   --from 2025-12-31 --to 2025-12-31 --out ./first-feature/share.csv
@@ -138,13 +138,13 @@ stated schedule-feature uninsured_share --input - <<'JSON'
 {"every": "weekday", "start": "2021-01-04"}
 JSON
 
-stated run-features uninsured_share --subjects-file banks.txt --workers 4
+stated run-features uninsured_share --subjects-file banks.txt --workers 4 --form 10-K --form 10-Q
 stated feature-table --from 2021-01-04 --feature uninsured_share --out features.csv
 ```
 
 - **Define** a feature once: what to measure, the type of its values, and when the answer is unknown. The stated-feature-design skill helps turn an idea into definitions that describe rather than predict.
 - **Schedule** when a value is due for each subject: every day, weekday, week, month or quarter.
-- **Run** the due dates. For each subject, in date order, a fresh session of your own Claude Code or Codex opens at that date's cutoff with the web off. Stated shows it only the sources published by then, and it writes the value linked to the evidence it rests on, or confirms the last one still holds. A value with no new document about the subject since it was last read is confirmed without a session, so runs follow the flow of documents rather than the calendar. Subjects run in parallel, and a stopped run picks up where it left off when you run it again. Codex's sandbox can still read files on disk, so keep later documents out of its reach.
+- **Run** the due dates. By default Stated searches the newest matching document at each cutoff and reads its evidence with Claude Haiku 5.5. For long documents, [configure OpenRouter](docs/cli.md#read-one-filing) to rank passages. Use `--reading pair` to compare two reports or `--reading session` for an agent that needs tools and multiple sources. Subjects run in parallel and dates in order. Rerun the command to resume.
 - **Derive** features that are formulas over other features; Stated computes them, never an agent.
 - **Export** the daily table: one row per subject and day, each feature's value, the date it last changed, the date it was last checked and the UTC time its latest supporting evidence became available (`KEY_available`, blank when unknown).
 

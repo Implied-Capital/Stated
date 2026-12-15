@@ -76,7 +76,7 @@ class IncentiveTests(unittest.TestCase):
                      expected="component", sha256=sha256(body).hexdigest(), start=15, end=len(body))]
         study["benchmark"].prepare_trial(folder, rows, study["DEFINITION"], fetch=lambda _: body)
         subjects = (folder / "subjects.txt").read_text().splitlines()
-        run_features(folder / "trial.sqlite", study["KEY"], subjects, harness=Reader(), reading="single",
+        run_features(folder / "trial.sqlite", study["KEY"], subjects, harness=Reader(),
                      end=study["benchmark"].DAY)
         report = study["score"](folder, rows)
         self.assertEqual(report["by_sample"]["challenge"], {"wrong_category": 1})

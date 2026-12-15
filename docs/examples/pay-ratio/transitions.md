@@ -1,5 +1,7 @@
 # Does a change in grant terms survive a multi-year reading?
 
+> Historical experiment. Run the commands below from the [study checkout](https://github.com/Implied-Capital/Stated/tree/15a94049a0426839858fda22450698c5b5f1be6c) to use the original readers. Current runs use [filing search](../../cli.md#read-one-filing) by default.
+
 [The comparison](transitions.py) asks how relative shareholder return affects
 executive equity awards. Give **both** roles in order, even when identical.
 A weight earns a component, a multiplier or gate is a modifier and a clear
