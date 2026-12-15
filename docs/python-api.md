@@ -203,6 +203,56 @@ rows = geo.run(**plan)
   containing the rows and citations. Its scalar value is the number of
   extracted rows, or null if unknown.
 
+### Aggregate and compare table rows
+
+A table reduction turns each saved reading into one number. It returns a
+feature you can combine with imported data or other extractions. Stated reads
+the graph when you call `compute`. It makes no model requests.
+
+```python
+us = geo.sum("sales", where={"area": "United States"})
+total = geo.sum("sales", where={"area": "Total"})
+us_share = us / total
+change = (us_share - us_share.lag()).compute("us_share_change")
+print(change.pivot(index="date", columns="company", values="us_share_change"))
+```
+
+The filter matches exact labels. A missing table, no matching rows or any
+missing amount in the selected rows gives a missing sum. A reported zero
+stays zero. Verify that the denominator is the right worldwide total.
+`lag()` uses the preceding reporting period, so four quarterly checks of one
+10-K still contribute just one annual reading.
+
+For a custom calculation, `geo.reduce(function)` passes a DataFrame with
+only the declared columns of one reading. Return a finite number or a
+missing value. For example, check the parts against the reported total
+before measuring concentration across the reported areas.
+
+```python
+def concentration(areas):
+    sales = areas.set_index("area").sales
+    if "Total" not in sales or sales.isna().any() or (sales < 0).any():
+        return None
+    total, parts = sales["Total"], sales.drop("Total")
+    if total > 0 and abs(parts.sum() / total - 1) <= .001:
+        return ((parts / parts.sum()) ** 2).sum()
+
+hhi = geo.reduce(concentration).compute("area_concentration")
+```
+
+Each input in `hhi.inputs` includes the saved reading ID and its cited
+passages. Use only information available at the cutoff in custom functions.
+Concentration depends on the level of grouping. A company that combines
+many countries in one region will look more concentrated.
+
+To join two row tables, use `join_tables(rows, costs, on="area")` from
+`stated`. Both tables need `cik`, `date`, `period`, `available` and the same
+row keys. It matches the exact cutoff and period within each issuer,
+drops missing keys, and sets `available` to the later public instant.
+Overlapping fields keep `_left` and `_right` suffixes, including evidence.
+The default is one-to-one. For different levels of detail, specify
+`validate="many_to_one"` or `"one_to_many"`.
+
 ## What drove revenue growth?
 
 To read the inputs with Claude Haiku 5.5, select tickers or pass `ciks=[1627223, 21665]`.
