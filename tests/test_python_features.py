@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
-from stated import Feature, LayerWriter, RecordStore
+from stated import Feature, LayerWriter, RecordStore, align_returns
 
 
 @unittest.skipUnless(find_spec("pandas"), "install the features extra")
@@ -110,6 +110,17 @@ class PythonFeatureTests(unittest.TestCase):
             again = self.feature.run(**options)
         self.assertTrue(frame.equals(again))
         self.assertEqual(again.attrs["usage"]["calls"], 0)
+
+    def test_join_a_completed_boolean_run_to_local_returns(self):
+        from pandas import DataFrame
+
+        frame = self.feature.run(ciks=[1], start="2024-03-31", end="2024-03-31", progress=False)
+        returns = DataFrame({"date": ["2024-04-01", "2024-04-02"], "cik": [1, 1], "return": [None, .01]})
+        panel = align_returns(frame, returns)
+        self.assertEqual(panel.exposure.tolist(), [1.])
+        self.assertEqual(panel.cik.tolist(), ["0000000001"])
+        self.assertEqual(panel.evidence_at.iloc[0], frame.raised_available.iloc[0])
+        self.reader.assert_called_once()
 
     def test_universe_controls_both_readings_and_output(self):
         from pandas import DataFrame, Timestamp

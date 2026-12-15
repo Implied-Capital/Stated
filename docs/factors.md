@@ -8,6 +8,85 @@ together even if more exposed stocks earn no extra return on average.
 
 The cards on the website use invented numbers.
 
+## Bring your own returns
+
+Use the `features` extra and the DataFrame from [`Feature.run()`](python-api.md#estimate-and-run-a-feature).
+Pass a local CSV path or a pandas DataFrame. Both functions run in memory
+without model calls, uploads or writes to the research database.
+
+```python
+from stated import align_returns, factor_returns
+
+panel = align_returns(df, "returns.csv")
+print(panel[["date", "start_date", "cik", "cutoff", "exposure", "return"]])
+daily = factor_returns(df, "returns.csv")
+print(daily[["date", "factor_return", "covered", "used", "failure"]])
+```
+
+For example, this file uses invented returns for the two suppliers in the README.
+
+```csv
+date,cik,return
+2025-04-01,4127,0.002
+2025-04-01,772406,-0.001
+2025-04-02,4127,0.013
+2025-04-02,772406,0.008
+```
+
+- **Dates.** Label a return by its ending close. Include every trading date in
+  order to infer the previous session across the market. The first date supplies
+  the initial close and drops out. To keep the first return or work with selected
+  intervals, include a `start_date` column with the starting close for each row.
+- **Timing.** The April 2 return starts at the April 1 close. March 31 is the
+  latest possible feature cutoff because a reading covers its entire UTC day.
+  `cutoff` identifies the matched row in the run and `evidence_at` dates its
+  evidence. A new unknown reading or one with unknown availability clears the
+  previous exposure. Booleans become 0 or 1.
+- **Universe.** Include each listing eligible at the starting close, even if
+  its return is missing. Use decimal total returns, including dividends, splits
+  and delistings. Leave missing returns blank. Provide the issuer's CIK with or
+  without leading zeros. Add a stable `security_id` column for multiple share
+  classes. For ticker data, join your symbols to CIKs as of the starting close.
+- **Estimates.** Each date gets an equal-weighted regression with an intercept.
+  `factor_return` is the slope per unit of exposure. `eligible` counts supplied
+  listings, `covered` counts known exposures and `used` counts complete rows.
+  A fit needs variation and at least three complete listings plus one per
+  control. The two-company example shows alignment and reports
+  `insufficient_observations` for the fit.
+
+If you have numeric controls known at the starting close, put them in the
+returns table and pass `controls=["size", "beta"]`. Use `normalize=True` for
+a slope per standard deviation. Pass `feature="apple_share"` to choose among
+multiple features sharing the same cutoffs. For separate membership and
+tradability histories or exact close timestamps, use the dated tables below.
+
+### Try a fit offline
+
+This example supplies four invented readings and returns. The return rises
+by 0.002 for each 0.1 increase in the share, giving a slope of 0.02.
+
+```python
+import pandas as pd
+from stated import factor_returns
+
+readings = pd.DataFrame({
+    "date": "2025-03-31", "cik": [1, 2, 3, 4],
+    "share": [0, 0.1, 0.4, 0.7], "share_available": "2025-03-31T22:00:00Z",
+})
+returns = pd.DataFrame({
+    "start_date": "2025-04-01", "date": "2025-04-02",
+    "cik": [1, 2, 3, 4], "return": [0.01, 0.012, 0.018, 0.024],
+})
+daily = factor_returns(readings, returns)
+print(daily[["date", "factor_return", "used"]])
+```
+
+For a spreadsheet with a date column and one column per CIK, reshape it first.
+
+```python
+returns = pd.read_csv("wide.csv").melt(id_vars="date", var_name="cik", value_name="return")
+```
+
 ## Measure exposure before the close
 
 Use the [tables example](examples/tables/README.md#select-securities-before-a-close)
