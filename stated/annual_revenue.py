@@ -56,8 +56,92 @@ def _fields(db):
                               units="percentage points", forms=("10-K",), db=db)
 
 
+_ZERO_LABEL = {
+    "volume": r"volume|contributions from volume growth(?: \(\w\))?",
+    "price": r"price|pricing",
+    "currency": r"(?:foreign )?currency(?: exchange)?",
+    "portfolio": r"portfolio(?: / other)?|acquisitions?\s*(?:/|and)\s*divestitures?",
+}
+
+
+def _reported_zero(key, text):
+    """Recognize an explicit zero in a sales table, never an arbitrary dash in the passage."""
+    label = _ZERO_LABEL.get(key)
+    if not label or not re.search(r"\b(?:sales|revenues?)\b", text, re.I):
+        return False
+    zero = {"flat", "—%", "–%", "-%"}
+    header = previous = []
+    for line in text.lower().splitlines():
+        if not line.startswith("|"):
+            header = previous = []
+            continue
+        cells = [cell.strip().strip("*") for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 2:
+            continue
+        if all(re.fullmatch(":?-+:?", cell) for cell in cells):
+            header = previous
+            continue
+        previous = cells
+        if re.fullmatch(label, cells[0]):
+            # First reported column only. Other comparisons may show a different year.
+            if cells[1] in zero or (cells[1:3] == ["", "flat"] and not any(cells[3:])):
+                return True
+        if cells[0] in ("total", "consolidated net sales", "consolidated sales") and len(header) == len(cells):
+            for heading, cell in zip(header, cells):
+                if cell in zero and re.fullmatch(label, heading.split(": ")[-1]):
+                    return True
+    return False
+
+
+def _support(values, passages):
+    """Supplement a misplaced citation only when the same passage corroborates the group."""
+    given = {k[3:]: v for k, v in values.items() if k.startswith("rq_")}
+    added = {}
+    sales = {"sales", "sales_prior"}
+    drivers = {k for k in given if k.removesuffix("_usd") in _EFFECTS}
+
+    def matches(key, text):
+        return _contains_amount(key, given[key][0], text)
+
+    def sales_pair(text):
+        return any(re.search(r"\b(?:sales|revenues?)\b", line, re.I)
+                   and all(matches(k, line) for k in sales) for line in text.splitlines())
+
+    def breakdown(text):
+        kinds = {k.removesuffix("_usd") for k in drivers}
+        if not (kinds & {"price", "price_mix"} and kinds & {"volume", "volume_mix"}):
+            return False
+        # Keep the figures together in one table or paragraph. Exclude unrelated
+        # quantities (e.g. dollar amounts that happen to equal a percentage).
+        for block in text.split("\n\n"):
+            if not (re.search(r"\b(?:sales|revenues?)\b", block, re.I)
+                    and re.search(r"\b(?:prices?|pricing)\b", block, re.I)
+                    and re.search(r"\bvolumes?\b", block, re.I)):
+                continue
+            rates = " ".join(re.findall(r"(?<![\d.,])\d+(?:\.\d+)?(?=\)?\s*(?:%|percent|pts?\b))", block, re.I))
+            if all(matches(k, block if k.endswith("_usd") or not given[k][0] else rates) for k in drivers):
+                return True
+        return False
+
+    for keys, check in ((sales, sales_pair), (drivers, breakdown)):
+        if not keys <= given.keys() or len({abs(given[k][0]) for k in keys if given[k][0]}) < 2:
+            continue
+        missing = {k for k in keys if not any(matches(k, passages[i - 1]) for i in given[k][1])}
+        if not missing:
+            continue
+        # Keep the model's citations (e.g. headings) and add a source passage, never edit a number.
+        for i, text in enumerate(passages, 1):
+            if check(text):
+                for k in missing:
+                    added["rq_" + k] = [i]
+                break
+    return added
+
+
 def _contains_amount(key, value, text):
     """A magnitude check only. A nearby figure can still describe the wrong subject or period."""
+    if value == 0 and _reported_zero(key, text):
+        return True
     money = key.removesuffix("_prior") in _STATEMENTS or key.endswith("_usd")
     scales = (1, .001, .000001, 1000) if money else (1,)
     numbers = re.findall(r"(?<![\d.,])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?", text)
@@ -141,7 +225,7 @@ def extract_revenue(tickers=None, *, ciks=None, start, end=None, db=None, worker
     for entity, day in reports:
         dates.setdefault(entity, []).append(day)
     run = run_features(path, [d.id for d in definitions.values()], dates, harness=ClaudeCode(),
-                       workers=workers, forms=["10-K"], reading="group", questions=_QUESTIONS,
+                       workers=workers, forms=["10-K"], reading="group", questions=_QUESTIONS, group_support=_support,
                        start=days[0], end=days[-1], subject_dates=dates)
     if run.remaining:
         failure = next((s.detail for s in run.sessions if not s.done), "")

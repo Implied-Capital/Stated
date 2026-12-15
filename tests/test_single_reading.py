@@ -54,14 +54,14 @@ class SingleReadingTests(unittest.TestCase):
             db.chunk_source(made.id)
         return made.id
 
-    def run_group(self, harness, end="2024-03-31"):
+    def run_group(self, harness, end="2024-03-31", **options):
         with RecordStore(self.path) as db:
             if not any(d.key == "power" for d in db.list_features()):
                 db.define_feature(author_id="r", key="power", type="number", units="share", min=0, max=1,
                                   instructions="Power generation revenue share. Label the period FYyyyy.")
                 db.schedule_feature("power", every="quarter", start="2024-03-31")
         return run_features(self.path, ["employees", "power"], [self.company], harness=harness,
-                            reading="group", forms=["10-K"], end=end)
+                            reading="group", forms=["10-K"], end=end, **options)
 
     def test_group_reads_once_cites_each_number_and_resumes(self):
         harness = Answers({"period": "FY2023", "values": {"employees": [4870, [1]], "power": [.6, [1]]}})
@@ -80,6 +80,14 @@ class SingleReadingTests(unittest.TestCase):
             self.assertEqual(before["units"], "share")
             old, latest = db.feature_values("employees").values
             self.assertEqual((old["period"], old["value"], latest["value"]), ("FY2023", 4870, None))
+
+    def test_extra_passages_must_be_in_the_excerpt_and_for_a_read_value(self):
+        reply = {"period": "FY2023", "values": {"employees": [4870, [1]], "power": None}}
+        for extra in ({"employees": [0]}, {"employees": [2]}, {"power": [1]}):
+            result = self.run_group(Answers(reply), group_support=lambda values, passages: extra)
+            self.assertEqual(result.remaining, 2)
+            with RecordStore(self.path, read_only=True) as db:
+                self.assertFalse(db.feature_values("employees").values)
 
     def test_invalid_group_never_saves_a_partial_answer(self):
         for invalid in ({"employees": [4870, [1]]}, {"employees": [4870, [1]], "power": [2, [1]]},
