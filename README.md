@@ -1,22 +1,13 @@
 # Stated
 
-**Stated is a point-in-time map of the economy that agents build from documents.** Systematic investors can trace a company's business lines, customers and other features back to dated evidence. Stated filters the graph by cutoff and checks quoted passages. A model can still remember later events, a definition written today can reflect hindsight, and a source can have an incorrect date. Check the evidence and test on later data before relying on a historical result. Agents describe the state of a company. Your models forecast returns.
+**Turn filings into dated, cited features for systematic research.** Define a question once, run it across companies and dates, and export the answers as a table. Inspect the passages behind each value.
 
-You can use any of the six parts on its own.
-
-- **[Data](#data)** stores documents as clean text with their publication times alongside dated tables you supply.
-- **[Search](#search)** finds passages that answer a question, in one company’s documents or across all of them, as of any date.
-- **[Ask](#ask-a-question)** answers a question from the map and its documents in a read-only session and checks every citation.
-- **[Features](#build-features)** write a typed value to the map for every subject and date you schedule, each tied to the evidence behind it.
-- **[Factors](#factors)** measure how returns vary with a feature across companies, accounting for other exposures.
-- **[Risk](#risk)** forecasts volatility and how stocks move together over one or 21 trading days.
-
-See [what you can reproduce](docs/capabilities.md) for the inputs, coverage and measured limits of each part.
+For example, how much of a supplier's revenue comes from Apple? Stated selects documents available at each cutoff and checks quotations against the source. A model can still misread a passage or remember later events. Review the evidence before using a feature in a historical test.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
 
-[Install](#install) · [Data](#data) · [Search](#search) · [Ask](#ask-a-question) · [Features](#build-features) · [Factors](#factors) · [Risk](#risk) · [Use your own agent](#use-your-own-agent) · [How the graph is organised](#how-the-graph-is-organised) · [Status](#status) · [CLI](docs/cli.md) · [Python API](docs/python-api.md) · [Feature guide](docs/features.md) · [Base layer](docs/base-layer.md) · [Map design](docs/map.md)
+[Install](#install) · [Run your first feature](#run-your-first-feature) · [Build features](#build-features) · [Feature guide](docs/features.md) · [CLI](docs/cli.md) · [Python API](docs/python-api.md) · [Status](#status)
 
 ## Install
 
@@ -30,6 +21,40 @@ stated demo
 ```
 
 `stated doctor` checks the installed Python, SQLite, bundled files and workspace offline. Resolve any `blocked` checks first. An `optional` check tells you which additional capability needs setup. See [diagnostics](docs/cli.md#diagnostics) for the JSON report.
+
+## Run your first feature
+
+For an offline tour, [inspect a completed reading](#check-a-filing-offline).
+To create a new feature, sign in to Claude Code and run this example once
+in a new folder. It uses one Haiku 5.5 request on a bundled 10-K excerpt.
+The excerpt is short enough to skip reranking.
+
+```bash
+stated demo --prepare-only --folder ./first-feature
+db="./first-feature/skyworks.sqlite"
+company=8eea5931-b8a1-5b0d-9709-8fa56333e45a
+
+stated --db "$db" define-feature --input - <<'JSON'
+{"author_id":"researcher","key":"apple_revenue_share","type":"number",
+ "min":0,"max":1,"units":"fraction of revenue",
+ "instructions":"What share of net revenue came from Apple in the latest fiscal year? Include indirect sales. Express as a fraction. Return null if undisclosed."}
+JSON
+stated --db "$db" schedule-feature apple_revenue_share --input - <<'JSON'
+{"every":"quarter","start":"2025-12-31"}
+JSON
+stated --db "$db" run-features apple_revenue_share --subject "$company" \
+  --reading filing --form 10-K --to 2025-12-31
+stated --db "$db" values apple_revenue_share
+stated --db "$db" feature-table --feature apple_revenue_share \
+  --from 2025-12-31 --to 2025-12-31 --out ./first-feature/share.csv
+```
+
+Look for `0.67` in `share.csv`. The filing became public on November 7, 2025.
+The feature measures what was known on December 31. Check the excerpt in
+`values` to see how the direct and indirect sales were counted.
+
+For full filings, [set up search and run a small sample](docs/cli.md#read-one-filing).
+Use `stated --help` for the feature workflow and `stated --help-all` for every command.
 
 ### Check a filing offline
 
@@ -194,6 +219,19 @@ Links such as `about`, `supported_by`, `depends_on`, `updates` and `contradicts`
 The graph is layered. The **base layer** is a published, read-only graph of companies, their filings, feature values and relationships. When starting from a full base, the file becomes the folder's database, and `stated ui --base FILE` or `stated --db FILE init` gives it a layer for your work. Your own layer holds what your agents add on top, including corrections to base records. A small published layer, such as a colleague's export, is attached with `stated attach-layer` instead. Knowledge belongs to the folder, not to any one conversation or harness: a fresh session, on either harness, picks up exactly where the last one left off.
 
 The graph can also be read **as of a date**. Every record carries the date its contents are as of, and a session opened at a cutoff sees only the sources published by then and what sessions wrote at or before that cutoff; what it writes is stamped with the cutoff in turn. Findings, Models and Variables are written only at a cutoff, so each says which date it is as of; without one the graph takes only Entities, Sources and the links between them. That is what lets agents describe a company's state at a past date from the evidence that existed then, with their work checkable against the dated record rather than against hindsight. [Features](#build-features) are built on this: each value is a Variable written at its date's cutoff, while the feature definitions are kept beside the graph rather than in it, since they are procedures, not knowledge.
+
+## Other capabilities
+
+You can use any of the six parts on its own.
+
+- **[Data](#data)** stores documents as clean text with their publication times alongside dated tables you supply.
+- **[Search](#search)** finds passages that answer a question, in one company’s documents or across all of them, as of any date.
+- **[Ask](#ask-a-question)** answers a question from the map and its documents in a read-only session and checks every citation.
+- **[Features](#build-features)** write a typed value to the map for every subject and date you schedule, each tied to the evidence behind it.
+- **[Factors](#factors)** measure how returns vary with a feature across companies, accounting for other exposures.
+- **[Risk](#risk)** forecasts volatility and how stocks move together over one or 21 trading days.
+
+See [what you can reproduce](docs/capabilities.md) for the inputs, coverage and measured limits of each part.
 
 ## Status
 

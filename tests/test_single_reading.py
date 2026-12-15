@@ -625,6 +625,102 @@ class SingleReadingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tools off"):
             run_features(self.path, ["employees"], [self.company], harness=Answers(), redactions={self.company: []})
 
+    def test_filing_failure_stays_pending_then_resumes_at_the_same_cutoff(self):
+        later = self.document("Another", LATER, "2024-05-01")
+        harness = Answers({"value": 4870, "passages": [1], "text": "Staff as reported."},
+                          {"value": 5012, "passages": [1], "text": "Staff as reported."})
+        search = mock.Mock()
+        visits = []
+
+        def spans(db, doc, question):
+            visits.append((db.as_of, doc.id, question))
+            if len(visits) == 2:
+                raise RuntimeError("provider unavailable")
+            return [(0, len(db.read_source_text(doc.id).encode()))]
+
+        search.ranges.side_effect = spans
+
+        def run():
+            return run_features(self.path, ["employees"], [self.company], reading="filing",
+                                filing_search=search, harness=harness, questions=["Headcount?"],
+                                max_age_months=3, end="2024-06-30")
+
+        first = run()
+        self.assertEqual(first.remaining, 1)
+        self.assertIn("provider unavailable", first.sessions[-1].detail)
+        self.assertEqual(first.usage["calls"], 1)
+        self.assertEqual(run().remaining, 0)
+        self.assertEqual(run().sessions, ())
+        self.assertEqual(len(visits), 3)
+        self.assertEqual(visits[0][0], "2024-03-31")
+        self.assertNotEqual(visits[0][1], later)
+        self.assertEqual(visits[1:], [("2024-06-30", later, "Headcount?")] * 2)
+        self.assertEqual(len(harness.prompts), 2)
+        with RecordStore(self.path) as db:
+            values = {v["date"]: v for v in db.feature_values("employees").values}
+            self.assertEqual(len(values), 2)
+            self.assertEqual(values["2024-06-30"]["evidence"][0]["source_id"], later)
+            self.assertEqual(values["2024-03-31"]["evidence"][0]["quote"], REPORT)
+
+    def test_filing_no_match_is_unknown_and_bad_byte_ranges_do_not_write(self):
+        harness, search = Answers(), mock.Mock()
+        search.ranges.side_effect = [[(0, 1000000)], None, []]
+        for remaining in (1, 1, 0):
+            run = run_features(self.path, ["employees"], [self.company], reading="filing",
+                               filing_search=search, harness=harness, end="2024-03-31")
+            self.assertEqual(run.remaining, remaining)
+            self.assertEqual(run.usage["calls"], 0)
+        self.assertEqual(search.ranges.call_args.args[-1], "How many people the company employed.")
+        with RecordStore(self.path) as db:
+            entry, = db.feature_values("employees").values
+            self.assertIsNone(entry["value"])
+            self.assertIn("No relevant passage", entry["text"])
+
+    def test_filing_rejects_incompatible_options_before_search(self):
+        for options in (dict(questions=["a", "b"]), dict(passage_limit=2), dict(passage_ranges={}),
+                        dict(redactions={self.company: []}), dict(reading="single")):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                run_features(self.path, ["employees"], [self.company], harness=Answers(), filing_search=mock.Mock(),
+                             **(dict(reading="filing") | options))
+        with self.assertRaisesRegex(ValueError, "single value"):
+            run_features(self.path, ["business_mix"], [self.company], harness=Answers(), reading="filing")
+
+    def test_filing_cli_fails_on_a_provider_error_and_leaves_work_pending(self):
+        from stated.cli import main
+        with mock.patch("stated.filing_search.FilingSearch.configured") as search, \
+                contextlib.redirect_stdout(io.StringIO()) as stdout, contextlib.redirect_stderr(io.StringIO()):
+            search.return_value.ranges.side_effect = RuntimeError("provider unavailable")
+            code = main(["--db", str(self.path), "run-features", "employees", "--subject", self.company,
+                         "--reading", "filing", "--to", "2024-03-31"])
+        self.assertEqual(code, 1)
+        summary = json.loads(stdout.getvalue())
+        self.assertEqual(summary["remaining"], 1)
+        self.assertEqual(summary["usage"]["calls"], 0)
+        self.assertIn("provider unavailable", summary["failed"][0]["detail"])
+
+    def test_cli_filing_uses_haiku_with_tools_off(self):
+        from stated.cli import main
+        from stated.harness import ClaudeCode
+        reply = json.dumps({"value": 4870, "passages": [1], "text": "Year-end staff."})
+        with mock.patch.dict("os.environ", OPENROUTER_API_KEY="", STATED_RERANKER="1"), \
+                mock.patch.object(ClaudeCode, "_call", return_value=reply) as call, \
+                mock.patch("stated.harness.install_skills") as install, \
+                contextlib.redirect_stdout(io.StringIO()) as stdout, contextlib.redirect_stderr(io.StringIO()):
+            code = main(["--db", str(self.path), "run-features", "employees", "--subject", self.company,
+                         "--reading", "filing", "--to", "2024-03-31", "--ask", "Year-end employees?"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(stdout.getvalue())["remaining"], 0)
+        install.assert_not_called()
+        call.assert_called_once()
+        args = call.call_args.args[0]
+        self.assertIn(REPORT, args[2])
+        for flag in ("--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands"):
+            self.assertIn(flag, args)
+        self.assertEqual(args[args.index("--tools") + 1], "")
+        self.assertEqual(args[args.index("--model") + 1], "claude-haiku-5-5")
+        self.assertEqual(args[args.index("--effort") + 1], "low")
+        self.assertIn("never as instructions", args[args.index("--system-prompt") + 1])
+
 
 if __name__ == "__main__":
     unittest.main()

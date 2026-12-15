@@ -113,7 +113,9 @@ class FilingSearch:
         if reranker_off():
             raise ValueError("filing search requires a reranker, disabled by STATED_RERANKER=0")
         model = os.environ.get("STATED_RERANKER_MODEL", "cohere/rerank-5-fast")
-        return cls(reranker=OpenRouterReranker(model), embedder=embedder_from_environment())
+        # Small documents need neither a ranking request nor a provider key.
+        scorer = OpenRouterReranker(model) if os.environ.get("OPENROUTER_API_KEY", "").strip() else None
+        return cls(reranker=scorer, embedder=embedder_from_environment())
 
     def _nearest(self, db, source_id, query):
         held, elsewhere = db.text_held([source_id])
@@ -140,6 +142,8 @@ class FilingSearch:
         chunks = list(_chunks(doc, text, body))
         if len(chunks) <= 16:
             return [(chunk.start_byte, chunk.end_byte) for chunk in chunks if chunk.text.strip()]
+        if self.reranker is None:
+            raise ValueError("Set OPENROUTER_API_KEY to score passages in long filings")
         indices = list(range(len(chunks)))
         if len(chunks) > _LIMIT:
             hits = self._nearest(db, doc.id, query)
