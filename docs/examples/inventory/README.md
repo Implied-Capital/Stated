@@ -8,7 +8,8 @@ own books alone cannot establish this effect.
 
 The [five-question benchmark](experiment.md) uses the same reports
 to measure the cost and evidence coverage of screens and definitions
-that Haiku generated from plain-language questions.
+that Haiku generated from plain-language questions. The [search comparison](retrieval.md)
+keeps those definitions fixed and changes how the reader gets evidence.
 
 ## Sample
 
