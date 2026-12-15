@@ -253,6 +253,55 @@ one percentage point) and publication times for use with
   respectively, from inventory growth. Inventory values also reflect costs,
   acquisitions and timing. A widening gap alone cannot establish weak demand.
 
+### Derive growth from segment disclosures
+
+[U.S. Steel’s 2024 10-K](https://www.sec.gov/Archives/edgar/data/1163302/000116330225000018/x-20241231.htm)
+reports the effects of price and volume for each major business. Use external
+sales from the same filing to weight those effects. Supply the segments as
+a DataFrame or CSV. `extract_revenue` reads consolidated figures only.
+
+```python
+import pandas as pd
+from stated import revenue_quality
+
+filing = dict(cik=1163302, date="2025-03-31", period="FY2024", available="2025-01-31T17:17:51Z")
+company = pd.DataFrame([dict(filing, sales=15640, sales_prior=18053)])
+parts = pd.DataFrame([
+    ("Flat-Rolled", 9604, 10744, -2, -8,  0, -1),
+    ("Mini Mill",   2070,  2223, -3, -5,  1,  0),
+    ("USSE",        2983,  3525, -7, -8,  0,  0),
+    ("Tubular",      970,  1551, -30, 0, -7,  0),
+    ("Other",         13,    10, None, None, None, None),
+], columns=["segment", "sales", "sales_prior", "price", "volume", "mix", "other"]).assign(**filing)
+df = revenue_quality(company, segments=parts)
+print(df[["segment_status", "segment_coverage", "segment_price_contribution", "segment_volume_contribution"]])
+```
+
+The four businesses cover 99.94% of prior sales. Price contributed −5.50
+percentage points and volume −6.94 points to company growth. The remaining
+business has no breakdown, so `segment_status` is `partial`.
+
+- Include every business exactly once, even those without a breakdown.
+  Match CIK, cutoff, fiscal year and publication instant. If both tables
+  include `source`, use the same ID. Keep your input rows and citations
+  to trace each result.
+- Use the same driver fields as above, now relative to each segment’s prior
+  sales. Use `other` or `other_usd` only for additional quantified effects.
+  Stated converts contributions to dollars, adds them across balanced
+  segments and divides by prior **company** sales. It leaves direct
+  disclosures unchanged. Keep average price effects that include mix in
+  `price_mix`. Exclude unit growth rates and effects that bundle unrelated drivers.
+- `complete` covers every segment. For `partial`, check `segment_coverage`
+  and `segment_current_coverage` for the shares of prior and current sales
+  covered. The remaining businesses contribute `segment_uncovered_growth`.
+  Other reported drivers on covered sales add up to `segment_other_contribution`.
+  The residual including rounding is `segment_unexplained_growth`.
+- Segment outputs stay blank if neither side can be paired (`missing`),
+  price or volume is combined with mix for only some covered segments
+  (`incompatible`), or a segment has a `gap` or `overlap`. If external
+  sales fail to match either company total within 0.05%, the result is
+  `unreconciled`. Individual segment gaps cannot cancel each other out.
+
 ## Compare growth by business mix
 
 `mix_adjusted_growth` reads the [published features](features.md#read-a-published-release)

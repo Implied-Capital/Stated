@@ -104,6 +104,8 @@ quarterly changes](docs/python-api.md#derive-features) without another model cal
 You can also [separate pricing from volume](docs/python-api.md#what-drove-revenue-growth).
 Chemours grew sales 7.1% in FY2022 even as volume contributed −5 percentage
 points. Pricing added 19 points. Year-end inventory rose 27.8%.
+When a company breaks growth down by business, [weight the segment results
+by prior sales](docs/python-api.md#derive-growth-from-segment-disclosures).
 
 ## Which companies grew faster than their peers?
 
