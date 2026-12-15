@@ -265,6 +265,17 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.call("GET", f"/api/features/top_customer/subjects/{self.finding}")[0], 400)
         self.assertEqual(self.call("GET", "/api/features/top_customer/values")[0], 404)
 
+        with RecordStore(self.db_path, as_of="2024-03-01") as db:
+            db.confirm_value(value.id, author_id="agent")
+        status, review = self.call("GET", "/api/features/top_customer/readings")
+        self.assertEqual(status, 200)
+        self.assertFalse(review["scoped"])
+        self.assertEqual(review["dates"], ["2024-02-01", "2024-03-01"])
+        self.assertEqual(review["rows"][0]["cells"]["2024-03-01"], [0.22, value.id, "2024-02-01"])
+        from stated.ui.review import readings
+        with RecordStore(self.db_path, as_of="2024-02-15", read_only=True) as db:
+            self.assertEqual(readings(db, share.id)["dates"], ["2024-02-01"])
+
     def test_a_set_s_series_carries_the_members_standing(self):
         with RecordStore(self.db_path) as db:
             mix = db.define_feature(author_id="r", key="business_mix", type="number", min=0, max=1,
@@ -283,7 +294,8 @@ class ServerTests(unittest.TestCase):
 
     def test_status_describes_the_workspace(self):
         status, result = self.call("GET", "/api/status")
-        self.assertEqual((status, sorted(result)), (200, ["ask", "database", "layers", "workspace"]))
+        self.assertEqual((status, sorted(result)), (200, ["ask", "database", "layers", "review", "workspace"]))
+        self.assertIsNone(result["review"])
         self.assertEqual(result["ask"], {"harness": None, "efforts": [1, 5], "default_effort": 5, "service": None})
         self.assertEqual([(layer["name"], layer["writable"]) for layer in result["layers"]], [("workspace", True)])
         self.assertTrue(result["database"].endswith("research.sqlite"))
