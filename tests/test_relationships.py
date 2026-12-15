@@ -1,11 +1,12 @@
 from contextlib import redirect_stdout
+from importlib.util import find_spec
 import io
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from stated import RecordStore
+from stated import Feature, RecordStore
 from stated.cli import main
 
 
@@ -168,6 +169,59 @@ class SetTests(unittest.TestCase):
                           ("0001692819", "retail electricity", "2023-03-01", 0.05, False)])
         self.assertEqual(len(self.at("2023-12-31").member_table("business_mix").rows), 2)
         self.assertEqual(len(later.member_table("business_mix", start="2024-01-01").rows), 1)
+
+    @unittest.skipUnless(find_spec("pandas"), "install the features extra")
+    def test_concentration_preserves_the_last_member_release(self):
+        with RecordStore(self.path) as db:
+            report = db.ingest_source(description="Item 1", document_text="All revenue from generation.",
+                                      author_id="loader", attributes={"published": "2024-02-27T21:01:11Z"})
+        db = self.at("2024-03-01")
+        written = self.write(db, self.mix, "business_mix", 1, [("business_mix", "power generation", 1)])
+        db.patch(written["m0"].id, author_id="agent",
+                 citations=[{"source_id": report.id, "quote": "All revenue from generation."}])
+        mix = Feature.shares("business_mix", db=self.path)
+        df = (mix ** 2).sum().compute("hhi")
+        self.assertEqual(str(df.hhi_available.iloc[0]), "2024-02-27 21:01:11+00:00")
+        member, = df.inputs.iloc[0][0]["members"]
+        self.assertEqual(member["citations"][0]["source_id"], report.id)
+
+    @unittest.skipUnless(find_spec("pandas"), "install the features extra")
+    def test_concentration_tracks_standing_shares_and_rejects_partial_allocations(self):
+        import pandas as pd
+
+        first = self.write(self.at("2022-03-01"), self.mix, "business_mix", 1,
+                           [("business_mix", "power generation", .6), ("business_mix", "other", .401)])
+        partial = self.write(self.at("2023-03-01"), self.mix, "business_mix", .9,
+                             [("business_mix", "other", .3, first["m1"].id)], first["head"].id)
+        later = self.at("2024-03-01")
+        later.patch(partial["m0"].id, author_id="agent", attributes={"retired": True})
+        last = self.write(later, self.mix, "business_mix", 1, [("business_mix", "retail electricity", .4)],
+                          partial["head"].id)
+
+        mix = Feature.shares("business_mix", db=self.path, axis="business_line")
+        concentration = (mix ** 2).sum(axis="business_line")
+        df = concentration.compute("hhi")
+        self.assertAlmostEqual(df.hhi.iloc[0], (.6**2 + .401**2) / 1.001**2)
+        self.assertTrue(pd.isna(df.hhi.iloc[1]))
+        self.assertAlmostEqual(df.hhi.iloc[2], .52)
+        self.assertEqual({m["id"] for m in df.inputs.iloc[2][0]["members"]}, {first["m0"].id, last["m0"].id})
+        pd.testing.assert_frame_equal(df.iloc[:2], concentration.compute("hhi", as_of="2023-12-31"))
+        self.assertAlmostEqual((1 / concentration).compute("effective").effective.iloc[-1], 1 / .52)
+        self.assertAlmostEqual((2 * mix).sum().compute("total").total.iloc[0], 2)
+
+    @unittest.skipUnless(find_spec("pandas"), "install the features extra")
+    def test_share_axis_and_missing_members(self):
+        self.write(self.at("2022-03-01"), self.mix, "business_mix", None, [])
+        mix = Feature.shares("business_mix", db=self.path)
+        self.assertTrue(mix.sum().compute("value").value.isna().all())
+        with self.assertRaisesRegex(ValueError, "closed list"):
+            Feature.shares("named_customers", db=self.path).sum().compute("value")
+        with self.assertRaisesRegex(ValueError, "axis"):
+            mix.sum(axis="date")
+        with self.assertRaisesRegex(ValueError, "sum"):
+            (mix ** 2).compute("value")
+        with self.assertRaisesRegex(ValueError, "exponent"):
+            mix ** -1
 
     def test_a_head_that_disagrees_with_its_members_is_refused(self):
         db = self.at("2023-03-01")
