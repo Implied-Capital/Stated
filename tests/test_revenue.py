@@ -62,6 +62,73 @@ class RevenueTests(unittest.TestCase):
         self.assertTrue(data.statement_conflict[4])
         self.assertTrue(data.gross_margin_change.isna().all())
 
+    def segments(self, *rows, cik=1):
+        import pandas as pd
+        base = dict(cik=cik, date="2025-03-31", available="2025-02-14T15:30:00-05:00",
+                    period="FY2024", source="filing")
+        return pd.DataFrame([base | row for row in rows])
+
+    def test_roll_up_prior_sales_weights_and_dollars_without_replacing_disclosures(self):
+        segments = self.segments(
+            dict(segment="A", sales=165, sales_prior=150, price=12, volume=-3, other=1),
+            dict(segment="B", sales=51, sales_prior=50, price_usd=-2, volume_usd=3), cik=2)
+        panel = self.reports({}, dict(price=5, volume=3), {})
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "segments.csv"
+            segments.to_csv(path, index=False)
+            result = revenue_quality(panel, segments=path)
+        self.assertEqual(result.segment_status.tolist(), ["missing", "complete", "missing"])
+        self.assertEqual(result.bridge_status.tolist(), ["missing", "balanced", "missing"])
+        row = result.iloc[1]
+        self.assertAlmostEqual(row.price_contribution, .05)
+        self.assertAlmostEqual(row.segment_price_contribution, .08)
+        self.assertAlmostEqual(row.segment_volume_contribution, -.0075)
+        self.assertAlmostEqual(row.segment_other_contribution, .0075)
+        self.assertAlmostEqual(row.segment_unexplained_growth, 0)
+        self.assertEqual(row.segment_coverage, 1)
+        self.assertEqual(row.segment_price_contribution_available, row.available)
+        self.assertTrue(result.segment_price_contribution_available.iloc[[0, 2]].isna().all())
+
+    def test_partial_coverage_does_not_extrapolate_or_turn_mix_into_price(self):
+        segments = self.segments(
+            dict(segment="Existing", sales=159, sales_prior=150, price_mix=5, volume=1),
+            dict(segment="Other", sales=47, sales_prior=50, volume=-6),
+            dict(segment="New", sales=10, sales_prior=0))
+        result = revenue_quality(self.reports({}), segments=segments)
+        self.assertTrue(result[["price_contribution", "pricing_dependence", "segment_price_contribution",
+                                "segment_other_contribution"]].isna().all().all())
+        row = result.iloc[0]
+        self.assertEqual(row.segment_status, "partial")
+        self.assertEqual(row.segment_coverage, .75)
+        self.assertAlmostEqual(row.segment_current_coverage, 159 / 216)
+        self.assertAlmostEqual(row.segment_price_mix_contribution, 7.5 / 200)
+        self.assertAlmostEqual(row.segment_volume_contribution, 1.5 / 200)
+        self.assertAlmostEqual(row.segment_uncovered_growth, 7 / 200)
+        self.assertAlmostEqual(row.segment_unexplained_growth, 0)
+
+    def test_bad_segment_totals_offsetting_gaps_and_incompatible_labels(self):
+        first = dict(segment="A", sales=108, sales_prior=100, price=7, volume=1)
+        second = dict(first, segment="B")
+        for a, b, expected in [
+            ({}, dict(sales=118), "unreconciled"), ({}, dict(sales_prior=99), "unreconciled"),
+            (dict(price=10), dict(price=4), "gap"), ({}, dict(price_usd=7), "overlap"),
+            ({}, dict(price=None, price_mix=7), "incompatible"),
+            (dict(volume=None), dict(price=None), "missing"),
+        ]:
+            with self.subTest(expected=expected):
+                data = revenue_quality(self.reports({}), segments=self.segments(first | a, second | b))
+                self.assertEqual(data.segment_status[0], expected)
+                self.assertTrue(data.segment_volume_contribution.isna().all())
+                self.assertTrue(data.segment_coverage.isna().all())
+
+    def test_segments_require_distinct_names_known_sales_and_the_same_filing(self):
+        a = dict(segment="Widgets", sales=108, sales_prior=100)
+        for change in [dict(period="FY2023"), dict(cik=2), dict(segment=" widgets "), dict(segment=" "),
+                       dict(available="2025-02-15T00:00:00Z"), dict(date="2025-06-30"), dict(source="other"),
+                       dict(available="2025-04-01T00:00:00Z"), dict(sales_prior=None), dict(sales=-1)]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                revenue_quality(self.reports({}), segments=self.segments(a, dict(a, segment="Tools") | change))
+
     def test_cutoffs_csv_and_alignment(self):
         import pandas as pd
         reports = self.reports(dict(price=5, volume=3))
