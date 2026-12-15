@@ -156,6 +156,53 @@ and citations. `Feature.saved("business_mix")` reads just the reported coverage.
 You can name the axis with `axis="business_line"` in both `shares` and `sum`.
 Sum one allocation before combining it with another.
 
+## Extract a table from each filing
+
+Use `TableFeature` when a filing can have a different number of rows each
+year. For example, a company can start reporting sales in a new country.
+
+```python
+from stated import TableFeature
+
+geo = TableFeature(
+    name="geo_sales",
+    question=(
+        "Annual sales by geographic area, revenue by country.\n\n"
+        "Read the latest fiscal year's consolidated external sales. Use one "
+        "non-overlapping geographic table, including a row named Total for "
+        "the reported worldwide amount. Copy amounts in one common unit. "
+        "Keep the geographic labels as printed. Omit subtotals and asset data. "
+        "If the table or its total is absent, return no rows."
+    ),
+    columns={"area": str, "sales": float},
+    key="area",
+)
+sample = geo.preview(["AMD"], as_of="2025-12-31")
+print(sample[["company", "period", "area", "sales"]])
+for passage in sample.evidence.iloc[0].get("sales", []):
+    print(sample.url.iloc[0], passage["start_byte"], passage["quote"])
+plan = dict(tickers=["AMD", "MSFT"], start="2023-01-01", end="2025-12-31")
+print(geo.estimate(**plan, sample=sample))
+rows = geo.run(**plan)
+```
+
+- The key is one column or a list of columns, unique within the reading.
+  Keys must be present. Other cells can be missing. Use `str` for free text,
+  `float` for amounts, `int` for integers, `bool` or `datetime.date` for ISO dates.
+- The default form is 10-K. The same cutoffs, selectors, costs and resume
+  rules as scalar features apply. Each new filing gets one request for the
+  whole table and at most one validation retry. Changing the columns or key
+  requires a new feature name once saved.
+- Every populated cell references one or more passages in `evidence`.
+  Stated verifies the source bytes. Check the period, units and interpretation
+  yourself. A malformed response cannot save a partial table.
+- Each cutoff returns the latest table as a whole. An unknown table has
+  one placeholder row with a missing key. Filter these out before counting
+  entries. `date` is the cutoff, `as_of` is the reading date and `available`
+  is the evidence timestamp. In the graph, `reading` identifies the Variable
+  containing the rows and citations. Its scalar value is the number of
+  extracted rows, or null if unknown.
+
 ## What drove revenue growth?
 
 To read the inputs with Claude Haiku 5.5, select tickers or pass `ciks=[1627223, 21665]`.

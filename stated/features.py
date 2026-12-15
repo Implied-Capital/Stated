@@ -207,6 +207,9 @@ def check_value(attributes: dict[str, object], definition: FeatureDefinition) ->
 
     if attributes.get("expires") is not None:
         _day(attributes["expires"], "expires")
+    from . import tables
+    if spec := tables.schema(definition):
+        tables.check_value(spec, attributes)
     value = attributes.get("value")
     if not all(fits(definition, v) for v in (value if isinstance(value, list) else [value])):
         expected = {"boolean": "true or false", "count": "a whole number, 0 or more", "number": "a number",

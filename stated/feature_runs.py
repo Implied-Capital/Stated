@@ -236,6 +236,9 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         definitions = list({d.id: d for d in (db.read_feature(f) for f in features)}.values())
         if not definitions:
             raise ValueError("name one or more features")
+        from .tables import schema
+        if any(map(schema, definitions)) and (reading != "filing" or redactions is not None):
+            raise ValueError("Table features require a single unredacted filing")
         if reading == "group":
             if any(d.type not in ("number", "count") or _is_set(d) for d in definitions):
                 raise ValueError("a group reading needs scalar numeric features")
