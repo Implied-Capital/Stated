@@ -21,7 +21,7 @@ or network access. Run each script in a fresh directory as shown in its guide.
 
 | Replay | What to check |
 | --- | --- |
-| Skyworks (`stated demo`) | Open **Map**, choose Skyworks for July 9, 2026 and follow Apple back to its evidence. On October 27, 2025 neither example relationship is visible. |
+| Skyworks (`stated demo`) | Open **Other views** → **Map**, choose Skyworks for July 9, 2026 and follow Apple back to its evidence. On October 27, 2025 neither example relationship is visible. |
 | [Stop and resume](examples/feature-run/) | Three companies and 27 scheduled dates. The replay leaves five readings and 22 confirmations. A further run requests no work. |
 | [Historical panel and Ask](examples/feature-run/advanced.py) | The nine-date panel covers 19 of 23 eligible rows. The April 2025 answer cites 10 hours per employee. Later data changes the value to 12. The graph file stays unchanged. |
 | [Factor and risk reports](examples/risk/) | Recover the planted 0.013 coefficient, open a one-day attribution, compare 81 daily and 61 overlapping longer windows and generate three local maps. |

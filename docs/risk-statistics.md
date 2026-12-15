@@ -557,7 +557,7 @@ The timestamps record when the run was saved and cannot establish that a
 historical experiment was preregistered. Keep the entire folder private when
 the inputs or derived results have sharing restrictions.
 
-Open **Risk** in `stated ui` for the same research folder. Choose the saved
+Open **Other views** → **Risk** in `stated ui` for the same research folder. Choose the saved
 comparison, close, horizon, security and second listing. The pair statistics
 use the candidate model. Volatilities cover the selected horizon without
 annualization. The one-day view shows the next observed return, six components

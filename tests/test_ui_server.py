@@ -244,6 +244,23 @@ class ServerTests(unittest.TestCase):
         self.assertEqual((entity["connections"][0]["direction"], entity["connections"][0]["record"]["id"]), ("in", self.finding))
         self.assertEqual(self.call("GET", "/api/records/missing")[0], 404)
 
+    def test_features_are_grouped_by_where_the_readings_live(self):
+        from stated.ui.server import App
+        path = prepare(self.db_path.parent / "sample")
+        app = App(path)
+        published = app.features()
+        self.assertTrue(published and all(f["published"] for f in published))
+        shared = published[0]["definition"]
+        with RecordStore(path) as db:
+            db.define_feature(author_id=shared["author_id"], key="local", type="boolean", instructions="Disclosed?")
+        self.assertEqual([f["definition"]["key"] for f in app.features() if not f["published"]], ["local"])
+        with RecordStore(path, as_of="2026-10-01") as db:
+            company = db.create("Entity", text="New company", author_id="a")
+            db.contribute(author_id="a", records=[{"ref": "v", "kind": "Variable", "text": "Unknown.",
+                "attributes": {"key": shared["key"], "feature": shared["id"], "value": None}}],
+                links=[{"from_id": "v", "to_id": company.id, "relation": "about"}])
+        self.assertEqual({f["definition"]["key"] for f in app.features() if not f["published"]}, {"local", shared["key"]})
+
     def test_features_are_served_with_their_subjects_and_series(self):
         with RecordStore(self.db_path) as db:
             share = db.define_feature(author_id="r", key="top_customer", type="number", instructions="Top customer share.")
@@ -252,6 +269,7 @@ class ServerTests(unittest.TestCase):
                 "attributes": {"key": "top_customer", "feature": share.id, "value": 0.22}}],
                 links=[{"from_id": "v", "to_id": self.entity, "relation": "about"}]).records["v"]
         status, features = self.call("GET", "/api/features")
+        self.assertFalse(features[0]["published"])
         self.assertEqual((status, [(f["definition"]["key"], f["subjects"], f["latest"]) for f in features]),
                          (200, [("top_customer", 1, "2024-02-01")]))
         status, feature = self.call("GET", "/api/features/top_customer")

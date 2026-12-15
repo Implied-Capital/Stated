@@ -226,7 +226,7 @@ newly available outcomes. The reader does not enforce blinded access.
 
 ## Review in the desktop app
 
-Open **Factors** in `stated ui` for the database used to record the trials.
+Open **Other views** → **Factors** in `stated ui` for the database used to record the trials.
 The view reads local exports, including failed attempts, without running a
 fit. Open a feature, then a return date to compare the baseline with the
 augmented model. The two issuer splits show held-out mean squared error in
