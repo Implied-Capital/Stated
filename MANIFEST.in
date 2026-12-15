@@ -53,3 +53,5 @@ include docs/examples/search/financebench.csv
 include docs/examples/search/README.md
 include docs/examples/inventory/retrieval.py
 include docs/examples/inventory/retrieval.md
+include docs/examples/inventory/efficiency.py
+include docs/examples/inventory/efficiency.md
