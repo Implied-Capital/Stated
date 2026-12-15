@@ -1,6 +1,7 @@
 """Query-time relevance scoring, independent of storage and source text."""
 
 from abc import ABC, abstractmethod
+from bisect import bisect_left
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -24,6 +25,11 @@ def reranker_off() -> bool:
     """Whether the environment turns scoring off (STATED_RERANKER=0). Document search needs scores to cut
     excerpts, so it is refused then, and a reader goes to the documents themselves."""
     return os.environ.get("STATED_RERANKER", "").strip() == "0"
+
+
+def render_passage(segment: SourceSegment) -> str:
+    header = segment.document_context.header if segment.document_context else ""
+    return (header + "\n\n" if header else "") + segment.text
 
 
 class Reranker(ABC):
@@ -76,10 +82,40 @@ _JEV_QUESTION = {
 }
 
 
+# Empirical Fast -> Pro quantiles for 64-candidate filing searches, rounded to
+# six decimals at 41 evenly spaced ranks. See docs/examples/inventory/efficiency.md.
+_FAST_SCALE = (
+    (0.003466, 0.174185), (0.007303, 0.276378), (0.008707, 0.298778),
+    (0.010008, 0.315398), (0.011381, 0.332505), (0.012865, 0.350066),
+    (0.014319, 0.360804), (0.016024, 0.371684), (0.017692, 0.382695),
+    (0.019516, 0.393828), (0.021094, 0.405072), (0.023173, 0.412625),
+    (0.025573, 0.416417), (0.027630, 0.427851), (0.030242, 0.435517),
+    (0.032731, 0.443215), (0.035696, 0.450940), (0.038333, 0.458688),
+    (0.040748, 0.466457), (0.042974, 0.474242), (0.046481, 0.482039),
+    (0.049330, 0.489845), (0.053622, 0.501563), (0.058140, 0.509374),
+    (0.063154, 0.521081), (0.067941, 0.528874), (0.074276, 0.540536),
+    (0.079557, 0.552153), (0.085474, 0.563714), (0.092012, 0.575206),
+    (0.099171, 0.586618), (0.108459, 0.596057), (0.119015, 0.611011),
+    (0.134096, 0.622092), (0.148995, 0.634860), (0.172935, 0.652773),
+    (0.202870, 0.673707), (0.247865, 0.697279), (0.315837, 0.732286),
+    (0.425510, 0.772942), (0.705649, 0.898268),
+)
+
+
+def _fast_score(raw):
+    i = bisect_left(_FAST_SCALE, (raw,))
+    if i == 0 or i == len(_FAST_SCALE):
+        return _FAST_SCALE[0 if not i else -1][1]
+    x, y = _FAST_SCALE[i - 1]
+    end, value = _FAST_SCALE[i]
+    return y + (value - y) * (raw - x) / (end - x)
+
+
 class OpenRouterReranker(Reranker):
     """Jev decisions or native Cohere/Voyage reranking through OpenRouter."""
 
-    MODELS = ("typesafe/jev-1.13", "cohere/rerank-4-pro", "voyageai/rerank-2.5")
+    MODELS = ("typesafe/jev-1.13", "cohere/rerank-4-pro", "voyageai/rerank-2.5",
+              "cohere/rerank-5-fast")
 
     def __init__(self, model: str, *, api_key: str | None = None,
                  timeout: float = 30, max_workers: int = 4):
@@ -100,6 +136,8 @@ class OpenRouterReranker(Reranker):
         score = super().transform(score)
         if self.model == "typesafe/jev-1.13":
             return score
+        if self.model == "cohere/rerank-5-fast":
+            return beta_cdf(_fast_score(score), 0.4, 0.4)
         a, b = (0.4, 0.4) if self.model == "cohere/rerank-4-pro" else (0.5, 1.8)
         return beta_cdf(score, a, b)
 
@@ -138,7 +176,9 @@ class OpenRouterReranker(Reranker):
                     return list(pool.map(decide, documents))
             response = self._post("v1/rerank", {
                 "query": query,
-                "documents": [json.dumps(document, ensure_ascii=False) for document in documents],
+                "documents": ([render_passage(segment) for segment in segments]
+                              if self.model == "cohere/rerank-5-fast" else
+                              [json.dumps(document, ensure_ascii=False) for document in documents]),
                 "top_n": len(documents),
             })
             scores = {}

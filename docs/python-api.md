@@ -363,11 +363,11 @@ for result in results:
     print(result.score, result.segment.source_id, result.segment.text)
 ```
 
-Supported `model` values are `typesafe/jev-1.13`, `cohere/rerank-4-pro` and `voyageai/rerank-2.5`. All three use your OpenRouter account. Set the environment variable in your calling process or supply the key explicitly; the library does not load `.env` files. Construction makes no requests; scoring sends the query, candidate text and document headers to the configured model.
+Supported `model` values are `typesafe/jev-1.13`, `cohere/rerank-4-pro`, `cohere/rerank-5-fast` and `voyageai/rerank-2.5`. All four use your OpenRouter account. Set the environment variable in your calling process or supply the key explicitly; the library does not load `.env` files. Construction makes no requests; scoring sends the query, candidate text and document headers to the configured model.
 
 `score(query, segments)` returns a tuple of raw 0–1 scores in input order. `rerank(query, segments)` returns every candidate as a `ScoredSegment(segment, score)`, sorted by descending score with stable ties. Both accept a sequence of `SourceSegment` objects. Text, document context and byte locators remain attached to the original objects. Empty candidates return `()` without requests; blank queries are rejected. Neither method filters low scores, truncates results, writes scores to SQLite or holds a database transaction across model calls.
 
-Cohere and Voyage use one [native rerank request](https://openrouter.ai/docs/cookbook/evaluate-and-optimize/rag) per query, with separate document-context and passage fields encoded as JSON strings. Jev uses one [Decisions request](https://openrouter.ai/docs/guides/community/jev) per candidate, asking whether the passage supplies relevant evidence, including partial or contradictory evidence. Its rubric treats the document header as context, not evidence. Jev concurrency is bounded by `max_workers` (default 4); `timeout` defaults to 30 seconds **per request**, not for the entire reranking operation. Provider input limits apply; this implementation does not truncate or split oversized requests. Failed calls and incomplete or invalid scores raise errors; there are no automatic retries or fallback providers.
+Cohere and Voyage use one [native rerank request](https://openrouter.ai/docs/cookbook/evaluate-and-optimize/rag) per query, with separate document-context and passage fields encoded as JSON strings for Pro and Voyage. Fast receives the header and text separated by a blank line. Its score transform uses [filing calibration](examples/inventory/efficiency.md#comparing-reranker-scores) before the Cohere transform. Jev uses one [Decisions request](https://openrouter.ai/docs/guides/community/jev) per candidate, asking whether the passage supplies relevant evidence, including partial or contradictory evidence. Its rubric treats the document header as context, not evidence. Jev concurrency is bounded by `max_workers` (default 4); `timeout` defaults to 30 seconds **per request**, not for the entire reranking operation. Provider input limits apply; this implementation does not truncate or split oversized requests. Failed calls and incomplete or invalid scores raise errors; there are no automatic retries or fallback providers.
 
 These scores share a numerical range, **not a calibrated probability scale**. Before RSE, `retrieve` applies the adapter's `transform(score)`: dsRAG's beta CDF for Cohere and Voyage, identity for Jev. Raw scores remain accessible. The adapter preserves the scoring inputs from our [Jev experiment](https://github.com/Implied-Capital/Stated/pull/11) and the plain-query configuration of our [Cohere/Voyage comparison](https://github.com/Implied-Capital/Stated/pull/12).
 
@@ -380,6 +380,17 @@ class MyReranker(Reranker):
     def _score(self, query, segments):
         return my_model.score(query, segments)  # Your implementation; same order.
 ```
+
+For one filing, `stated.filing_search.FilingSearch.configured().ranges(db, doc, query)`
+returns selected UTF-8 byte spans. Use the Source record from the same cutoff.
+It searches within that document using its stored embeddings and a temporary
+SQLite FTS5 index over its text, fuses the rankings and scores up to 64 chunks.
+For catalog documents the base service receives the query and returns dense
+hits. The client verifies their text against the filing. The title and section
+headings are ranking context. Only source text is evidence. The RSE budget
+is 16 chunks of up to 800 characters, split for citation at 2,000 characters.
+Short documents within that budget go straight to the reader. Supply your own
+providers with `FilingSearch(reranker=..., embedder=...)`.
 
 This follows [dsRAG's abstract reranker interface](https://github.com/D-Star-AI/dsRAG/blob/5215e9791133fc1ad383af043fb2fde0e7d4e4d4/dsrag/reranker.py), with raw scoring, score transformation and sorting kept explicit. Custom adapters inherit an identity `transform(score)` and can override it to return a finite relevance value in [0, 1]. No provider registry, serialization or database schema change is needed.
 
