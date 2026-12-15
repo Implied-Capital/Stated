@@ -156,6 +156,50 @@ and citations. `Feature.saved("business_mix")` reads just the reported coverage.
 You can name the axis with `axis="business_line"` in both `shares` and `sum`.
 Sum one allocation before combining it with another.
 
+## Compare growth by business mix
+
+`mix_adjusted_growth` reads the [published features](features.md#read-a-published-release)
+`organic_revenue_growth` and `business_mix` and the local filing catalog.
+Supply one UTC cutoff or several ISO dates to reuse the same data. It defaults
+to today. Use `db=path` to select another research file.
+
+```python
+from stated import mix_adjusted_growth
+
+df = mix_adjusted_growth(["2026-08-31", "2026-11-30"])
+print(df.groupby(["date", "status"]).size())
+row = df.loc[df.status == "ok"].iloc[0]
+print(row.company, 100 * row.excess_growth, "percentage points above peers")
+for line in row.lines:
+    print(line["line"], line["share"], line["growth"], len(line["peers"]))
+```
+
+- **Timing.** Each issuer enters the panel at its first saved growth reading.
+  Stated uses the latest quarter known by the cutoff, including revisions and
+  missing readings. The fiscal label must map to a unique quarter end in a
+  public 10-Q or 10-K. This can delay an 8-K reading. Quarter ends may be at
+  most 135 days old and differ by at most 35 days between peers.
+- **Inputs.** A complete business mix remains in effect until updated. By
+  default, the comparison includes company-reported and assembled organic growth
+  plus unadjusted growth where no adjustment was identified. Set
+  `bases=("company_reported", "assembled")` for a narrower sample. Partly
+  adjusted readings require explicitly including `"partly_adjusted"` in `bases`.
+- **Peers.** For each business line, exclude the target. Weight each peer's
+  whole-company growth by its own revenue share in that line. This approximates
+  line growth, so diversified peers can bring in unrelated businesses. Require
+  five peers with shares summing to at least 3 (three fully specialized firms'
+  worth of exposure). Each line reports its weighted median and weighted
+  median absolute deviation (`mad`). If any line lacks support, the benchmark
+  stays missing. Check `status` for the reason.
+- **Output.** `peer_growth` blends the line medians using the target's revenue
+  shares. `primary_growth` uses just its largest line. `excess_growth` is
+  `growth - peer_growth` in decimal units. Each row and its peers carry
+  `growth_id`, `mix_id` and `filing_id` for `RecordStore.read`. Lines and peers
+  include the underlying `member_id`. The `excess_growth_available` timestamp
+  tracks the latest supporting evidence. Use the snapshot `date` for timing
+  with [returns](factors.md#bring-your-own-returns). A new peer report can
+  change the comparison even when the target’s own growth is unchanged.
+
 ## Review saved readings
 
 `prices.review()` opens a local, read-only table of the last completed run on
