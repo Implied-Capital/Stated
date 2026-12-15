@@ -1,6 +1,6 @@
 # Stated
 
-**Turn a question about SEC filings into a pandas DataFrame.** Define a feature in Python, check the passages behind a few answers, then run it across companies and dates. At each cutoff, Stated reads only filings that were public by then.
+**Build point-in-time features in Python.** Extract values from SEC filings, import your own data and derive new features from both. Each row in the resulting pandas DataFrame uses only information available by its date.
 
 For example, how much of each supplier’s annual revenue came from Apple? Here’s what you could have known at each quarter end, based on the latest 10-K.
 
@@ -71,6 +71,35 @@ apple.review()
 ```
 
 Stop the local viewer with Ctrl+C. In a notebook, [use `block=False`](docs/python-api.md#review-saved-readings) to keep working.
+
+## How fast did sales grow outside Apple?
+
+Import each supplier’s annual sales in millions of dollars. The dates below
+are when the companies published those figures in their 10-Ks.
+
+```python
+import pandas as pd
+
+sales = pd.DataFrame([
+    (772406, "FY2024", "2024-05-24T20:01:20Z", 1788.890),
+    (772406, "FY2025", "2025-05-23T20:02:40Z", 1896.077),
+    (4127,   "FY2024", "2024-11-15T21:37:43Z", 4178.0),
+    (4127,   "FY2025", "2025-11-07T21:08:12Z", 4086.9),
+], columns=["cik", "period", "available", "revenue"])
+
+revenue = Feature.from_table("revenue", sales)
+non_apple_sales = revenue * (1 - apple)
+growth = non_apple_sales.yoy().compute("growth")
+print(growth.dropna(subset=["growth"])[["company", "period", "growth"]])
+```
+
+Cirrus Logic’s total sales rose 6.0% in FY2025, but estimated sales outside
+Apple fell 10.3%. Skyworks went the other way, down 2.2% overall and up 4.1%
+outside Apple. The estimates inherit rounding in the reported shares.
+
+Stated matches the fiscal year and CIK before doing the math. Until both
+inputs arrive, growth stays missing. [Inspect the four inputs or compute
+quarterly changes](docs/python-api.md#derive-features) without another model call.
 
 ## Bring your own returns
 

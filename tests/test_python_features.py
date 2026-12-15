@@ -34,6 +34,29 @@ class PythonFeatureTests(unittest.TestCase):
         self.yes = json.dumps({"value": True, "passages": [1], "text": "Higher prices."})
         self.reader.return_value = self.yes
 
+    def test_estimated_growth_across_saved_and_imported_readings(self):
+        import pandas as pd
+
+        share = Feature("share", "Share?", float, units="fraction", db=self.path)
+        self.reader.side_effect = [json.dumps(dict(value=value, period=period, text="Share", passages=[1]))
+                                   for value, period in ((.5, "FY2022"), (.75, "fiscal year 2023"))]
+        share.run(ciks=[1], start="2024-01-01", end="2024-06-30", progress=False)
+        path = self.path.parent / "sales.csv"
+        path.write_text("cik,period,available,sales\n1,FY2022,2024-02-01T00:00Z,100\n"
+                        "1,FY2023,2024-05-01T00:00Z,150\n")
+        sales = Feature.from_table("sales", path)
+        frame = (sales * (1 - share)).yoy().compute("growth")
+        self.assertEqual(frame.growth.dropna().tolist(), [-.25])
+        current, new_share, prior, old_share = frame.inputs.iloc[-1]
+        self.assertEqual((current["row"], prior["row"]), (2, 1))
+        self.assertEqual(new_share["evidence"][0]["quote"], "Prices were unchanged.")
+        self.assertEqual(old_share["evidence"][0]["quote"], "We raised prices by €5.")
+        other = Feature.saved("share", db=self.path)
+        pd.testing.assert_frame_equal((sales * (1 - other)).yoy().compute("growth"), frame)
+        self.assertEqual(self.reader.call_count, 2)
+        returns = pd.DataFrame({"cik": 1, "date": ["2024-07-01", "2024-07-02"], "return": 0.01})
+        self.assertEqual(align_returns(frame, returns).exposure.tolist(), [-.25])
+
     def test_preview_checks_evidence_and_never_persists_a_draft(self):
         self.reader.side_effect = [self.yes.replace("[1]", "[2]"), self.yes]
         sample = self.feature.preview(["abc", "ABC.B"], as_of="2024-03-31")
