@@ -13,23 +13,23 @@ def read(path):
         return list(csv.DictReader(f))
 
 
-def validate(rows, plan):
+def validate(rows, plan, positive="headwind"):
     if len(rows) != len(plan):
         raise ValueError("incomplete export")
-    indicators = {"headwind": "1", "other": "0", "uncertain": "", "no_report": "", "no_match": "0"}
+    indicators = {positive: "1", "other": "0", "uncertain": "", "no_report": "", "no_match": "0"}
     for r, p in zip(rows, plan):
         fields = ("cik", "cutoff", "period", "form", "published", "filing", "sha256", "stratum", "hits")
         if any(r[k] != str(p.get(k, "")) for k in fields):
             raise ValueError("different inputs or row order")
         status = r["status"]
         if p.get("ranges"):
-            allowed = ("headwind", "other", "uncertain")
+            allowed = (positive, "other", "uncertain")
         else:
             allowed = ("no_match",) if "filing" in p else ("no_report",)
         if status not in allowed or indicators[status] != r["indicator"]:
             raise ValueError("invalid status or indicator")
         spans = json.loads(r["citations"])
-        if (status in ("headwind", "other") and not spans) or any(s not in p.get("ranges", []) for s in spans):
+        if (status in (positive, "other") and not spans) or any(s not in p.get("ranges", []) for s in spans):
             raise ValueError("missing or unexpected citations")
 
 
