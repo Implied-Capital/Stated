@@ -354,14 +354,16 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
 
 def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
             minutes: float, forms, items, questions=(), redactions=None, max_age_months=None,
-            passage_limit=None, *, pair=False, passage_ranges=None, filing_search=None) -> SessionResult:
+            passage_limit=None, *, pair=False, passage_ranges=None, filing_search=None, preview=None) -> SessionResult:
     """One request without tools per feature over the newest counted document or pair."""
     from . import single_reading
+    # Preview uses the same request, citation checks and retry on a read-only connection.
+    save = single_reading.write if preview is None else preview
     notes = []
     calls = []
     for definition in definitions:
         try:
-            with RecordStore(db_path, as_of=day) as db:
+            with RecordStore(db_path, as_of=day, read_only=preview is not None) as db:
                 count = 2 if pair else 1
                 documents = db.sources_about(subject_id, forms=forms, items=items, limit=count).records
                 document = documents[0] if documents else None
@@ -375,7 +377,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                         answer["text"] = (f"The latest counted document {document.id}, published "
                                           f"{document.attributes['published'][:10]}, fell outside the "
                                           f"{max_age_months}-month window on {expires}.")
-                    notes.append(single_reading.write(db, definition, subject_id, (), answer, author))
+                    notes.append(save(db, definition, subject_id, (), answer, author))
                     continue
                 queries = questions or single_reading.question(definition)
                 limits = single_reading.passage_limits(2, passage_limit) if pair else [passage_limit]
@@ -391,7 +393,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                             raise ValueError(f"no passage of {doc.id} could be read")
                         answer = single_reading.nothing(definition)
                         answer["text"] = f"No relevant passage selected from {doc.id}."
-                        notes.append(single_reading.write(db, definition, subject_id, (), answer, author))
+                        notes.append(save(db, definition, subject_id, (), answer, author))
                         break
                     excerpts.append((doc, passages))
                 if not excerpts:
@@ -415,6 +417,8 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                             reply = _invoke(harness, calls, prompt, single=True, cwd=folder, timeout=minutes * 60)
                         break
                     except UsageLimit as limit:
+                        if preview is not None:
+                            raise
                         _sleep(limit.resets_at - time.time() + 30 if limit.resets_at and limit.resets_at > time.time()
                                else RETRY_MINUTES * 60)
                 try:
@@ -423,8 +427,8 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                         answer = blind.restore(answer)
                     if expires:
                         answer["expires"] = expires
-                    with RecordStore(db_path, as_of=day) as db:
-                        notes.append(single_reading.write(db, definition, subject_id, excerpts, answer, author))
+                    with RecordStore(db_path, as_of=day, read_only=preview is not None) as db:
+                        notes.append(save(db, definition, subject_id, excerpts, answer, author))
                     break
                 except ValueError as error:
                     if second:
@@ -436,9 +440,13 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                     else:
                         prompt = single_reading.again(prompt, reply, error)
         except (HarnessError, ValueError, KeyError, RuntimeError, OSError) as error:
+            if preview is not None:
+                raise
             notes.append(f"{definition.key}: nothing written: {error}")
-    with RecordStore(db_path, as_of=day) as db:
-        undone = [d.key for d in definitions if db.pending_work(d.id, [subject_id], start=day, end=day).total]
+    undone = []
+    if preview is None:
+        with RecordStore(db_path, as_of=day) as db:
+            undone = [d.key for d in definitions if db.pending_work(d.id, [subject_id], start=day, end=day).total]
     return SessionResult(subject_id, subject, day, tuple(d.key for d in definitions), not undone,
                          " ".join(notes)[:2000], True, tuple(calls))
 

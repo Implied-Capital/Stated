@@ -4,7 +4,41 @@
 
 [Records](#try-the-record-store) · [Links](#connect-existing-records) · [Sources](#ingest-source-text) · [Citations](#cite-evidence) · [Contribute](#contribute-several-records-at-once) · [CCH](#add-document-context) · [Reranking](#rerank-document-evidence) · [RSE](#retrieve-evidence) · [Record types](#what-the-graph-remembers)
 
-Examples below build on the same `research.sqlite` database. Reranking and integrated retrieval use a configured provider; the other examples run locally.
+## Preview a feature
+
+Install the `features` extra for pandas. Sign in to Claude Code and set
+`OPENROUTER_API_KEY` for long filings. The [filing guide](cli.md#read-one-filing)
+covers what the search service logs and which providers receive excerpts.
+
+```python
+from stated import Feature
+
+prices = Feature("raised_prices", "Did management report raising selling prices "
+                 "in the latest period? Return null if the report is silent.", bool)
+sample = prices.preview(tickers=["AAPL", "MSFT", "GOOG"], as_of="2025-06-30")
+print(sample[["company", "raised_prices", "explanation"]])
+for citation in sample.evidence.iloc[0]:
+    print(citation["published"], citation["url"], citation["quote"])
+print(sample.attrs["usage"])
+```
+
+Preview uses the same Haiku request and citation checks as a filing run. It
+leaves the graph unchanged, so edit your question and try again. Each preview
+can incur charges. Usage includes the reader's reported cost and excludes search.
+
+- Use `db=path` on the feature to choose a research file. Otherwise Stated uses
+  `STATED_DB`, an existing local `research.sqlite`, then `~/Stated/research.sqlite`.
+  A missing file starts from the published catalog. Existing files stay at their
+  installed version until you run [pull](base-layer.md#keep-it-current).
+- Pass `tickers=` or `ciks=`. Tickers select issuers by the latest visible filing
+  with ticker labels at the cutoff (default today in UTC). An ambiguous or missing
+  symbol stops the preview before calling Haiku. Use SEC CIKs for stable identities.
+- Choose `bool`, `float`, `int` (nonnegative counts), `datetime.date` or `str`
+  with `categories=`. Numeric features accept `min`, `max` and `units`.
+  Unknowns stay missing. The newest 10-K or 10-Q supplies the evidence.
+  Set `forms=("10-K",)` to restrict the search to annual reports.
+
+The lower-level examples below build on the same `research.sqlite` database.
 
 ## Published features
 
