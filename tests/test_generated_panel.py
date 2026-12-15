@@ -217,6 +217,8 @@ class CalibrationTests(unittest.TestCase):
         recipe = dict(plan=dict(instructions="Read."))
         data, _ = calibrate.read(root, root / "out", "value", recipe, rows, EmptyReader(), 1)
         self.assertEqual([(r["cik"], r["cutoff"]) for r in data], [(r["cik"], r["cutoff"]) for r in rows])
+        reordered_keys = [dict(reversed(list(r.items()))) for r in rows]
+        self.assertEqual(calibrate.read(root, root / "out", "value", recipe, reordered_keys, None, 1)[0], data)
         with self.assertRaisesRegex(ValueError, "different pilot inputs"):
             calibrate.read(root, root / "out", "value", recipe, rows[::-1], None, 1)
 
@@ -225,3 +227,36 @@ class CalibrationTests(unittest.TestCase):
         stats, _, _ = calibrate.pilot(None, None, None, dict(plan=plan), [], None, 1)
         self.assertIsNone(stats["projected_reading_usd_10000"])
         self.assertEqual(stats["sampled"], 0)
+
+
+with patch.dict(sys.modules, calibrate=calibrate,
+                score=calibrate.score, trial=trial):
+    sys.modules["assess"] = load("assess")
+    holdout = load("holdout")
+
+
+class HoldoutTests(unittest.TestCase):
+    def test_measurement_sample_excludes_pilot_and_is_independent_of_rules_and_labels(self):
+        rows = [dict(cik=str(i // 2), filing=str(i), ranges=[]) for i in range(1000)]
+        cases = [dict(filing=str(i)) for i in (0, 99, 102, 891)]
+        pool, measured, refs, subset = holdout.cohorts(rows, cases)
+        self.assertEqual(len(pool), 900)
+        self.assertEqual(len(measured), 512)
+        self.assertEqual(refs, cases[2:])
+        self.assertEqual({p["filing"] for p in subset}, measured | {"102", "891"})
+        changed = [dict(r, ranges=[[1, 2]]) for r in rows]
+        self.assertEqual(holdout.cohorts(changed, [])[1], measured)
+
+    def test_charges_use_company_and_cutoff_and_include_retries(self):
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        reports = [dict(cik=cik, cutoff="2022-03-31", filing=cik, ranges=[[0, 5]]) for cik in "ab"]
+        for i in range(2):
+            part = folder / str(i)
+            part.mkdir()
+            (part / "ids.json").write_text(json.dumps(dict(subjects={"ab"[i]: "a-local-id"})))
+            entries = [dict(subject_id="a-local-id", date=day, calls=[dict(total_cost_usd=cost)])
+                       for day, cost in [("2021-03-31", 10), ("2022-03-31", i + 1), ("2022-03-31", 2)]]
+            (part / "readings.jsonl").write_text("".join(json.dumps(r) + "\n" for r in entries))
+        self.assertEqual(holdout.charges(folder, 2, reports), dict(calls=4, usd=7))
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            holdout.charges(folder, 1, reports)

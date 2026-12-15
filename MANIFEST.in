@@ -46,3 +46,5 @@ include docs/examples/inventory/review.csv
 include docs/examples/inventory/assess.py
 include docs/examples/inventory/experiment.md
 include docs/examples/inventory/calibrate.py
+include docs/examples/inventory/holdout.py
+include docs/examples/inventory/calibration.md
