@@ -29,7 +29,7 @@ def passage_limits(count: int, limit: int | None) -> list[int]:
     if not count:
         raise ValueError("a reading needs at least one search question")
     if limit is None:
-        return [max(10, PASSAGES // count)] * count
+        limit = PASSAGES
     if type(limit) is not int or not 1 <= limit <= PASSAGES:
         raise ValueError(f"passage_limit must be an integer from 1 to {PASSAGES}")
     if limit < count:
@@ -62,36 +62,17 @@ def selected(db, source_id: str, ranges, limit: int | None) -> list[tuple[int, i
     return passages
 
 
-def excerpt(db, source_id: str, queries, limit: int | None = None) -> list[tuple[int, int, str]]:
-    """Search one document and return distinct (start, end, text) passages in document order.
-
-    By default each question gets an equal share of 30 passages, at least ten. An explicit limit
-    splits a fixed total across questions, with any remainder going to the first questions.
-    """
+def excerpt(db, doc, queries, *, search, limit=None) -> list[tuple[int, int, str]]:
+    """Search at the cutoff, dividing the passage allowance before deduplicating source ranges."""
     queries = [queries] if isinstance(queries, str) else list(queries)
-    limits = passage_limits(len(queries), limit)
-    return sorted({passage for query, share in zip(queries, limits, strict=True)
-                   for passage in _search(db, source_id, query, share)})
-
-
-def _search(db, source_id: str, query: str, limit: int):
-    held, elsewhere = db.text_held([source_id])
-    if held and db.count_passages(held)[0] <= limit:
-        text = db.read_source_text(held[0]).encode("utf-8")
-        passages = [(p.start_byte, p.end_byte, text[p.start_byte:p.end_byte].decode("utf-8"))
-                    for p in db.read_passages(held[0], limit=limit)]
-    elif held:
-        from .embedding import embedder_from_environment
-        from .retrieval import candidates
-        found, _ = candidates(db, query, source_ids=held, embedder=embedder_from_environment(), limit=limit)
-        passages = [(p.start_byte, p.end_byte, p.text) for p in found]
-    else:
-        from .hosted import search, service_address
-        address = service_address()
-        if address is None:
-            raise ValueError(f"the text of {source_id} is with a service, and reading from one is turned off")
-        passages = [p[1:] for p in search(address, query, as_of=db.as_of, filings=tuple(elsewhere), limit=limit)[0]]
-    return passages[:limit]
+    passages = set()
+    for query, share in zip(queries, passage_limits(len(queries), limit), strict=True):
+        ranges = search.ranges(db, doc, query, limit=share)
+        if not isinstance(ranges, (list, tuple)):
+            raise ValueError("filing search must return a list of byte ranges")
+        if ranges:
+            passages.update(selected(db, doc.id, ranges, share))
+    return sorted(passages)
 
 
 def locate(passages, quote: str) -> dict:

@@ -1,5 +1,7 @@
 # Oil and gas producers, 2025–2026
 
+> Historical experiment. Run the commands below from the [study checkout](https://github.com/Implied-Capital/Stated/tree/15a94049a0426839858fda22450698c5b5f1be6c) to use the original readers. Current runs use [filing search](../../cli.md#read-one-filing) by default.
+
 This example uses Stated to measure three things about 18 US oil and gas producers, every week from January 2025 to December 2026:
 
 - how far each company's production guidance for the year has moved from the first figure it gave,

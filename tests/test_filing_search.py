@@ -74,6 +74,7 @@ class FilingSearchTests(unittest.TestCase):
         parts = [SourceSegment("f", i, i + 1, "a") for i in range(45)]
         indices = [*range(8), *range(30, 40)]
         self.assertEqual(_ranges(parts, indices, [1] * len(indices)), [(0, 8), (30, 38)])
+        self.assertEqual(_ranges(parts, indices, [1] * len(indices), budget=3), [(0, 3)])
         for bad in (0, -1, True, 1.5):
             with self.assertRaisesRegex(ValueError, "max_total_passages"):
                 extract_segments((), (), count_tokens=len, max_total_passages=bad)

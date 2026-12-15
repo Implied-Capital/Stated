@@ -1,5 +1,7 @@
 # How relative shareholder return enters executive pay
 
+> Historical experiment. Run the commands below from the [study checkout](https://github.com/Implied-Capital/Stated/tree/15a94049a0426839858fda22450698c5b5f1be6c) to use the original readers. Current runs use [filing search](../../cli.md#read-one-filing) by default.
+
 Does a company's relative total shareholder return earn part of an equity
 award or adjust what the executive earned on other metrics? A proxy can
 mention the same measure in a performance comparison, an old grant's

@@ -30,7 +30,7 @@ class Answers:
 
 
 class SingleReadingTests(unittest.TestCase):
-    """A run with reading="single" asks one request per feature and writes the answer itself, quotes checked."""
+    """The default filing run asks one request per feature and writes the answer itself, quotes checked."""
 
     def setUp(self):
         directory = TemporaryDirectory()
@@ -56,7 +56,7 @@ class SingleReadingTests(unittest.TestCase):
 
     def run_single(self, harness, features=("business_mix",), end="2024-03-31"):
         seen = []
-        run_features(self.path, list(features), [self.company], harness=harness, end=end, reading="single",
+        run_features(self.path, list(features), [self.company], harness=harness, end=end,
                      forms=("10-K",), on_result=seen.append)
         return [r for r in seen if r.session]
 
@@ -196,7 +196,7 @@ class SingleReadingTests(unittest.TestCase):
         with RecordStore(self.path) as db:
             other = db.create("Entity", text="Newco", author_id="setup").id
         harness, seen = Answers(), []
-        run_features(self.path, ["business_mix"], [other], harness=harness, end="2024-06-30", reading="single",
+        run_features(self.path, ["business_mix"], [other], harness=harness, end="2024-06-30",
                      forms=("10-K",), on_result=seen.append)
         self.assertEqual(([r.done for r in seen], harness.prompts), ([True, True], []))
         with RecordStore(self.path, as_of="2024-06-30", read_only=True) as db:
@@ -239,22 +239,21 @@ class SingleReadingTests(unittest.TestCase):
             {"member": "power generation", "value": 0.6, "quote": "power generation was 60% of revenue"},
             {"member": "retail electricity", "value": 0.4, "quote": "retail electricity was 40% of revenue"}]})
         seen = []
-        run_features(self.path, ["business_mix"], [self.company], harness=harness, end="2024-03-31", reading="single",
+        run_features(self.path, ["business_mix"], [self.company], harness=harness, end="2024-03-31",
                      forms=("10-K",), questions=("Revenue by business line", "What the company sells"), on_result=seen.append)
         self.assertTrue(seen[-1].done, seen[-1].detail)
         with self.assertRaisesRegex(ValueError, "questions choose a single reading"):
-            run_features(self.path, ["business_mix"], [self.company], harness=harness, questions=("Revenue",))
+            run_features(self.path, ["business_mix"], [self.company], harness=harness, reading="session", questions=("Revenue",))
 
     def test_cli_limits_the_excerpt_and_rejects_a_citation_outside_it(self):
         from stated.cli import main
-        self.document("Updated employment", "\n\n".join(
-            f"Factory {i}. " + "The company employed 4,870 people. " * 40 for i in range(12)), "2024-03-01")
+        self.document("Updated employment", ("The company employed 4,870 people. " * 75), "2024-03-01")
         output = io.StringIO()
-        with mock.patch("stated.harness.install_skills"), mock.patch("stated.harness.ClaudeCode.answer") as answer, \
+        with mock.patch("stated.harness.install_skills"), mock.patch("stated.harness.ClaudeCode.answer_filing") as answer, \
                 contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
             answer.side_effect = [json.dumps({"value": 4870, "text": "Employment.", "passages": [i]}) for i in (3, 1)]
             self.assertEqual(main(["--db", str(self.path), "run-features", "employees", "--subject", self.company,
-                                   "--reading", "single", "--to", "2024-03-31", "--ask", "employed",
+                                   "--to", "2024-03-31", "--ask", "employed",
                                    "--passages", "2"]), 0)
         self.assertEqual(json.loads(output.getvalue())["remaining"], 0)
         self.assertEqual(answer.call_count, 2)
@@ -266,32 +265,23 @@ class SingleReadingTests(unittest.TestCase):
 
     def test_multiple_questions_share_a_fixed_budget_before_deduplication(self):
         from stated.single_reading import excerpt
-        db = mock.Mock(as_of="2024-03-31")
-        db.text_held.return_value = ([], ["doc"])
-
-        def search(address, query, **kwargs):
-            # One overlapping hit and an extra result beyond each request.
-            hits = (8, 4, 2, 10) if query == "a" else (4, 6, 12)
-            return [("doc", i, i + 1, str(i)) for i in hits], (), "keywords"
-
-        with mock.patch("stated.hosted.service_address", return_value="service"), \
-                mock.patch("stated.hosted.search", side_effect=search) as searches:
-            found = excerpt(db, "doc", ["a", "b"], limit=5)
-            self.assertEqual([start for start, _, _ in found], [2, 4, 6, 8])
-            self.assertEqual([c.kwargs["limit"] for c in searches.call_args_list], [3, 2])
-            searches.reset_mock()
-            excerpt(db, "doc", ["a", "b", "c", "d"])
-            self.assertEqual([c.kwargs["limit"] for c in searches.call_args_list], [10] * 4)
+        search = mock.Mock()
+        search.ranges.side_effect = [[(2, 3), (4, 5), (8, 9)], [(4, 5), (7, 8)]]
+        with RecordStore(self.path, as_of="2024-03-31") as db:
+            doc = db.sources_about(self.company, limit=1).records[0]
+            found = excerpt(db, doc, ["a", "b"], limit=5, search=search)
+            self.assertEqual([start for start, _, _ in found], [2, 4, 7, 8])
+            self.assertEqual([c.kwargs["limit"] for c in search.ranges.call_args_list], [3, 2])
 
     def test_invalid_passage_limits_fail_before_even_a_no_document_write(self):
         for limit in (0, True, -1, 1.5, "8", 31):
             with self.assertRaisesRegex(ValueError, "passage_limit"):
-                run_features(self.path, ["employees"], [self.company], harness=Answers(), reading="single",
+                run_features(self.path, ["employees"], [self.company], harness=Answers(),
                              forms=["DEF 14A"], passage_limit=limit)
         with self.assertRaisesRegex(ValueError, "single reading"):
-            run_features(self.path, ["employees"], [self.company], harness=Answers(), passage_limit=8)
+            run_features(self.path, ["employees"], [self.company], harness=Answers(), reading="session", passage_limit=8)
         with self.assertRaisesRegex(ValueError, "one passage per question"):
-            run_features(self.path, ["employees"], [self.company], harness=Answers(), reading="single",
+            run_features(self.path, ["employees"], [self.company], harness=Answers(),
                          forms=["DEF 14A"], questions=["employees", "headcount"], passage_limit=1)
         with RecordStore(self.path) as db:
             self.assertFalse(db.feature_values("employees").values)
@@ -304,7 +294,7 @@ class SingleReadingTests(unittest.TestCase):
         end = body.encode().index(b" More")
         harness = Answers({"value": 5100, "text": "At year end.", "passages": [1]})
         with mock.patch("stated.single_reading.excerpt", side_effect=AssertionError):
-            run = run_features(self.path, ["employees"], [self.company], reading="single", harness=harness,
+            run = run_features(self.path, ["employees"], [self.company], harness=harness,
                                end="2024-03-31", passage_ranges={source: [(start, end)], later: [(0, 23)]})
         self.assertEqual((run.remaining, run.usage["calls"]), (0, 1))
         prompt, = harness.prompts
@@ -320,7 +310,7 @@ class SingleReadingTests(unittest.TestCase):
         source = self.document("Latest report", "Sales grew. Staff exceeded 5,000.", "2024-03-01")
         harness = Answers({"value": 5000, "text": "Unseen claim.", "passages": [2]},
                           {"value": None, "text": "No count here.", "passages": []})
-        run = run_features(self.path, ["employees"], [self.company], reading="single", harness=harness,
+        run = run_features(self.path, ["employees"], [self.company], harness=harness,
                            end="2024-03-31", passage_ranges={source: [(0, 11)]})
         self.assertEqual((run.remaining, run.usage["calls"]), (0, 2))
         self.assertIn("outside the excerpt", harness.prompts[1])
@@ -331,11 +321,11 @@ class SingleReadingTests(unittest.TestCase):
         for spans in (None, [], [None], [(0, 1)], [(2, 4)], [(4, 4)], [(4, 9000)], [(4, 2050)],
                       [(0, True)], [(3, 6), (0, 2)], [(0, 2), (4, 6), (6, 8)]):
             with self.subTest(spans=spans):
-                run = run_features(self.path, ["employees"], [self.company], reading="single", harness=Answers(),
+                run = run_features(self.path, ["employees"], [self.company], harness=Answers(),
                                    end="2024-03-31", passage_ranges={} if spans is None else {source: spans},
                                    passage_limit=2)
                 self.assertEqual((run.remaining, run.usage["calls"]), (1, 0))
-        for reading, questions in (("session", []), ("pair", []), ("single", ["employment"])):
+        for reading, questions in (("session", []), ("pair", []), ("filing", ["employment"])):
             with self.assertRaisesRegex(ValueError, "passage_ranges"):
                 run_features(self.path, ["employees"], [self.company], reading=reading, harness=Answers(),
                              end="2024-03-31", passage_ranges={}, questions=questions)
@@ -422,7 +412,7 @@ class SingleReadingTests(unittest.TestCase):
         harness = Answers({"value": 4870, "passages": [2, 1, 2], "period": "FY2023",
                            "text": "Headcount at fiscal year end.", "expires": "2025-06-01"})
         result = run_features(self.path, ["employees"], [self.company], harness=harness, end="2024-03-31",
-                              reading="single", redactions={self.company: []})
+                              redactions={self.company: []})
         self.assertEqual(result.remaining, 0, result.sessions)
         self.assertIn("[Passage 2]", harness.prompts[0])
         self.assertNotIn("Vistra", harness.prompts[0])
@@ -480,7 +470,7 @@ class SingleReadingTests(unittest.TestCase):
         updated = self.document("Correction", REPORT + " Corrected.", "2024-04-12T01:00:00Z")
         self.run_single(Answers(answer), features=("employees",), end="2024-06-30")
         run_features(self.path, ["employees"], [self.company], harness=Answers(answer | {"period": "FY2024"}),
-                     end="2024-09-30", reading="single", skip_unchanged=False)
+                     end="2024-09-30", skip_unchanged=False)
         with RecordStore(self.path) as db:
             first, second, third = sorted(db.feature_values("employees").values, key=lambda v: v["date"])
             self.assertEqual((second["updates"], third["updates"]), (first["id"], second["id"]))
@@ -501,7 +491,7 @@ class SingleReadingTests(unittest.TestCase):
     def test_two_features_share_one_date_but_make_separate_calls(self):
         harness = Answers({"members": []}, {"value": 4870, "quote": "The company employed 4,870 people at year end."})
         result = run_features(self.path, ["business_mix", "employees"], [self.company], harness=harness,
-                              end="2024-03-31", reading="single")
+                              end="2024-03-31")
         self.assertEqual((result.remaining, len(result.sessions), result.usage["calls"]), (0, 1, 2))
 
     def test_document_window_excludes_the_day_exactly_n_calendar_months_ago(self):
@@ -519,7 +509,7 @@ class SingleReadingTests(unittest.TestCase):
         self.document("New report", "We employed 5,012 people.", "2025-02-25")
         harness = Answers({"value": 4870, "text": "Headcount.", "passages": [1], "expires": "2030-01-01"},
                           {"value": 5012, "text": "New headcount.", "passages": [1]})
-        result = run_features(self.path, ["employees"], [self.company], reading="single", forms="10-K",
+        result = run_features(self.path, ["employees"], [self.company], forms="10-K",
                               end="2025-03-31", harness=harness, max_age_months=6)
         self.assertEqual((result.remaining, result.usage["calls"]), (0, 2))
         self.assertIn("Stated calculates the expiry", harness.prompts[0])
@@ -540,7 +530,7 @@ class SingleReadingTests(unittest.TestCase):
         self.run_single(Answers({"value": 4870, "quote": "The company employed 4,870 people at year end."}),
                         features=("employees",))
         with mock.patch("stated.single_reading.excerpt", side_effect=AssertionError):
-            run = run_features(self.path, ["employees"], [self.company], reading="single", harness=Answers(),
+            run = run_features(self.path, ["employees"], [self.company], harness=Answers(),
                                max_age_months=3, end="2024-09-30")
         self.assertEqual((run.remaining, run.usage["calls"]), (0, 0))
         with RecordStore(self.path) as db:
@@ -550,7 +540,7 @@ class SingleReadingTests(unittest.TestCase):
     def test_an_expired_set_retires_its_members_without_a_request(self):
         harness = Answers({"members": [{"member": "power generation", "value": 0.6,
                                         "quote": "power generation was 60% of revenue"}]})
-        run = run_features(self.path, ["business_mix"], [self.company], harness=harness, reading="single",
+        run = run_features(self.path, ["business_mix"], [self.company], harness=harness,
                            max_age_months=3, end="2024-09-30")
         self.assertEqual((run.remaining, run.usage["calls"]), (0, 1))
         self.assertEqual(self.mix("2024-03-31")[0], {"power generation": 0.6})
@@ -560,17 +550,17 @@ class SingleReadingTests(unittest.TestCase):
         for months in (0, False, -1, 1.5, "15"):
             with self.assertRaisesRegex(ValueError, "positive integer"):
                 run_features(self.path, ["employees"], [self.company], harness=Answers(),
-                             reading="single", max_age_months=months)
+                             max_age_months=months)
         with self.assertRaisesRegex(ValueError, "single reading"):
-            run_features(self.path, ["employees"], [self.company], harness=Answers(), max_age_months=15)
+            run_features(self.path, ["employees"], [self.company], harness=Answers(), reading="session", max_age_months=15)
 
     def test_cli_skips_an_already_expired_document_on_the_first_date(self):
         from stated.cli import main
         output = io.StringIO()
-        with mock.patch("stated.harness.install_skills"), mock.patch("stated.harness.ClaudeCode.answer") as answer, \
+        with mock.patch("stated.harness.install_skills"), mock.patch("stated.harness.ClaudeCode.answer_filing") as answer, \
                 contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(main(["--db", str(self.path), "run-features", "employees", "--subject", self.company,
-                                   "--reading", "single", "--to", "2024-03-31", "--max-age-months", "1"]), 0)
+                                   "--to", "2024-03-31", "--max-age-months", "1"]), 0)
         answer.assert_not_called()
         self.assertEqual(json.loads(output.getvalue())["remaining"], 0)
         with RecordStore(self.path) as db:
@@ -580,14 +570,14 @@ class SingleReadingTests(unittest.TestCase):
 
     def test_no_matching_document_uses_no_model(self):
         result = run_features(self.path, ["employees"], [self.company], harness=Answers(), forms=["DEF 14A"],
-                              end="2024-03-31", reading="single")
+                              end="2024-03-31")
         self.assertEqual((result.remaining, result.usage["calls"], result.usage["input_tokens"]), (0, 0, 0))
 
     def test_a_harness_that_cannot_answer_without_tools_is_refused(self):
         class Sessions:
             name = "sessions-only"
         with self.assertRaisesRegex(ValueError, "single reading needs a harness"):
-            run_features(self.path, ["business_mix"], [self.company], harness=Sessions(), reading="single")
+            run_features(self.path, ["business_mix"], [self.company], harness=Sessions())
 
     def test_blind_reread_redacts_aliases_and_restores_utf8_citations(self):
         source = "Résumé. VÍS booked €42. Vistra  Corp employed 4,870 people at year end."
@@ -595,7 +585,7 @@ class SingleReadingTests(unittest.TestCase):
         harness = Answers({"value": 4870, "quote": "Vistra Corp leaked from the first reply"},
                           {"value": 4870, "quote": "[issuer] booked €42. [issuer] employed 4,870 people"})
         result = run_features(self.path, ["employees"], [self.company], harness=harness,
-                              end="2024-03-31", reading="single", redactions={self.company: ["vís"]})
+                              end="2024-03-31", redactions={self.company: ["vís"]})
         self.assertEqual(result.remaining, 0)
         self.assertEqual(len(harness.prompts), 2)
         for prompt in harness.prompts:
@@ -621,9 +611,9 @@ class SingleReadingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ambiguous"):
             duplicate.restore({"value": 1, "quote": "[issuer] sales rose."})
         with self.assertRaisesRegex(ValueError, "every subject"):
-            run_features(self.path, ["employees"], [self.company], harness=Answers(), reading="single", redactions={})
+            run_features(self.path, ["employees"], [self.company], harness=Answers(), redactions={})
         with self.assertRaisesRegex(ValueError, "tools off"):
-            run_features(self.path, ["employees"], [self.company], harness=Answers(), redactions={self.company: []})
+            run_features(self.path, ["employees"], [self.company], harness=Answers(), reading="session", redactions={self.company: []})
 
     def test_filing_failure_stays_pending_then_resumes_at_the_same_cutoff(self):
         later = self.document("Another", LATER, "2024-05-01")
@@ -632,7 +622,7 @@ class SingleReadingTests(unittest.TestCase):
         search = mock.Mock()
         visits = []
 
-        def spans(db, doc, question):
+        def spans(db, doc, question, *, limit):
             visits.append((db.as_of, doc.id, question))
             if len(visits) == 2:
                 raise RuntimeError("provider unavailable")
@@ -641,7 +631,7 @@ class SingleReadingTests(unittest.TestCase):
         search.ranges.side_effect = spans
 
         def run():
-            return run_features(self.path, ["employees"], [self.company], reading="filing",
+            return run_features(self.path, ["employees"], [self.company],
                                 filing_search=search, harness=harness, questions=["Headcount?"],
                                 max_age_months=3, end="2024-06-30")
 
@@ -666,7 +656,7 @@ class SingleReadingTests(unittest.TestCase):
         harness, search = Answers(), mock.Mock()
         search.ranges.side_effect = [[(0, 1000000)], None, []]
         for remaining in (1, 1, 0):
-            run = run_features(self.path, ["employees"], [self.company], reading="filing",
+            run = run_features(self.path, ["employees"], [self.company],
                                filing_search=search, harness=harness, end="2024-03-31")
             self.assertEqual(run.remaining, remaining)
             self.assertEqual(run.usage["calls"], 0)
@@ -677,13 +667,19 @@ class SingleReadingTests(unittest.TestCase):
             self.assertIn("No relevant passage", entry["text"])
 
     def test_filing_rejects_incompatible_options_before_search(self):
-        for options in (dict(questions=["a", "b"]), dict(passage_limit=2), dict(passage_ranges={}),
-                        dict(redactions={self.company: []}), dict(reading="single")):
+        for options in (dict(passage_ranges={}), dict(reading="session"), dict(reading="single")):
             with self.subTest(options=options), self.assertRaises(ValueError):
-                run_features(self.path, ["employees"], [self.company], harness=Answers(), filing_search=mock.Mock(),
-                             **(dict(reading="filing") | options))
-        with self.assertRaisesRegex(ValueError, "single value"):
-            run_features(self.path, ["business_mix"], [self.company], harness=Answers(), reading="filing")
+                run_features(self.path, ["employees"], [self.company], harness=Answers(),
+                             filing_search=mock.Mock(), **options)
+
+    def test_empty_retrieval_cannot_retire_a_set(self):
+        search = mock.Mock()
+        search.ranges.return_value = []
+        result = run_features(self.path, ["business_mix"], [self.company], harness=Answers(),
+                              filing_search=search, end="2024-03-31")
+        self.assertEqual(result.remaining, 1)
+        self.assertEqual(result.usage["calls"], 0)
+        self.assertIn("no passage", result.sessions[0].detail)
 
     def test_filing_cli_fails_on_a_provider_error_and_leaves_work_pending(self):
         from stated.cli import main
@@ -691,7 +687,7 @@ class SingleReadingTests(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()) as stdout, contextlib.redirect_stderr(io.StringIO()):
             search.return_value.ranges.side_effect = RuntimeError("provider unavailable")
             code = main(["--db", str(self.path), "run-features", "employees", "--subject", self.company,
-                         "--reading", "filing", "--to", "2024-03-31"])
+                         "--to", "2024-03-31"])
         self.assertEqual(code, 1)
         summary = json.loads(stdout.getvalue())
         self.assertEqual(summary["remaining"], 1)
@@ -707,7 +703,7 @@ class SingleReadingTests(unittest.TestCase):
                 mock.patch("stated.harness.install_skills") as install, \
                 contextlib.redirect_stdout(io.StringIO()) as stdout, contextlib.redirect_stderr(io.StringIO()):
             code = main(["--db", str(self.path), "run-features", "employees", "--subject", self.company,
-                         "--reading", "filing", "--to", "2024-03-31", "--ask", "Year-end employees?"])
+                         "--to", "2024-03-31", "--ask", "Year-end employees?"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(stdout.getvalue())["remaining"], 0)
         install.assert_not_called()

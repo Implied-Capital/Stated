@@ -171,7 +171,7 @@ def run(directory, harness, workers=16, key=KEY):
     ids = json.loads((directory / "ids.json").read_text(encoding="utf-8"))
     with (directory / "readings.jsonl").open("a", encoding="utf-8") as log:
         result = run_features(directory / "trial.sqlite", key, ids["subjects"].values(), harness=harness, workers=workers,
-                              end="2025-12-31", forms=["10-K", "10-Q"], reading="single", passage_ranges=ids["ranges"],
+                              end="2025-12-31", forms=["10-K", "10-Q"], passage_ranges=ids["ranges"],
                               max_age_months=3, session_minutes=3, author_id="benchmark/claude-haiku-5-5",
                               on_result=lambda r: print(json.dumps(asdict(r)), file=log, flush=True))
     with (directory / "summary.jsonl").open("a", encoding="utf-8") as log:

@@ -36,7 +36,7 @@ _QUICK_HELP = {
     "define-feature": "Describe a measurement and its value type.",
     "schedule-feature": "Choose dates for a feature.",
     "pending": "Preview the work for selected subjects.",
-    "run-features": "Read documents at each cutoff. Try --reading filing for a single value.",
+    "run-features": "Search the latest filing at each cutoff and record cited values.",
     "derive-features": "Calculate features defined by formulas.",
     "feature-table": "Export dated values and their availability times to CSV.",
     "values": "Inspect readings and the passages behind them.",
@@ -203,9 +203,8 @@ def _parser(*, full=False):
     todo.add_argument("--to", dest="end", metavar="DATE", help="Default: the cutoff, or today.")
     todo.add_argument("--limit", type=int, default=1000)
     runner = command("run-features", "run_features",
-                     "Run the pending dates of features: at each subject's date, a fresh agent session at that cutoff, "
-                     "the web off, for every feature due, writing values or confirming the latest; features with no "
-                     "new document about the subject are confirmed without one. Each subject's dates in order.")
+                     "Read the latest matching filing at each cutoff using Haiku 5.5. "
+                     "Each subject runs in date order. Unchanged evidence can be confirmed without a call.")
     runner.add_argument("features", nargs="+", metavar="FEATURE")
     runner.add_argument("--every-date", dest="skip_unchanged", action="store_false",
                         help="Run a session even when no new document about the subject has been published.")
@@ -224,20 +223,18 @@ def _parser(*, full=False):
     runner.add_argument("--session-minutes", type=float, default=20, help="Each session is stopped after this long.")
     runner.add_argument("--author", dest="author_id", help="author_id for what the sessions write "
                                                            "(default: feature-run/HARNESS).")
-    runner.add_argument("--reading", default="session", choices=["session", "single", "pair", "filing"],
-                        help="session (default): a session that reads with the stated commands. single: one "
-                             "request without tools on the newest counted document. pair: compare the two "
-                             "newest in one request, with citations to both for a non-null value. "
-                             "filing: search the newest document with hybrid retrieval and read a scalar "
-                             "with Haiku 5.5. Sends the query and candidate text to OpenRouter.")
+    runner.add_argument("--reading", choices=["filing", "pair", "session"],
+                        help="Filing is the default. For long filings the question and selected passages go to "
+                             "OpenRouter for ranking. Use pair to compare the two newest filings or "
+                             "session for a full agent session (automatic with --harness codex).")
     runner.add_argument("--max-age-months", type=int, metavar="N",
-                        help="With single or filing, count only documents published in the trailing N calendar "
+                        help="With filing, count only documents published in the trailing N calendar "
                              "months. Stated calculates expiry and skips the model for older evidence.")
     runner.add_argument("--passages", dest="passage_limit", type=int, metavar="N",
-                        help="With single or pair, give the model at most N passages per feature, split "
+                        help="With filing or pair, give the model at most N passages per feature, split "
                              "across documents and questions. Up to 30, at least one per question per document.")
     runner.add_argument("--ask", dest="questions", action="append", default=[], metavar="QUESTION",
-                        help="With single, pair or filing, search each document for this question. Repeat for more except with filing. "
+                        help="With filing or pair, search each document for this question. Repeat for more. "
                              "The passages found make the excerpt. Default: the start of the instructions.")
     runner.add_argument("--harness", default="claude-code", choices=["claude-code", "codex"])
     runner.add_argument("--model", help="With --harness codex: the model to pass to codex exec.")
@@ -406,14 +403,15 @@ def _run_features(path, options, cutoff):
             raise ValueError("--model and --effort apply to the codex harness")
         harness = (Codex(model=options["model"], reasoning_effort=options["reasoning_effort"])
                    if options["harness"] == "codex" else ClaudeCode())
-        if options["reading"] != "filing":
+        reading = options["reading"] or ("session" if options["harness"] == "codex" else "filing")
+        if reading == "session":
             install_skills(harness)
         report = lambda result: print(json.dumps(asdict(result)), file=sys.stderr, flush=True)
         result = run_features(path, options["features"], subjects, harness=harness, workers=options["workers"],
                               start=options["start"], end=options["end"], author_id=options["author_id"],
                               max_sessions=options["max_sessions"], session_minutes=options["session_minutes"],
                               skip_unchanged=options["skip_unchanged"], forms=options["forms"],
-                              items=options["items"], on_result=report, reading=options["reading"],
+                              items=options["items"], on_result=report, reading=reading,
                               questions=options["questions"], max_age_months=options["max_age_months"],
                               passage_limit=options["passage_limit"])
     except (OSError, ValueError, KeyError, sqlite3.Error) as error:
@@ -428,7 +426,7 @@ def _run_features(path, options, cutoff):
                       "failed": [asdict(s) for s in result.sessions if not s.done],
                       "derived": len([d for d in result.derived if d.id]),
                       "not_derived": [asdict(d) for d in result.derived if d.problem]}))
-    return int(options["reading"] == "filing" and any(not s.done for s in result.sessions))
+    return int(reading != "session" and any(not s.done for s in result.sessions))
 
 
 def _add_document_context(db, source, author_id):

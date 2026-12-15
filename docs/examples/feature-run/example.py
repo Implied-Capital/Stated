@@ -57,7 +57,7 @@ def replay(folder, limit=None):
         if db.layers()[0].name != "frozen-example":
             raise ValueError("Use a separate folder for the frozen replay.")
     subjects = (folder / "subjects.txt").read_text(encoding="utf-8").splitlines()
-    result = run_features(path, ["employees"], subjects, harness=Replay(), reading="single",
+    result = run_features(path, ["employees"], subjects, harness=Replay(),
                           end=END, forms=["annual"], max_sessions=limit)
     for session in result.sessions:
         if not session.done:

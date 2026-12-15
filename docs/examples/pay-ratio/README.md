@@ -1,5 +1,7 @@
 # Check single readings against 300 proxy statements
 
+> Historical experiment. Run the commands below from the [study checkout](https://github.com/Implied-Capital/Stated/tree/15a94049a0426839858fda22450698c5b5f1be6c) to use the original readers. Current runs use [filing search](../../cli.md#read-one-filing) by default.
+
 The question asks for the primary reported multiple of CEO pay to median
 employee pay. The [script](benchmark.py) checks the [first sample](cases.csv)
 or a [second sample](holdout.csv) of different issuers. It measures exact

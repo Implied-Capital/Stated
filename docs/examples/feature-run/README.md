@@ -41,13 +41,13 @@ work=$(mktemp -d)
 cd "$work"
 python "$example" live --prepare-only
 cd live
-stated --db research.sqlite run-features employees --subjects-file subjects.txt --to 2026-03-31 --form annual --reading single --max-sessions 1
-stated --db research.sqlite run-features employees --subjects-file subjects.txt --to 2026-03-31 --form annual --reading single
+stated --db research.sqlite run-features employees --subjects-file subjects.txt --to 2026-03-31 --form annual --max-sessions 1
+stated --db research.sqlite run-features employees --subjects-file subjects.txt --to 2026-03-31 --form annual
 stated --db research.sqlite values employees
 stated --db research.sqlite feature-table --from 2024-03-31 --to 2026-03-31 --out daily.csv
 ```
 
-For Codex, replace `--reading single` on both commands with `--harness codex`. That route uses full sessions with tools, so the number of model calls may be higher. If interrupted, rerun the second command. Check `remaining` and `failed` before using the export. Compare the values to the reports. A checked quote can still be interpreted incorrectly. The fixtures test scheduling and evidence handling. For a larger run and its limitations see the [18-producer oil and gas example](../oil-and-gas/).
+For Codex, add `--harness codex` to both commands. That route uses full sessions with tools, so the number of model calls may be higher. If interrupted, rerun the second command. Check `remaining` and `failed` before using the export. Compare the values to the reports. A checked quote can still be interpreted incorrectly. The fixtures test scheduling and evidence handling. For a larger run and its limitations see the [18-producer oil and gas example](../oil-and-gas/).
 
 ## Combine tables and reports
 

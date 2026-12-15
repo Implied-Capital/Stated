@@ -1,6 +1,6 @@
-"""A feature run: the sessions `pending` lists for some features and a list of subjects. One fresh agent
-session, opened at a date's cutoff, takes every feature due for a subject on that date, writing each one's
-value or confirming that its latest value still holds. A feature with no new document about the subject
+"""Run pending features at each subject's cutoffs. The default reader takes one feature at a time
+from the latest filing. Pair readings compare two filings. Full agent sessions share all features
+due for the subject on that date. A feature with no new document about the subject
 since it was last read is confirmed without a session: a document is about a subject when its Source is
 linked `about` the subject's Entity. A reading that says when it expires, the first date it would no longer
 hold with no new document, gets a session on that date instead, and each check made without one carries the
@@ -97,7 +97,7 @@ class FeatureRun:
                 "call_seconds": sum(call.seconds for call in calls), **totals}
 
 
-def _invoke(harness, calls, prompt, *, single=False, filing=False, **options):
+def _invoke(harness, calls, prompt, *, single=False, **options):
     """Keep the meter local to this attempt even when subjects share a harness."""
     usage = {}
     outcome = "failed"
@@ -105,9 +105,7 @@ def _invoke(harness, calls, prompt, *, single=False, filing=False, **options):
         options["usage"] = usage
     start = time.monotonic()
     try:
-        invoke = harness.answer if single else harness.run
-        if filing:
-            invoke = getattr(harness, "answer_filing", invoke)
+        invoke = getattr(harness, "answer_filing", harness.answer) if single else harness.run
         reply = invoke(prompt, **options)
         outcome = "ok"
         return reply
@@ -154,24 +152,23 @@ def derive_features(db_path: str | Path, subject_ids, *, author_id: str, start: 
 def run_features(db_path: str | Path, features, subject_ids, *, harness, workers: int = 1,
                  start: str | None = None, end: str | None = None, author_id: str | None = None,
                  max_sessions: int | None = None, session_minutes: float = 20, skip_unchanged: bool = True,
-                 forms=(), items=(), on_result=lambda result: None, reading: str = "session",
+                 forms=(), items=(), on_result=lambda result: None, reading: str = "filing",
                  questions=(), redactions=None, max_age_months: int | None = None,
                  passage_limit: int | None = None, filing_search=None,
                  passage_ranges: dict[str, list[tuple[int, int]]] | None = None) -> FeatureRun:
     """Run the pending dates of `features` over `subject_ids` from `start` to `end`, as pending_work reads
     them, with up to `workers` subjects at a time and at most `max_sessions` agent sessions. At each of a
     subject's dates, in order, a feature that has a value and no new document about the subject since it
-    was last read is confirmed without a session, unless `skip_unchanged` is False; the others share one
-    session. With `forms` or `items`, only a document whose `form` is one of the forms, or whose `items` (an
+    was last read is confirmed unless expired or `skip_unchanged` is False. With `forms` or `items`,
+    only a document whose `form` is one of the forms, or whose `items` (an
     8-K's) include one of the items, counts as new: a run of a feature that only such documents can change
     opens no session for the others, and a later session is not told of them as new. They are read from
     the documents' attributes, never from their text.
     A usage limit is waited out and the session tried again.
-    With `reading` "single", each feature due is read by one request with no tools, given an excerpt of the
-    subject's newest counted document, and Stated writes what it answers (single_reading.py). The excerpt is
-    what a search of the document for each of `questions` returns, or for the start of the instructions.
-    With `reading` "filing", search the newest document for one question per scalar feature with
-    FilingSearch. Supply `filing_search` to use custom providers. Claude Code uses its compact Haiku reader.
+    The default `reading="filing"` retrieves excerpts from the newest counted document and requests
+    one tool-free answer per feature. Claude Code uses Haiku 5.5. Stated checks citations and writes
+    the readings. Supply `filing_search` for custom retrieval providers. Use `reading="session"` for a
+    full agent session that searches and writes for itself.
     With `reading` "pair", a scalar reading compares the two newest counted documents in one request.
     With `passage_limit`, all questions share that many passages at most for each reading.
     For a single reading, `passage_ranges` supplies exact UTF-8 byte ranges per Source ID instead of
@@ -183,20 +180,17 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     if max_age_months is not None:
         if type(max_age_months) is not int or max_age_months < 1:
             raise ValueError("max_age_months must be a positive integer")
-        if reading not in ("single", "filing"):
+        if reading != "filing":
             raise ValueError("max_age_months requires a single reading of the newest matching document")
-    if redactions is not None and reading != "single":
+    if redactions is not None and reading != "filing":
         raise ValueError("redactions require a single reading with tools off")
-    if reading not in ("session", "single", "pair", "filing"):
-        raise ValueError("reading is session, single, pair or filing")
+    if reading not in ("filing", "pair", "session"):
+        raise ValueError("reading is filing, pair or session")
     questions = _names(questions, "questions")
-    if reading == "filing":
-        if len(questions) > 1 or passage_limit is not None:
-            raise ValueError("filing uses one search question and a fixed passage budget")
-    elif filing_search is not None:
-        raise ValueError("filing_search requires reading='filing'")
+    if filing_search is not None and (reading == "session" or passage_ranges is not None):
+        raise ValueError("filing_search requires a filing or pair without supplied passage ranges")
     if passage_ranges is not None:
-        if reading != "single" or questions:
+        if reading != "filing" or questions:
             raise ValueError("passage_ranges requires a single reading without search questions")
         if not isinstance(passage_ranges, dict):
             raise ValueError("passage_ranges must map Source IDs to byte ranges")
@@ -206,14 +200,12 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         if questions:
             raise ValueError("questions choose a single reading or pair's excerpts; a session searches for itself")
     else:
-        from .single_reading import PASSAGES, passage_limits
+        from .single_reading import passage_limits
         if not hasattr(harness, "answer"):
             raise ValueError(f"a single reading needs a harness that answers one request without tools; {harness.name} does not")
         if reading == "pair":
-            if passage_limit is None:
-                passage_limit = PASSAGES
             passage_limits(2 * (len(questions) or 1), passage_limit)
-        elif passage_limit is not None:
+        else:
             passage_limits(len(questions) or 1, passage_limit)
     if (forms or items) and not skip_unchanged:
         raise ValueError("forms and items choose the documents that count as new, so they need skip_unchanged")
@@ -237,13 +229,11 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         definitions = list({d.id: d for d in (db.read_feature(f) for f in features)}.values())
         if not definitions:
             raise ValueError("name one or more features")
-        if reading == "filing" and any(_is_set(d) for d in definitions):
-            raise ValueError("filing requires a single value per feature, not a set")
         if reading == "pair" and any(_is_set(d) for d in definitions):
             raise ValueError("a pair reading requires a single value per feature, not a set")
         names = _subjects(db, subject_ids)
         schedules = [_schedule(db, d, start, end) for d in definitions]
-    if reading == "filing" and filing_search is None:
+    if reading != "session" and filing_search is None and passage_ranges is None:
         from .filing_search import FilingSearch
         filing_search = FilingSearch.configured()
     first = min(begin for begin, _, _ in schedules)
@@ -390,25 +380,22 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                 queries = questions or single_reading.question(definition)
                 limits = single_reading.passage_limits(2, passage_limit) if pair else [passage_limit]
                 excerpts = []
-                supplied = passage_ranges
-                if filing_search is not None:
-                    ranges = filing_search.ranges(db, document, questions[0] if questions else queries)
-                    if not isinstance(ranges, (list, tuple)):
-                        raise ValueError("filing search must return a list of byte ranges")
-                    if not ranges:
-                        answer = single_reading.nothing(definition)
-                        answer["text"] = f"No relevant passage selected from {document.id}."
-                        notes.append(single_reading.write(db, definition, subject_id, (), answer, author))
-                        continue
-                    supplied = {document.id: ranges}
                 for doc, share in zip(documents, limits, strict=True):
-                    if supplied is not None:
-                        passages = single_reading.selected(db, doc.id, supplied.get(doc.id), share)
+                    if passage_ranges is not None:
+                        passages = single_reading.selected(db, doc.id, passage_ranges.get(doc.id), share)
                     else:
-                        passages = single_reading.excerpt(db, doc.id, queries, limit=share)
+                        passages = single_reading.excerpt(db, doc, queries, search=filing_search, limit=share)
                     if not passages:
-                        raise ValueError(f"no passage of {doc.id} could be read")
+                        # An empty search must never retire standing members or compare just one document.
+                        if pair or _is_set(definition):
+                            raise ValueError(f"no passage of {doc.id} could be read")
+                        answer = single_reading.nothing(definition)
+                        answer["text"] = f"No relevant passage selected from {doc.id}."
+                        notes.append(single_reading.write(db, definition, subject_id, (), answer, author))
+                        break
                     excerpts.append((doc, passages))
+                if not excerpts:
+                    continue
                 standing = {m["member"]: m["value"] for m in single_reading.members(db, definition.id, subject_id)} \
                     if single_reading._is_set(definition) else None
             blind = None
@@ -425,8 +412,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                 while True:
                     try:
                         with tempfile.TemporaryDirectory() as folder:
-                            reply = _invoke(harness, calls, prompt, single=True, filing=filing_search is not None,
-                                            cwd=folder, timeout=minutes * 60)
+                            reply = _invoke(harness, calls, prompt, single=True, cwd=folder, timeout=minutes * 60)
                         break
                     except UsageLimit as limit:
                         _sleep(limit.resets_at - time.time() + 30 if limit.resets_at and limit.resets_at > time.time()

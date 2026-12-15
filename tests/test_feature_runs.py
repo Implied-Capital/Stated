@@ -63,7 +63,7 @@ class FeatureRunTests(unittest.TestCase):
     def run_with(self, script, features=("runnable",), **options):
         harness = FakeHarness(self.path, script)
         seen = []
-        result = run_features(self.path, list(features), [self.a, self.b], harness=harness, end="2023-01-16",
+        result = run_features(self.path, list(features), [self.a, self.b], harness=harness, reading="session", end="2023-01-16",
                               on_result=seen.append, **{"skip_unchanged": False, **options})
         return harness, result, seen
 
@@ -89,7 +89,7 @@ class FeatureRunTests(unittest.TestCase):
 
         with mock.patch.object(feature_runs, "_session", stop), mock.patch.object(feature_runs, "derive_features",
                                                                                  return_value=()):
-            run = run_features(self.path, "runnable", subjects, harness=FakeHarness(self.path, {}), workers=3,
+            run = run_features(self.path, "runnable", subjects, harness=FakeHarness(self.path, {}), reading="session", workers=3,
                                end="2022-09-26", skip_unchanged=False)
         self.assertEqual(run.remaining, page.total)
         self.assertCountEqual([s.subject_id for s in run.sessions], subjects)
@@ -105,7 +105,7 @@ class FeatureRunTests(unittest.TestCase):
                                   links=[{"from_id": "v", "to_id": self.b, "relation": "about"}])
 
         harness = FakeHarness(self.path, {})
-        run = run_features(self.path, ["runnable", "stable"], [self.a, self.b], harness=harness,
+        run = run_features(self.path, ["runnable", "stable"], [self.a, self.b], harness=harness, reading="session",
                            workers=1, end="2023-01-02", on_result=finish_b)
         self.assertEqual(run.remaining, 0)
         self.assertEqual([(r.subject_id, r.keys) for r in run.sessions],
@@ -114,9 +114,9 @@ class FeatureRunTests(unittest.TestCase):
     def test_validate_the_last_subject_and_schedule_before_any_session(self):
         harness = FakeHarness(self.path, {})
         with self.assertRaises(KeyError):
-            run_features(self.path, "runnable", [self.a, "unknown"], harness=harness, end="2023-01-02")
+            run_features(self.path, "runnable", [self.a, "unknown"], harness=harness, reading="session", end="2023-01-02")
         with self.assertRaisesRegex(ValueError, "no schedule"):
-            run_features(self.path, ["runnable", "runnable_pct"], [self.a], harness=harness, end="2023-01-02")
+            run_features(self.path, ["runnable", "runnable_pct"], [self.a], harness=harness, reading="session", end="2023-01-02")
         self.assertEqual(harness.calls, [])
 
     def test_each_subject_runs_its_dates_in_order_at_their_cutoffs(self):
@@ -317,7 +317,7 @@ class FeatureRunTests(unittest.TestCase):
                                "expires": "2023-01-16"}}], links=[{"from_id": "v", "to_id": self.a, "relation": "about"}])
         # The check made without a session carries the expiry forward; the session confirms with none.
         harness = FakeHarness(self.path, {(self.a, "2023-01-16"): "confirm"})
-        result = run_features(self.path, ["runnable"], [self.a], harness=harness, end="2023-01-23")
+        result = run_features(self.path, ["runnable"], [self.a], harness=harness, reading="session", end="2023-01-23")
         self.assertEqual([(s, d) for s, d, *_ in harness.calls], [(self.a, "2023-01-16")])
         self.assertEqual([(s.date, s.session) for s in result.sessions],
                          [("2023-01-09", False), ("2023-01-16", True), ("2023-01-23", False)])
@@ -352,7 +352,7 @@ class FeatureRunTests(unittest.TestCase):
 
         harness.run = once
         with mock.patch.object(feature_runs, "_sleep") as sleep:
-            result = run_features(self.path, "runnable", [self.a], harness=harness, end="2023-01-02")
+            result = run_features(self.path, "runnable", [self.a], harness=harness, reading="session", end="2023-01-02")
         sleep.assert_called_once_with(feature_runs.RETRY_MINUTES * 60)
         self.assertEqual((len(harness.calls), result.sessions[0].done), (2, True))
         self.assertEqual([c.outcome for c in result.sessions[0].calls], ["limited", "ok"])
@@ -368,7 +368,7 @@ class FeatureRunTests(unittest.TestCase):
         output, errors = io.StringIO(), io.StringIO()
         with mock.patch("stated.harness.install_skills"), mock.patch("stated.harness.ClaudeCode.run", side_effect=respond), \
                 contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
-            self.assertEqual(main(["--db", str(self.path), "run-features", "runnable", "--subject", self.a,
+            self.assertEqual(main(["--db", str(self.path), "run-features", "runnable", "--reading", "session", "--subject", self.a,
                                    "--subject", self.b, "--to", "2023-01-02", "--workers", "2"]), 0)
         summary = json.loads(output.getvalue())
         self.assertGreater(summary["elapsed_seconds"], 0)
@@ -379,6 +379,15 @@ class FeatureRunTests(unittest.TestCase):
         calls = {row["subject_id"]: row["calls"][0] for row in map(json.loads, errors.getvalue().splitlines())}
         self.assertEqual((calls[self.a]["input_tokens"], calls[self.b]["input_tokens"]), (10, 20))
         self.assertAlmostEqual(usage["call_seconds"], sum(call["seconds"] for call in calls.values()))
+
+    def test_codex_selects_a_full_session(self):
+        with mock.patch("stated.harness.install_skills") as install, \
+                mock.patch("stated.harness.Codex.run", return_value="No value written.") as run, \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["--db", str(self.path), "run-features", "runnable", "--harness", "codex",
+                                   "--subject", self.a, "--to", "2023-01-02"]), 0)
+        install.assert_called_once()
+        run.assert_called_once()
 
     def test_runs_take_workers_and_limits_in_range(self):
         for options in ({"workers": 0}, {"workers": 33}, {"max_sessions": 0}):

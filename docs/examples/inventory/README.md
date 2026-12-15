@@ -32,6 +32,8 @@ after the cutoff day. The period end may be much earlier.
 
 ## Reproduce
 
+Use the [study checkout](https://github.com/Implied-Capital/Stated/tree/15a94049a0426839858fda22450698c5b5f1be6c) to reproduce the original prompt. Current runs use the shorter Haiku prompt even with supplied passages.
+
 Install Stated with the `published` extra. Preparation downloads about
 2.4 billion characters of text. Use a new folder. The two run commands
 invoke Claude Code with Haiku 5.5 and can incur charges. Resume interrupted

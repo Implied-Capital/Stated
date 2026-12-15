@@ -52,7 +52,7 @@ class TransitionTests(unittest.TestCase):
             reader.answers = iter(roles if single else ["component_to_modifier", None])
             for year in (2025, 2026):
                 run_features(folder / "trial.sqlite", key, subjects, harness=reader, end=f"{year}-06-30",
-                             reading="single" if single else "pair")
+                             reading="filing" if single else "pair")
                 report = study["score"](folder, [rows], single)
                 self.assertEqual(report["results"][0]["readings"], roles[:2] if single else ["component_to_modifier"])
                 self.assertEqual(report["exact_with_both_ranges"], 1)
