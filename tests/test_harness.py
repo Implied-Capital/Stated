@@ -36,6 +36,13 @@ class ClaudeCodeTests(unittest.TestCase):
                          ["-p", "Write the value.", "--output-format", "stream-json", "--verbose",
                           "--allowedTools", "Bash(stated:*)", "Read", "Write"])
 
+    def test_tool_free_reading_does_not_leave_a_resumable_session(self):
+        harness = ClaudeCode(self.executable({"type": "result", "result": "done"}))
+        self.assertEqual(harness.answer("Read.", cwd=self.directory), "done")
+        self.assertEqual(json.loads((self.directory / "argv.json").read_text()),
+                         ["-p", "Read.", "--output-format", "stream-json", "--verbose",
+                          "--tools", "", "--no-session-persistence"])
+
     def test_usage_is_only_the_final_counters_even_on_error(self):
         counts = {"input_tokens": 2, "cache_creation_input_tokens": 118, "cache_read_input_tokens": 314,
                   "output_tokens": 7}

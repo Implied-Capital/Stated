@@ -10,6 +10,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import time
 
 from stated.harness import ClaudeCode
@@ -17,15 +18,38 @@ import design
 import panel
 
 
-def screen_row(row, *, sample, anchors):
-    if "filing" not in row:
-        return row
+ITEM = re.compile(rb"(?im)^#{1,6}[ \t]*(?:\*{1,2})?item\s+(\d+[ab]?)\b[^\n]*")
+
+
+def discussion_first(body, form, spans):
+    """Keep filing order within each group, using the midpoint of each byte range."""
+    number = b"7" if form == "10-K" else b"2"
+    headings = list(ITEM.finditer(body))
+    sections = []
+    for i, heading in enumerate(headings):
+        if heading[1] == number and b"discuss" in heading[0].lower():
+            end = headings[i + 1].start() if i + 1 < len(headings) else len(body)
+            sections.append((heading.start(), end))
+    return sorted(spans, key=lambda span: not any(a <= sum(span) / 2 < b for a, b in sections))
+
+
+def source(sample, row):
     body = gzip.decompress(panel.cached(sample, row).read_bytes())
     if sha256(body).hexdigest() != row["sha256"]:
         raise ValueError("different source from the frozen sample")
+    return body
+
+
+def screen_row(row, *, sample, anchors, discussion=False):
+    if "filing" not in row:
+        return row
+    body = source(sample, row)
     text = body.decode()
     hits = design.positions(text, anchors)
-    return dict(row, hits=len(hits), ranges=panel.windows(text, hits)[:8], stratum="hit" if hits else "skip")
+    spans = panel.windows(text, hits, limit=None if discussion else 8)
+    if discussion:
+        spans = sorted(discussion_first(body, row["form"], spans)[:8])
+    return dict(row, hits=len(hits), ranges=spans, stratum="hit" if hits else "skip")
 
 
 def screen(sample, output, recipe, key):
@@ -34,7 +58,7 @@ def screen(sample, output, recipe, key):
     output.mkdir()
     began = time.monotonic()
     with ProcessPoolExecutor(6) as pool:
-        scan = partial(screen_row, sample=sample, anchors=anchors)
+        scan = partial(screen_row, sample=sample, anchors=anchors, discussion=recipe.get("discussion", False))
         screened = list(pool.map(scan, rows, chunksize=25))
     elapsed = time.monotonic() - began
     contents = json.dumps(dict(key=key, recipe=recipe, rows=screened)).encode()

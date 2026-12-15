@@ -144,7 +144,7 @@ class ClaudeCode:
     def answer(self, prompt: str, *, cwd, env=None, timeout: float | None = None, usage: dict | None = None) -> str:
         """The model's reply to one request with every tool off: it can read nothing but the prompt."""
         return self._call([self.executable, "-p", prompt, "--output-format", "stream-json", "--verbose",
-                           "--tools", ""], cwd, env, timeout, usage)
+                           "--tools", "", "--no-session-persistence"], cwd, env, timeout, usage)
 
     def _call(self, command, cwd, env, timeout, usage) -> str:
         try:

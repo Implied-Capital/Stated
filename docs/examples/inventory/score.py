@@ -68,7 +68,10 @@ def usage(directory):
         raise ValueError("unfinished trial")
     fields = ("calls", "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens",
               "output_tokens", "total_cost_usd", "usage_limits", "failed_calls")
-    totals = {k: sum(run["usage"][k] for run in runs) for k in fields}
+    totals = {}
+    for k in fields:
+        counts = [run["usage"].get(k) for run in runs]
+        totals[k] = None if None in counts else sum(counts)
     totals["seconds"] = sum(run["elapsed"] for run in runs)
     totals["models"] = sorted({m for run in runs for m in run["usage"]["models"]})
     return totals

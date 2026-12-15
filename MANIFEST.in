@@ -45,3 +45,4 @@ include docs/examples/inventory/*.json
 include docs/examples/inventory/review.csv
 include docs/examples/inventory/assess.py
 include docs/examples/inventory/experiment.md
+include docs/examples/inventory/calibrate.py
