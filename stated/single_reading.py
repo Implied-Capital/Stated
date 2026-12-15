@@ -226,6 +226,25 @@ def nothing(definition) -> dict:
     return {"members": {}} if _is_set(definition) else {"value": None, "quote": None}
 
 
+def evidence(db, excerpts, answer):
+    """Resolve the answer against exactly the passages sent to the reader."""
+    if len(excerpts) == 2 and answer.get("quote"):
+        raise ValueError("cite the pair using numbered passages")
+    citations = []
+    if answer.get("quote"):
+        doc, passages = excerpts[0]
+        citations.append({"source_id": doc.id} | locate(passages, answer["quote"]))
+    numbered = [(doc.id, *span) for doc, spans in excerpts for span in spans]
+    for number in answer.get("passages", ()):
+        if number > len(numbered):
+            raise ValueError(f"passage {number} is outside the excerpt of {len(numbered)} passages")
+        source, start, end, text = numbered[number - 1]
+        if db.read_source_text(source, start_byte=start, end_byte=end) != text:
+            raise ValueError(f"passage {number} does not match the source")
+        citations.append({"source_id": source, "start_byte": start, "end_byte": end})
+    return citations
+
+
 def write(db, definition, subject_id: str, excerpts, answer: dict, author: str) -> str:
     """Write what a reading found, at the store's cutoff, or confirm the latest value when it found the same.
     Every quote is found in the excerpt the reading was given and resolved against the document's stored text
@@ -267,17 +286,7 @@ def write(db, definition, subject_id: str, excerpts, answer: dict, author: str) 
             value = definition.max  # The members' rounding, within the tolerance the head is checked to.
     else:
         value = answer["value"]
-    if len(excerpts) == 2 and answer.get("quote"):
-        raise ValueError("cite the pair using numbered passages")
-    citations = [cite(answer["quote"])] if answer.get("quote") else []
-    numbered = [(doc.id, *span) for doc, spans in excerpts for span in spans]
-    for number in answer.get("passages", ()):
-        if number > len(numbered):
-            raise ValueError(f"passage {number} is outside the excerpt of {len(numbered)} passages")
-        source, start, end, text = numbered[number - 1]
-        if db.read_source_text(source, start_byte=start, end_byte=end) != text:
-            raise ValueError(f"passage {number} does not match the source")
-        citations.append({"source_id": source, "start_byte": start, "end_byte": end})
+    citations = evidence(db, excerpts, answer)
     if len(excerpts) == 2 and value is not None and len({c["source_id"] for c in citations}) != 2:
         raise ValueError("cite evidence from both documents for a non-null comparison")
     details = {k: answer[k] for k in ("period", "expires") if answer.get(k) is not None}
