@@ -26,8 +26,13 @@ class App:
     """The state behind the handler: the workspace it reads, the app's own file of questions and answers,
     and the harness whose sessions answer. Without a harness the app shows answers and takes no question."""
 
-    def __init__(self, db_path: str | Path, *, harness=None):
+    def __init__(self, db_path: str | Path, *, harness=None, review=None):
         self.db_path, self.harness = Path(db_path).resolve(), harness
+        self.review = review
+        if review:
+            # A review can coexist with an active Ask session in the same workspace.
+            self.store = self.harness = None
+            return
         self.store = ThreadStore(self.db_path.with_name(self.db_path.stem + ".threads.sqlite"))
         self.store.fail_interrupted()  # A session does not outlive the app that started it.
 
@@ -39,6 +44,7 @@ class App:
             found = db.layers()
         layers = [{"name": l.name, "version": l.version, "writable": l.writable} for l in found]
         return {"workspace": str(self.db_path.parent), "database": str(self.db_path), "layers": layers,
+                "review": self.review[0] if self.review else None,
                 "ask": {"harness": getattr(self.harness, "name", None), "efforts": list(EFFORTS),
                         "default_effort": DEFAULT_EFFORT,
                         "service": service_address() if any(l.catalog for l in found) else None}}
@@ -88,10 +94,14 @@ class App:
                     except (KeyError, ValueError):
                         continue
                 try:
-                    title = db.read(citation["source_id"]).text.split(". ")[0][:120]
+                    source = db.read(citation["source_id"])
+                    title = source.text.split(". ")[0][:120]
                 except (KeyError, TypeError):
-                    title = None
+                    source = title = None
                 citations.append({"quote": quote, "source": citation.get("source_id"), "title": title})
+                if source and source.attributes.get("url"):
+                    citations[-1].update(url=source.attributes["url"], title=source.text,
+                                         published=source.attributes.get("published"))
             found = db.connections(record.id, limit=50)
             # When a cutoff first sees each record, so a feature value's evidence can be checked against its date.
             seen = db.seen_from([record.id, *found.records, *(c["source"] for c in citations if isinstance(c["source"], str))])
@@ -169,6 +179,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if len(parts) == 1:
                     return self._json(self.app.feature(parts[0]))
+                if len(parts) == 2 and parts[1] == "readings":
+                    from .review import readings
+                    with RecordStore(self.app.db_path, read_only=True) as db:
+                        return self._json(readings(db, parts[0], self.app.review))
                 if len(parts) == 3 and parts[1] == "subjects":
                     return self._json(self.app.feature_series(parts[0], parts[2]))
             except KeyError:
@@ -180,6 +194,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(self.app.record(path[13:]))
             except (KeyError, ValueError):
                 return self._error(HTTPStatus.NOT_FOUND, "no such record")
+        if path.startswith("/api/threads") and self.app.store is None:
+            return self._error(HTTPStatus.NOT_FOUND, "Ask is unavailable in review.")
         if path == "/api/threads":
             return self._json(self.app.store.threads())
         if path.startswith("/api/threads/"):
@@ -236,10 +252,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def make_server(db_path, *, harness=None, host="127.0.0.1", port=0) -> ThreadingHTTPServer:
+def make_server(db_path, *, harness=None, host="127.0.0.1", port=0, review=None) -> ThreadingHTTPServer:
     """A server bound to localhost; port 0 picks a free one. Call serve_forever() to run it. `harness` answers
     the questions asked; without one the app only shows."""
-    return ThreadingHTTPServer((host, port), partial(Handler, App(db_path, harness=harness)))
+    return ThreadingHTTPServer((host, port), partial(Handler, App(db_path, harness=harness, review=review)))
 
 
 DEFAULT_WORKSPACE = Path.home() / "Stated"
@@ -334,9 +350,9 @@ def serve(db_path=None, *, harness_name="claude-code", port=8765, base=None, con
     return run_app(db_path, harness=harness, port=port, open_browser=open_browser)
 
 
-def run_app(db_path: Path, *, harness=None, port=8765, open_browser=True) -> int:
+def run_app(db_path: Path, *, harness=None, port=8765, open_browser=True, review=None, block=True):
     try:
-        server = make_server(db_path, harness=harness, port=port)
+        server = make_server(db_path, harness=harness, port=port, review=review)
     except OSError as error:
         if error.errno in (48, 98):  # Address in use, on macOS and Linux.
             raise ValueError(f"Port {port} is already in use, perhaps by another `stated ui`. "
@@ -346,6 +362,9 @@ def run_app(db_path: Path, *, harness=None, port=8765, open_browser=True) -> int
     print(f"Stated at {url} for {db_path.parent}")
     if open_browser:
         threading.Timer(0.5, webbrowser.open, (url,)).start()
+    if not block:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        return server
     try:
         server.serve_forever()
     except KeyboardInterrupt:

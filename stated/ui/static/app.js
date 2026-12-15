@@ -36,7 +36,7 @@ function seenNote(seen, asOf) {
 // Fetch a record into a container and draw it: text, what it rests on, and one hop of links, each of
 // which opens in the same place. `trail` is the records opened before it, for the Back link. With `asOf`,
 // the date of the feature value the trail started from, what the record rests on is checked against it.
-async function openRecord(container, recordId, trail, asOf) {
+async function openRecord(container, recordId, trail, asOf, reading = false) {
   container.replaceChildren(el("p", { class: "muted", text: "Loading…" }));
   let record;
   try { record = await api(`/api/records/${recordId}`); } catch (error) {
@@ -46,11 +46,17 @@ async function openRecord(container, recordId, trail, asOf) {
   const facts = [record.kind, attrs.basis, attrs.status, attrs.key && `key ${attrs.key}`,
                  attrs.value !== undefined && `value ${JSON.stringify(attrs.value)}`, attrs.formula && `formula ${attrs.formula}`,
                  record.layer && `${record.layer} layer`, record.author_id].filter(Boolean).join(" · ");
-  const nodes = [el("p", { text: record.text }), el("p", { class: "muted", text: facts })];
-  for (const citation of record.citations || [])
-    nodes.push(el("blockquote", {}, [el("p", { text: `“${citation.quote}”` }),
-                                     el("small", {}, [el("span", { text: citation.title || "" }), ...seenNote(citation.seen_from, asOf)])]));
-  if ((record.connections || []).length) nodes.push(el("ul", { class: "links" }, record.connections.map((c) => {
+  const nodes = [el("p", { text: record.text })];
+  if (!reading) nodes.push(el("p", { class: "muted", text: facts }));
+  for (const citation of record.citations || []) {
+    const text = citation.title || "Source";
+    const label = /^https?:\/\//i.test(citation.url)
+      ? el("a", { text, href: citation.url, target: "_blank", rel: "noopener noreferrer" })
+      : el("span", { text });
+    nodes.push(el("blockquote", {}, [el("p", { text: citation.quote }),
+      el("small", {}, [label, ...seenNote(citation.seen_from, asOf)])]));
+  }
+  if (!reading && record.connections?.length) nodes.push(el("ul", { class: "links" }, record.connections.map((c) => {
     const chip = el("button", { type: "button", text: `${c.record.kind}: ${c.record.text}` });
     chip.onclick = () => openRecord(container, c.record.id, [...trail, record], asOf);
     // Only what the record rests on (its outgoing links) is checked; later records may point back at it.
@@ -85,6 +91,94 @@ function grid(head, rows) {
   return el("div", { class: "scroll" }, [el("table", { class: "grid" }, [el("thead", {}, [el("tr", {}, head)]), el("tbody", {}, rows)])]);
 }
 
+async function openReview(feature) {
+  try {
+    const data = await api(`/api/features/${encodeURIComponent(feature)}/readings`);
+    state.review = { ...data, end: data.dates.length, first: 0, search: "" };
+    state.view = "review";
+    render();
+    window.scrollTo(0, 0);
+  } catch (error) {
+    $("view").replaceChildren(el("p", { text: error.message }), mapButton("All features", openFeatures));
+  }
+}
+
+function renderReview(panel) {
+  const { definition: d, rows, dates } = panel;
+  const node = el("div", { class: "features review" }, [
+    mapButton("All features", openFeatures), el("h1", { text: d.key }),
+    el("p", { text: d.instructions }), el("p", { class: "muted", text: [
+      TYPES[d.type], d.units, panel.scoped ? "Last run" : "All saved readings",
+      plural(rows.length, "subject"), plural(dates.length, "cutoff"), `Defined ${d.written_at.slice(0, 10)}`
+    ].filter(Boolean).join(" · ") })
+  ]);
+  if (!dates.length) {
+    node.append(el("p", { text: "No saved readings. Run this feature in Python to review its values." }));
+    return node;
+  }
+  const table = el("div"), evidence = el("section", { class: "reading", "aria-live": "polite" });
+  const search = el("input", { type: "search", value: panel.search, "aria-label": "Find company",
+                               placeholder: "Company or CIK" });
+  const periods = el("div", { class: "actions" });
+  const pager = el("div", { class: "actions" });
+  const width = 6, height = 25;
+
+  function select(button, row, day) {
+    table.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+    button.setAttribute("aria-pressed", "true");
+    const [value, id, origin] = row.cells[day];
+    const body = el("div", { class: "evidence" });
+    evidence.replaceChildren(el("div", { class: "actions" }, [
+      el("strong", { text: row.name }), el("span", { text: day }), shown(value, d.units),
+      mapButton("Full history", () => openSeries(d.id, row.id))
+    ]));
+    if (origin !== day) evidence.append(el("p", { class: "muted", text: `Confirmed unchanged from ${origin}.` }));
+    evidence.append(body);
+    openRecord(body, id, [], day, true);
+    evidence.scrollIntoView({ block: "nearest" });
+  }
+
+  function draw() {
+    const query = panel.search.trim().toLowerCase();
+    const matching = rows.filter(r => !query || r.name.toLowerCase().includes(query) || r.cik?.includes(query));
+    const visible = dates.slice(Math.max(0, panel.end - width), panel.end);
+    const controls = (bar, before, after, label, step) => {
+      bar.replaceChildren();
+      if (before) bar.append(mapButton("← Earlier", () => step(-1)));
+      bar.append(el("span", { class: "muted", text: label }));
+      if (after) bar.append(mapButton("Later →", () => step(1)));
+    };
+    controls(periods, panel.end > width, panel.end < dates.length, `${visible[0]} – ${visible.at(-1)}`, direction => {
+      panel.end = Math.max(width, Math.min(dates.length, panel.end + direction * width));
+      draw();
+    });
+    const page = matching.slice(panel.first, panel.first + height);
+    table.replaceChildren(grid([el("th", { text: "Company" }), ...visible.map(day => el("th", { class: "num", text: day }))],
+      page.map(row => el("tr", {}, [
+        el("td", {}, [mapButton(row.name, () => openSeries(d.id, row.id))]),
+        ...visible.map(day => {
+          const cell = row.cells[day];
+          if (!cell) return el("td", { class: "num muted", text: "—", title: "No saved reading" });
+          const button = el("button", { type: "button", "aria-pressed": "false" },
+            [cell[0] === null ? el("span", { text: "Unknown" }) : shown(cell[0], d.units)]);
+          button.setAttribute("aria-label", `${row.name}, ${day}, ${button.textContent}`);
+          button.onclick = () => select(button, row, day);
+          return el("td", { class: "num" }, [button]);
+        })
+      ]))));
+    pager.replaceChildren();
+    if (!page.length) pager.append(el("span", { text: "No matching companies." }));
+    if (panel.first) pager.append(mapButton("Previous", () => { panel.first -= height; draw(); }));
+    if (matching.length > height) pager.append(el("span", { text: `${panel.first + 1}–${panel.first + page.length} of ${matching.length}` }));
+    if (panel.first + height < matching.length) pager.append(mapButton("Next", () => { panel.first += height; draw(); }));
+    evidence.replaceChildren();
+  }
+  search.oninput = () => { panel.search = search.value; panel.first = 0; draw(); };
+  node.append(el("div", { class: "actions" }, [search, periods]), table, pager, evidence);
+  draw();
+  return node;
+}
+
 function renderFeatures(coverage) {
   const node = el("div", { class: "features" }, [el("h1", { text: "Features" })]);
   if (!coverage.length) return node.append(el("p", { class: "muted",
@@ -92,7 +186,7 @@ function renderFeatures(coverage) {
   node.append(grid(["Feature", "Type", "Schedule", "Subjects", "Latest value"].map((name, i) =>
     el("th", { class: i === 3 ? "num" : "", text: name })), coverage.map(({ definition: d, subjects, latest }) => {
     const open = el("button", { type: "button", class: "link", text: d.key });
-    open.onclick = () => openFeature(d.id);
+    open.onclick = () => d.author_id === "stated-python" ? openReview(d.id) : openFeature(d.id);
     return el("tr", {}, [el("td", {}, [open, ...(d.units ? [el("div", { class: "muted", text: d.units })] : [])]),
       el("td", { text: TYPES[d.type] }), el("td", { text: schedule(d) }), el("td", { class: "num", text: number(subjects) }),
       el("td", { class: "date", text: latest || "—" })]);
@@ -226,7 +320,11 @@ function seriesChart(series) {
 function renderSeries(series) {
   const d = series.definition, written = d.written_at.slice(0, 10);
   const back = el("button", { type: "button", class: "link", text: d.key });
-  back.onclick = () => openFeature(d.id);
+  back.onclick = () => {
+    if (state.review?.definition.id !== d.id) return openFeature(d.id);
+    state.view = "review";
+    render();
+  };
   const node = el("div", { class: "features" }, [back, el("h1", { text: series.subject }),
     el("p", { class: "muted", text: [d.key, TYPES[d.type], d.units, `${plural(series.points.length, "value")}`,
                                      `${plural(series.checks.length, "check")}`].filter(Boolean).join(" · ") })]);
@@ -273,7 +371,7 @@ async function openFeatures() {
 
 async function openFeature(feature) {
   try { state.feature = await api(`/api/features/${encodeURIComponent(feature)}`); } catch (error) { return alert(error.message); }
-  Object.assign(state, { view: "feature", sort: { key: "subject", desc: false }, onlyNull: false });
+  Object.assign(state, { view: "feature", review: null, sort: { key: "subject", desc: false }, onlyNull: false });
   render();
   window.scrollTo(0, 0);
 }
@@ -1004,7 +1102,9 @@ function render() {
     tab.onclick = open;
     return tab;
   }));
-  $("view").replaceChildren(forecasting ? renderRisk() : factors ? renderFactors() : mapping ? renderMap() : state.view === "feature" ? renderFeature(state.feature)
+  if (state.status?.review) $("nav").replaceChildren();
+  $("main").classList.toggle("reviewing", state.view === "review");
+  $("view").replaceChildren(state.view === "review" ? renderReview(state.review) : forecasting ? renderRisk() : factors ? renderFactors() : mapping ? renderMap() : state.view === "feature" ? renderFeature(state.feature)
     : state.view === "series" ? renderSeries(state.series) : state.view === "ask" ? renderAsk(state.threads)
     : state.view === "thread" ? renderThread(state.thread) : renderFeatures(state.coverage));
   renderStatus();
@@ -1021,5 +1121,6 @@ function renderStatus() {
 
 (async () => {
   try { state.status = await api("/api/status"); } catch (error) { state.status = null; }
-  await openFeatures();
+  if (state.status?.review) await openReview(state.status.review);
+  else await openFeatures();
 })();

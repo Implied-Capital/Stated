@@ -90,6 +90,33 @@ unless `progress=False`. Each company's dates run in order. A failed run
 raises an error with the number of pending dates. Rerun the same call to
 finish the work. Completed dates stay in the returned table.
 
+## Review saved readings
+
+`prices.review()` opens a local, read-only table of the last completed run on
+this Feature object. The selection stays in memory. Recreating the Feature
+with the same definition opens all its saved observations. A preview alone
+leaves nothing to review. To browse the workspace, run `stated ui`.
+
+Search by company name or CIK. Click a cell to inspect the explanation and
+source passages. Confirmations open the original reading. **Unknown** means
+the reading was inconclusive. A dash means there is no observation for that
+company and date in the selection. Click a company for its full history,
+including dates outside the selection.
+
+In scripts the server runs until interrupted. In notebooks use a background
+thread and close it when finished.
+
+```python
+viewer = prices.review(block=False)
+# Later, when finished with the tab
+viewer.shutdown()
+viewer.server_close()
+```
+
+The viewer prints its loopback address. Pass `open_browser=False` to open it
+yourself or `port=8765` to choose the port. Review makes no model calls.
+Opening evidence can fetch the source text from the base service.
+
 The lower-level examples below build on the same `research.sqlite` database.
 
 ## Published features
