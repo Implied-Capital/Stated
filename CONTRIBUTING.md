@@ -9,7 +9,7 @@ Use Python 3.12 or later with SQLite 3.51.3 or later and FTS5. The app uses plai
 ```bash
 uv venv --managed-python --python 3.12 .venv
 source .venv/bin/activate
-uv pip install -e '.[cli,index,evaluation,published]'
+uv pip install -e '.[cli,features,index,evaluation,published,factors,risk]'
 stated doctor
 python -m unittest discover -s tests -v
 node --check stated/ui/static/app.js
@@ -18,11 +18,22 @@ git diff --check
 
 Use `stated demo` to inspect the local app without signing into an agent or downloading a catalog. Use temporary databases and isolated home directories in tests. Use local HTTP fixtures for network behavior. Keep real credentials, personal workspaces, downloaded documents, financial data and generated indexes out of patches.
 
+## Package checks
+
+Run both supported CI versions from the repository root.
+
+```bash
+bash tools/check-package.sh 3.12
+bash tools/check-package.sh 3.15
+```
+
+Each check builds a wheel and source archive, installs the wheel in a temporary environment outside the checkout, then runs the tests and offline examples. The build needs package downloads. The tests need no credentials, catalog or research folder.
+
 ## Send a change
 
 Branch from current main. Open a focused draft pull request explaining the user-visible behavior, tests, any data-format implications and remaining limitations. Include a failing case for a regression. A change involving dates should exercise both sides of the cutoff. Preserve stable identities, source locators, author information and distinctions between missing and zero.
 
-Keep database definitions together in `stated/schema.sql`. An incompatible prototype should give a clear rebuild error. Explain compatibility with published files and test a clean installation. Run the [wheel checks](README.md#contributing) when changing packaging or dependencies.
+Keep database definitions together in `stated/schema.sql`. An incompatible prototype should give a clear rebuild error. Explain compatibility with published files and test a clean installation. Run the [wheel checks](#package-checks) when changing packaging or dependencies.
 
 The local UI reads the graph. Agent sessions describe what the evidence supports. Keep forecasts in explicit statistical code. Avoid introducing a hosted dependency, orchestration service or vendor connector.
 

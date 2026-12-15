@@ -8,7 +8,7 @@ Keep software versions, data versions and database formats separate. Name the co
 
 ## Test the exact artifacts
 
-Run both [package checks](../README.md#contributing). For a local candidate, use a new directory outside the checkout. These commands require uv, Node.js, a POSIX shell and a clean Git working tree.
+Run both [package checks](../CONTRIBUTING.md#package-checks). For a local candidate, use a new directory outside the checkout. These commands require uv, Node.js, a POSIX shell and a clean Git working tree.
 
 ```bash
 git rev-parse HEAD

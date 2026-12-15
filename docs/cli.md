@@ -97,7 +97,7 @@ a session. The former `single` mode has been removed. Drop that flag to
 use the new reader. Changing readers leaves completed dates in place.
 
 After defining and scheduling a feature, start with a few dates. For example,
-with the [uninsured share definition](../README.md#build-features) and
+with the [uninsured share definition](features.md#building-the-history) and
 a file of bank Entity IDs, run the following command.
 
 ```bash
