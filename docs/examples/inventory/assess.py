@@ -6,7 +6,6 @@ import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
-import re
 
 import score
 import trial
@@ -21,7 +20,6 @@ PANELS = {
     "demand": "81c893d148a095ccfaf3f5527186b2fc0ee71da7372c009f9cb885b2e0e6025d",
 }
 PRIOR = "820318/000082031825000014/iivi-20250630.htm"
-ITEM = re.compile(rb"(?im)^#{1,6}[ \t]*(?:\*{1,2})?item\s+(\d+[ab]?)\b[^\n]*")
 
 
 def references(topic):
@@ -64,18 +62,6 @@ def measure(plan, rows, cases):
     return dict(status=Counter(r["status"] for r in rows), review=totals, comparisons=outcomes)
 
 
-def discussion_first(body, form, spans):
-    """Keep filing order within each group, using the midpoint of each byte range."""
-    number = b"7" if form == "10-K" else b"2"
-    headings = list(ITEM.finditer(body))
-    sections = []
-    for i, heading in enumerate(headings):
-        if heading[1] == number and b"discuss" in heading[0].lower():
-            end = headings[i + 1].start() if i + 1 < len(headings) else len(body)
-            sections.append((heading.start(), end))
-    return sorted(spans, key=lambda span: not any(a <= sum(span) / 2 < b for a, b in sections))
-
-
 def diagnose(sample, plan, recipe, cases):
     """Reorder the same matches on positive references without rerunning the reader."""
     anchors = trial.design.compile_plan(recipe)
@@ -93,7 +79,7 @@ def diagnose(sample, plan, recipe, cases):
         spans = trial.panel.windows(text, hits, limit=None)
         if [list(s) for s in spans[:8]] != p["ranges"]:
             raise ValueError("different matches from the original screen")
-        ordered = discussion_first(body, p["form"], spans)
+        ordered = trial.discussion_first(body, p["form"], spans)
         totals["all_matches"] += contains(spans, ref)
         for n in (4, 8):
             totals[f"first_{n}"] += contains(spans[:n], ref)

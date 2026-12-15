@@ -207,6 +207,36 @@ with the most matches. Use `--parts 2` or `--parts 4` to divide the
 reading with the same command. Keep all per-part `summary.jsonl` files
 to include earlier attempts in usage totals.
 
+### Calibrate before a full run
+
+Try a single revision using the first 50 companies in the hash-ordered
+sample. Keep all dates of the other 450 companies out of design. This
+command invokes Haiku 5.5 on up to 32 matching reports before revision
+and up to 32 after, plus two design requests and possible retries.
+It uses the same reporting rules as the generated trial.
+
+```bash
+python "$example/calibrate.py" "$work" "$example/labor.json" "$work/pilot" --key reported_labor
+```
+
+A separate design request sees only the question and common guidance.
+It proposes broader search terms. From the pilot reports, rank passages
+whose midpoints fall outside the original windows, favoring descriptions
+of actual operating results. Give the revision request up to 24 of
+these snippets, one per company, together with the original plan, match
+rate, sampled answers and excerpts. It sees no reference labels. Keep
+the first valid revision. At the same eight-window limit, give management
+discussion priority before returning the chosen passages to filing order.
+
+Inspect `pilot.json` for costs, selection and abstention counts. The
+10,000-date estimate multiplies the observed reading cost per match
+by ten times the matches on the 1,000 pilot dates. It excludes
+calibration and is unknown with no matches or missing cost data.
+Use `revised.json` as the recipe for `trial.py screen` in a fresh
+output folder. Check coverage on separate companies before relying
+on a change. The pilot is a research exercise. Its later filings can
+influence the design even when testing on different companies.
+
 ### Blind review
 
 Keep the earlier [160 inventory judgments](audit.csv) and the

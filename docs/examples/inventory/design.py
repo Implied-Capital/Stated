@@ -90,9 +90,11 @@ def positions(text, anchors):
     return sorted(found)
 
 
-def design(question, harness):
+def design(question, harness, *, feedback=""):
     skill = (SKILLS / "stated-feature-design/SKILL.md").read_text(encoding="utf-8")
     prompt = "Apply this Stated skill to the design task below.\n" + "\n\n".join([skill, TASK, question])
+    if feedback:
+        prompt += "\n\n" + feedback
     attempts = []
     for attempt in range(2):
         usage = {}

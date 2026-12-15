@@ -114,8 +114,12 @@ class TrialScoreTests(unittest.TestCase):
                          dict(first_4=0, first_8=0, all_matches=1, discussion_4=1, discussion_8=1))
         self.assertEqual(frozen[0]["ranges"], [list(span) for span in row["ranges"]])
         spans = [[0, 10], [start, start + 10], [len(body) - 5, len(body)]]
-        self.assertEqual(assess.discussion_first(body, "10-K", spans), spans)
-        self.assertEqual(assess.discussion_first(body, "10-Q", spans), [spans[1], spans[0], spans[2]])
+        self.assertEqual(trial.discussion_first(body, "10-K", spans), spans)
+        self.assertEqual(trial.discussion_first(body, "10-Q", spans), [spans[1], spans[0], spans[2]])
+        selected = trial.screen_row(source, sample=root, anchors=trial.design.compile_plan(recipe), discussion=True)
+        self.assertEqual(selected["ranges"][:7], row["ranges"][:7])
+        self.assertTrue(assess.contains(selected["ranges"], ref))
+        self.assertEqual(len(selected["ranges"]), 8)
         frozen[0]["ranges"].pop()
         with self.assertRaisesRegex(ValueError, "different matches"):
             assess.diagnose(root, frozen, recipe, [ref])
@@ -149,3 +153,75 @@ class TrialScoreTests(unittest.TestCase):
         self.assertEqual(len(references), 160)
         self.assertEqual(sum(r["reference"] == "yes" for r in references), 21)
         self.assertEqual(next(r["reference"] for r in references if r["filing"] == assess.PRIOR), "other")
+
+
+with patch.dict(sys.modules, trial=trial, design=trial.design, panel=trial.panel, score=load("score")):
+    calibrate = load("calibrate")
+
+
+class CalibrationTests(unittest.TestCase):
+    def test_only_pilot_companies_reach_the_designer_and_first_revision_is_frozen(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        (root / "raw").mkdir()
+        rows = []
+        for i in range(51):
+            source = dict(cik=f"{i:010}", company=f"Company {i}", cutoff="2021-03-31")
+            if i in (0, 1, 50):
+                body = [b"Higher wages.", b"Merit pay rose.", b"Never disclose this."][min(i, 2)]
+                source.update(filing=f"1/{i}/doc", published="2021-02-01", form="10-Q",
+                              period="2020-12-31", sha256=sha256(body).hexdigest(), ranges=[], hits=0)
+                if i != 50:
+                    trial.panel.cached(root, source).write_bytes(gzip.compress(body))
+            rows.append(source)
+
+        old = dict(instructions="Look for wage growth.", rules=[[["wages"]], [["salary"]]])
+        new = dict(old, rules=[[["wages"]], [["merit pay"]]])
+        initial = dict(question="Wage pressure?", plan=old)
+
+        class Reader:
+            name = "fixture"
+            requests = []
+
+            def answer(self, prompt, **kwargs):
+                if "Design a screened filing feature" in prompt:
+                    self.requests.append(prompt)
+                    return json.dumps(new)
+                return '{"value":"yes","text":"Cited.","passages":[1]}'
+
+        reader = Reader()
+        out = root / "trial"
+        with patch.object(trial.panel, "frozen", return_value=rows):
+            result = calibrate.calibrate(root, out, "wages", initial, reader, 1)
+        self.assertEqual(len(reader.requests), 2)
+        self.assertNotIn("Merit pay rose.", reader.requests[0])
+        self.assertIn("Merit pay rose.", reader.requests[1])
+        self.assertIn("Higher wages.", reader.requests[1])
+        self.assertEqual(result["before"]["hits"], 1)
+        self.assertEqual(result["after"]["hits"], 2)
+        self.assertEqual(result["after"]["statuses"], {"yes": 2})
+        self.assertIsNone(result["after"]["projected_reading_usd_10000"])
+        self.assertEqual(result["extra"], 1)
+        self.assertEqual(json.loads((out / "revised.json").read_text()), dict(initial, plan=new, discussion=True))
+        self.assertEqual(calibrate.split(rows + [rows[0]])[1], rows[50:])
+
+    def test_match_readings_to_reports_after_runner_groups_by_issuer(self):
+        class EmptyReader:
+            name = "fixture"
+
+            def answer(self, prompt, **kwargs):
+                raise AssertionError("no reports should be read")
+
+        root = Path(self.enterContext(TemporaryDirectory()))
+        rows = [dict(cik=cik, company=cik, cutoff=date) for cik, date in
+                [("A", "2021-03-31"), ("B", "2021-03-31"), ("A", "2021-06-30")]]
+        recipe = dict(plan=dict(instructions="Read."))
+        data, _ = calibrate.read(root, root / "out", "value", recipe, rows, EmptyReader(), 1)
+        self.assertEqual([(r["cik"], r["cutoff"]) for r in data], [(r["cik"], r["cutoff"]) for r in rows])
+        with self.assertRaisesRegex(ValueError, "different pilot inputs"):
+            calibrate.read(root, root / "out", "value", recipe, rows[::-1], None, 1)
+
+    def test_empty_pilot_is_not_a_zero_cost_estimate(self):
+        plan = dict(instructions="Look for outages.", rules=[[["outage"]], [["blackout"]]])
+        stats, _, _ = calibrate.pilot(None, None, None, dict(plan=plan), [], None, 1)
+        self.assertIsNone(stats["projected_reading_usd_10000"])
+        self.assertEqual(stats["sampled"], 0)

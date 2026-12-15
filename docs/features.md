@@ -110,6 +110,11 @@ Leakage cannot be proven zero. The case is structural, backed by audits:
 
 Use `--form` and `--item` when only particular filings can change a value. For a feature defined on proxy statements, `--form "DEF 14A"` selects proxies before limiting the initial list or looking for new filings. A match on any named form or item counts. A full session gets up to 20 matches and a command for the next page. It can still look up other evidence at its cutoff. A single reading takes the newest match, even when many other filings arrived later. If the definition gives that filing a fixed lifetime, add [`--max-age-months N`](cli.md#limit-the-age-of-a-single-reading) so Stated can expire it without asking the model.
 
+For tool-free readings Stated passes `--no-session-persistence` to
+Claude Code. This avoids accumulating a resumable session per document.
+The recorded value and its citations stay in Stated. Full agent sessions
+still use the harness's normal settings.
+
 If you already located passages in each filing, pass their original UTF-8
 byte offsets to a single reading in Python. Stated still chooses the
 newest matching Source at the cutoff. It reads those bytes directly and
