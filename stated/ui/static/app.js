@@ -140,7 +140,7 @@ function renderReview(panel) {
   const { definition: d, rows, dates } = panel;
   const instructions = el("p", { text: d.instructions });
   const node = el("div", { class: "features review" }, [
-    el("h1", { text: d.key }),
+    el("h1", { text: featureName(d) }),
     d.instructions.length > 400 ? el("details", {}, [el("summary", { text: "Reading instructions" }), instructions]) : instructions,
     el("p", { class: "muted", text: [
       TYPES[d.type], d.units, panel.scoped ? "Last run" : "All saved readings",
@@ -305,13 +305,14 @@ function sortedSubjects(subjects) {
 
 const hasLines = d => d.type === "number" && d.categories;
 const businessMix = d => hasLines(d) && d.key === "business_mix" && d.units === "share of revenue";
+const featureName = d => businessMix(d) ? "Business mix" : d.key;
 const lineName = name => (name.charAt(0).toUpperCase() + name.slice(1).replaceAll("_", " "))
   .replace(/\b(hvac|otc|reit|tv)\b/gi, abbreviation => abbreviation.toUpperCase());
 
 function renderFeature(found) {
   const d = found.definition, mix = businessMix(d), written = d.written_at.slice(0, 10);
   const values = found.subjects.reduce((sum, s) => sum + s.values, 0);
-  const node = el("div", { class: "features" }, [el("h1", { text: mix ? "Business mix" : d.key })]);
+  const node = el("div", { class: "features" }, [el("h1", { text: featureName(d) })]);
   if (mix) node.append(el("p", { text: "Estimated share of each company’s revenue by business line, based on the latest annual report available at the date shown." }));
   const companies = found.subjects.length === 1 ? "1 company" : number(found.subjects.length) + " companies";
   const facts = [mix ? d.key : d.units, companies, plural(values, "reading")];
@@ -450,9 +451,7 @@ function seriesChart(series) {
 
 function renderSeries(series) {
   const d = series.definition, written = d.written_at.slice(0, 10);
-  const back = el("button", { type: "button", class: "link", text: d.key });
-  back.onclick = () => history.state?.route?.fromTable ? history.back() : openFeature(d.id);
-  const node = el("div", { class: "features" }, [back, el("h1", { text: series.subject }),
+  const node = el("div", { class: "features" }, [el("h1", { text: series.subject }),
     el("p", { class: "muted", text: [d.key, TYPES[d.type], d.units, `${plural(series.points.length, "value")}`,
                                      `${plural(series.checks.length, "check")}`].filter(Boolean).join(" · ") })]);
   const chart = hasLines(d) ? null : seriesChart(series);
@@ -1233,12 +1232,21 @@ function render() {
   const asking = state.view === "ask" || state.view === "thread";
   const mapping = state.view === "map", factors = state.view === "factors";
   const nav = $("nav");
-  nav.replaceChildren(el("strong", { text: "Stated" }), "/", mapButton("Features", openFeatures));
+  const current = name => el("span", { text: name, "aria-current": "page" });
+  const separator = () => el("span", { text: "/", "aria-hidden": "true" });
+  nav.replaceChildren(state.view === "features" ? current("Features") : mapButton("Features", openFeatures));
+  if (state.view === "feature" || state.view === "review") {
+    nav.append(separator(), current(featureName(state[state.view].definition)));
+  } else if (state.view === "series") {
+    const { definition, subject } = state.series;
+    const back = () => history.state?.route?.fromTable ? history.back() : openFeature(definition.id);
+    nav.append(separator(), mapButton(featureName(definition), back), separator(), current(subject));
+  }
   if (!state.status?.review) {
     const other = el("details", {}, [el("summary", { text: "Other views" })]);
     for (const [name, open, here] of [["Ask", openAsk, asking], ["Map", openMap, mapping],
         ["Factors", () => openFactors(), factors], ["Risk", () => openRisk(), forecasting]]) {
-      if (here) nav.append("/", el("span", { text: name, "aria-current": "page" }));
+      if (here) nav.append(separator(), current(name));
       else other.append(mapButton(name, open));
     }
     nav.append(other);
