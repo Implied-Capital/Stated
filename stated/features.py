@@ -614,7 +614,7 @@ def _source_time(attributes: dict) -> datetime | None:
     return max(times, default=None)
 
 
-def _available(store, value_key: int, day: str) -> str | None:
+def _available(store, value_key: int, day: str, *, standing=None) -> str | None:
     """Latest evidence time for this version. Follow its inputs, never the value it updates."""
     from .relationships import _members
 
@@ -658,7 +658,10 @@ def _available(store, value_key: int, day: str) -> str | None:
                UNION SELECT to_key FROM links WHERE from_key = :key AND as_of <= :day
                  AND (relation = 'depends_on' OR (relation = 'supported_by' AND NOT EXISTS
                       (SELECT 1 FROM citations WHERE record_key = :key)))""", {"key": key, "day": day})]
-        if record["type"] == "count" or (record["type"] == "number" and record["categories"]):
+        if key == value_key and standing is not None:
+            # An export can already have resolved these members for the root reading.
+            inputs.extend(store._record_key(m["id"]) for m in standing)
+        elif record["type"] == "count" or (record["type"] == "number" and record["categories"]):
             # A set's quotes live on its members. Use the set at the head's date, including
             # when the head itself is an input to a later formula.
             subject = store._db.execute(

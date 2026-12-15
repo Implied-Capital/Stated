@@ -10,7 +10,7 @@ import re
 import sys
 from threading import Lock
 
-from .derived import Operand, from_table, saved, saved_rows
+from .derived import Operand, from_table, saved, saved_rows, shares
 from .feature_runs import FeatureRun, SessionResult, _single, run_features
 from .features import _day, _missing_dates, check_value, scheduled_dates, table
 from .filing_search import FilingSearch
@@ -179,6 +179,7 @@ class Feature(Operand):
 
     saved = staticmethod(saved)
     from_table = staticmethod(from_table)
+    shares = staticmethod(shares)
 
     def _rows(self, end):
         return saved_rows(self.name, self.db, end, expected=self)

@@ -122,6 +122,40 @@ print(changes.dropna(subset=["change_pp"]).iloc[0].inputs)
   Imports and expressions stay in memory. Computing them makes no model calls
   and writes nothing to the research file.
 
+### Combine extracted features
+
+For two annual features measured in USD millions and people, respectively,
+the following gives growth in revenue per year-end employee. Ask for a
+consistent headcount definition across years. An issuer reporting only
+full-time equivalents may need a separate series.
+
+```python
+revenue = Feature.saved("annual_net_sales")
+employees = Feature.saved("reported_employees")
+per_employee = 1_000_000 * revenue / employees
+growth = per_employee.yoy().compute("revenue_per_employee_growth")
+```
+
+### Measure business concentration
+
+For a saved allocation over a fixed list of categories, `Feature.shares`
+reads the individual shares in effect on each reading date. For example,
+two equally sized businesses score 0.5 and a single business scores 1.
+
+```python
+mix = Feature.shares("business_mix")
+concentration = (mix ** 2).sum()
+df = concentration.compute("concentration")
+effective_lines = (1 / concentration).compute("effective_lines")
+```
+
+Stated requires full coverage and normalizes rounding differences of at most
+half a percentage point. A partial or unknown allocation gives a missing result.
+Each input's `members` contains the active records with their original shares
+and citations. `Feature.saved("business_mix")` reads just the reported coverage.
+You can name the axis with `axis="business_line"` in both `shares` and `sum`.
+Sum one allocation before combining it with another.
+
 ## Review saved readings
 
 `prices.review()` opens a local, read-only table of the last completed run on
