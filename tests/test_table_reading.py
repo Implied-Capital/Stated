@@ -104,3 +104,59 @@ class TableTests(unittest.TestCase):
                              (dict(area=list), "area")]:
             with self.assertRaises(ValueError):
                 TableFeature("example", "Example", columns, key=key)
+
+    def test_saved_table_filters_lags_and_period_matched_arithmetic(self):
+        import pandas as pd
+        from stated import Feature
+
+        self.reader.side_effect = [self.reply(), self.reply(2024, 70)]
+        df = self.feature.run(**self.plan)
+        east = self.feature.sum("sales", where={"region": "East"}) / self.feature.sum("sales")
+        delta = (east - east.lag()).compute("delta")
+        self.assertEqual(len(delta), 2)
+        self.assertTrue(pd.isna(delta.delta.iloc[0]))
+        self.assertAlmostEqual(delta.delta.iloc[1], -.1)
+        self.assertEqual({v["id"] for v in delta.inputs.iloc[-1]}, set(df.reading))
+        self.assertEqual(delta.delta_available.iloc[1], df.available.iloc[-1])
+        self.assertEqual(len(east.compute("share", as_of="2025-01-31")), 1)
+        total = Feature.from_table("total", pd.DataFrame([
+            dict(cik=123, period="FY2024", available="2025-04-01T16:00:00Z", total=200)]))
+        values = (east * total).compute("scaled")
+        self.assertEqual(values.scaled.dropna().tolist(), [140])
+        self.assertEqual(values.scaled_available.iloc[-1], pd.Timestamp("2025-04-01T16:00:00Z"))
+        hhi = self.feature.reduce(lambda t: ((t.sales / t.sales.sum()) ** 2).sum())
+        self.assertAlmostEqual(hhi.compute("hhi").hhi.iloc[-1], .58)
+        self.assertEqual(self.reader.call_count, 2)
+
+    def test_missing_row_or_cell_stays_unknown(self):
+        self.reader.side_effect = [self.reply().replace("[80, [1]]", "null"), '{"rows":[]}']
+        self.feature.run(**self.plan)
+        self.assertTrue(self.feature.sum("sales").compute("amount").amount.isna().all())
+        absent = self.feature.sum("sales", where={"region": "North"})
+        self.assertTrue(absent.compute("amount").amount.isna().all())
+        for bad in [lambda t: t.sales, lambda t: "80", lambda t: float("inf")]:
+            with self.assertRaises(ValueError):
+                self.feature.reduce(bad).compute("bad")
+        with self.assertRaises(ValueError):
+            self.feature.sum("region")
+        with self.assertRaises(ValueError):
+            self.feature.sum("sales", where={"typo": "East"})
+
+    def test_row_join_respects_period_cutoff_and_cardinality(self):
+        import pandas as pd
+        from stated import join_tables
+
+        self.reader.side_effect = [self.reply(), '{"rows":[]}']
+        left = self.feature.run(**self.plan)
+        right = pd.DataFrame([dict(cik=123, date="2024-03-31", period="FY2023", region="East",
+                                   available="2024-03-10T14:00:00Z", cost=20)])
+        result = join_tables(left, right, on="region")
+        self.assertEqual((result.sales - result.cost).tolist(), [60])
+        self.assertEqual(result.available[0], pd.Timestamp("2024-03-10T14:00:00Z"))
+        for change in [dict(period="FY2022"), dict(cik=124), dict(date="2025-03-31"), dict(region=None)]:
+            self.assertTrue(join_tables(left, right.assign(**change), on="region").empty)
+        for change in [dict(available="2024-04-01T00:00:00Z"), dict(available="2024-02-01")]:
+            with self.assertRaises(ValueError):
+                join_tables(left, right.assign(**change), on="region")
+        with self.assertRaises(ValueError):
+            join_tables(left, pd.concat([right, right]), on="region")

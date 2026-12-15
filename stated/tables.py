@@ -3,6 +3,8 @@
 from bisect import bisect_right
 from datetime import date
 from itertools import groupby
+from math import isfinite
+from numbers import Real
 import json
 import re
 
@@ -175,3 +177,97 @@ class TableFeature:
                         expanded[i] = _expand(store, json.loads(raw), changed, identity)
                     rows.extend(dict(companies[entity], date=day, **r) for r in expanded[i])
         return self._frame(rows, usage)
+
+    def sum(self, column, *, where=None):
+        """Sum a numeric column, optionally matching exact values in other columns."""
+        if self._columns.get(column) not in ("number", "integer"):
+            raise ValueError("Choose a numeric column to sum")
+        if where is not None and (not isinstance(where, dict) or not where.keys() <= self._columns.keys()):
+            raise ValueError("Supply a mapping of table columns to filter values")
+        filters = dict(where or {})
+
+        def total(rows):
+            for key, expected in filters.items():
+                rows = rows.loc[rows[key].eq(expected)]
+            if len(rows) and rows[column].notna().all():
+                return sum(rows[column].tolist())
+
+        return self.reduce(total)
+
+    def reduce(self, function):
+        """Apply a scalar function to each saved table in isolation, with no new readings."""
+        from .derived import _Input
+
+        if not callable(function):
+            raise ValueError("Supply a function of one DataFrame")
+        return _Input(lambda end: self._reductions(function, end))
+
+    def _reductions(self, function, end):
+        from .api import _cik, _pandas, _workspace
+
+        pd = _pandas()
+        issuers, seen = {}, set()
+        with RecordStore(_workspace(self._count.db, create=False), as_of=end, read_only=True) as store:
+            definition = store.read_feature(self.name)
+            if not self._count._matches(definition):
+                raise ValueError(f"The saved definition of {self.name} differs from this feature")
+            for entity, company, identity, day, encoded in _values(store, definition.id):
+                if entity not in issuers:
+                    cik = _cik(store.read(entity).attributes.get("cik"))
+                    if cik in seen:
+                        raise ValueError(f"Multiple companies with CIK {cik} in {self.name}")
+                    seen.add(cik)
+                    issuers[entity] = cik
+                data = json.loads(encoded)
+                available = value = None
+                if data.get("table"):
+                    rows = _expand(store, data, day)
+                    available = rows[0]["available"]
+                    frame = pd.DataFrame({k: pd.array([row[k] for row in rows], dtype=_DTYPES[t])
+                                          for k, t in self._columns.items()})
+                    value = function(frame)
+                    if not pd.api.types.is_scalar(value):
+                        raise ValueError("A table reduction must return one number or a missing value")
+                    if pd.isna(value):
+                        value = None
+                    elif not isinstance(value, Real) or not isfinite(value):
+                        raise ValueError("A table reduction must return a finite number or a missing value")
+                    else:
+                        value = float(value)
+                yield issuers[entity], dict(key=self.name, id=identity, company=company, period=data.get("period"),
+                                            date=day, available=available, value=value, evidence=data.get("citations", []))
+
+
+def join_tables(left, right, *, on, validate="one_to_one"):
+    """Inner join by company, cutoff, reporting period and nonmissing row keys."""
+    from .api import _pandas
+    from .derived import _period
+    from .returns import _check_frame, _dates, _identities
+
+    pd = _pandas()
+    if not isinstance(on, (str, list, tuple)):
+        raise ValueError("Choose a column or sequence of columns for on")
+    names = _names(on, "on")
+    if not names or len(set(names)) != len(names) or _RESERVED.intersection(names):
+        raise ValueError("Choose distinct table columns for on")
+    if validate not in ("one_to_one", "one_to_many", "many_to_one"):
+        raise ValueError("Choose a join with at least one unique side")
+    keys = ["cik", "date", "period", *names]
+
+    def prepare(table):
+        _check_frame(table, "table", {*keys, "available"})
+        frame = table.dropna(subset=keys).copy()
+        frame["cik"] = _identities(frame.cik)
+        frame["date"] = _dates(frame.date, "date")
+        frame["period"] = frame.period.map(_period)
+        if frame.period.isna().any():
+            raise ValueError("Use periods like FY2025 or FY2025Q1")
+        stamps = frame.available.map(lambda t: _source_time({"published": str(t)}))
+        frame["available"] = pd.to_datetime(stamps, utc=True)
+        if frame.available.isna().any() or (frame.available.dt.tz_localize(None).dt.normalize() > frame.date).any():
+            raise ValueError("Supply time-zoned publication timestamps by each cutoff")
+        return frame
+
+    result = prepare(left).merge(prepare(right), on=keys, suffixes=("_left", "_right"), validate=validate)
+    result["available"] = result[["available_left", "available_right"]].max(axis=1)
+    return result
