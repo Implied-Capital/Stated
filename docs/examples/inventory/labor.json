@@ -1,0 +1,19 @@
+{
+  "question": "Does management report that wage increases or labor rate inflation raised operating costs or squeezed margins, beyond just adding staff or hours?",
+  "plan": {
+    "instructions": "Does management in the cutoff-quarter 10-K or 10-Q report that wage increases or labor rate inflation raised operating costs or squeezed margins? Use only the most recently accepted 10-K or 10-Q in the cutoff calendar quarter. Answer \"yes\" for a qualifying actual disclosure in any business for the current reported quarter, year to date or year. Answer \"other\" when the filing clearly describes a different meaning, such as wage cuts, falling labor costs, or labor costs rising only from added staff or hours. Answer null for insufficient, ambiguous or undated evidence. Exclude hypothetical risk language, disclosures about prior periods alone, forecasts and expectations, and mere hiring. Set period to the period end from the filing title, as YYYY-MM-DD. Reason: a very short phrase.",
+    "rules": [
+      [["wage increase*", "wage inflation", "higher wages", "increase in wages", "increases in wages", "wage rate*", "wage growth", "wage pressure*", "wage cost*", "hourly wage*", "pay increase*", "pay rate*", "labor rate*", "labor cost inflation", "labor inflation", "compensation inflation", "higher labor cost*", "increased labor cost*", "labor cost increase*"],
+       ["margin*", "operating cost*", "cost of sales", "cost of revenue", "gross profit", "operating expense*", "costs increased", "costs rose", "raised costs", "higher costs", "increased costs", "pressure*", "squeez*", "compress*", "offset"]],
+      [["labor cost*", "personnel cost*", "payroll cost*", "salary cost*", "salaries and wages", "wages and benefits", "compensation cost*", "labor expense*", "payroll expense*"],
+       ["inflation*", "wage rate*", "hourly rate*", "higher rate*", "rate increase*", "increased rate*", "cost per hour", "wage increase*", "wages increased", "wages rose"],
+       ["margin*", "operating cost*", "costs increased", "increased costs", "higher costs", "gross margin*", "operating income", "operating expense*"]],
+      [["wages increased", "wages rose", "wage costs increased", "wages went up", "salaries increased", "salaries rose", "labor costs increased", "labor costs rose"],
+       ["rate*", "per hour", "hourly", "inflation*", "minimum wage*", "market", "competitive", "pressure*"]],
+      [["minimum wage*", "living wage*", "state wage*", "wage mandate*", "wage law*", "pay equity"],
+       ["increase*", "higher", "raised", "effective", "cost*", "margin*"]],
+      [["collective bargaining", "union contract*", "labor agreement*", "new contract*", "union wage*"],
+       ["wage*", "increase*", "higher", "cost*", "margin*"]]
+    ]
+  }
+}

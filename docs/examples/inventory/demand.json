@@ -1,0 +1,16 @@
+{
+  "question": "Does management describe an actual weakening in customer or end-market demand for any product or service it sells?",
+  "plan": {
+    "instructions": "Read only the passages from the most recently accepted 10-K or 10-Q filed within the cutoff calendar quarter. Answer 'yes' only if management describes an actual weakening in customer or end-market demand for any product or service the company sells, occurring in the current reported quarter, year to date or fiscal year. Answer 'other' if the passages use these words in a clearly different sense, such as demand for a credit facility, or cite general economic conditions without a stated effect on the company's sales. Answer null if the evidence is insufficient, ambiguous or undated. Exclude hypothetical or possible risks, forecasts and expectations, prior-period comparisons with no current-period effect, generic risk-factor wording, and demand for the company's own securities. Set period to the period end shown in the filing title. Set reason to a very short phrase.",
+    "rules": [
+      [["demand declined", "demand decline*", "demand decreased", "demand weakened", "demand weakness", "demand softened", "demand slowed", "demand slowdown", "lower demand", "weaker demand", "softer demand", "softening demand", "weak demand", "reduced demand", "declining demand", "decreasing demand", "decline in demand", "decrease in demand", "weakness in demand", "slowdown in demand"]],
+      [["demand"],
+       ["declin*", "decreas*", "weak*", "slow*", "fell", "fallen", "reduc*", "lower", "deteriorat*", "contract*", "softer", "softening", "drop*"]],
+      [["customer spending", "consumer spending", "customer demand", "consumer demand", "end market*", "end-market*", "market demand", "industry demand", "purchasing activity", "customer orders", "orders from customers", "bookings", "order intake", "backlog"],
+       ["declin*", "decreas*", "weak*", "slow*", "fell", "lower", "reduc*", "deteriorat*", "contract*", "softer", "softening"]],
+      [["orders", "bookings", "sales volume*", "unit volume*", "volume*", "shipments"],
+       ["declin*", "decreas*", "fell", "lower", "down", "weak*"]],
+      [["customers delayed", "customers deferred", "customers postponed", "delayed purchases", "deferred purchases", "postponed purchases", "customers pulled back", "customers cut back", "cut back on spending", "pulled back on spending", "customers reduced inventory", "customers reduce inventory", "destocking", "inventory reduction", "lower spending", "spending slowed", "spending softened"]]
+    ]
+  }
+}

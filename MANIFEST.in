@@ -40,3 +40,5 @@ include docs/examples/inventory/README.md
 include docs/examples/inventory/score.py
 include docs/examples/inventory/audit.csv
 include docs/examples/inventory/design.py
+include docs/examples/inventory/trial.py
+include docs/examples/inventory/*.json

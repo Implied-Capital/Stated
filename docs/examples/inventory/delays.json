@@ -1,0 +1,21 @@
+{
+  "question": "Does management report customers postponing orders, purchases or buying decisions due to economic uncertainty?",
+  "plan": {
+    "instructions": "Answer yes only if the most recently accepted 10-K or 10-Q filed in the cutoff calendar quarter states, as an actual event, that customers in any business postponed, delayed, deferred or paused orders, purchases or buying decisions in the current reported quarter, year to date or year, because of economic uncertainty or conditions. Answer other if a clear alternative cause is stated, such as supply shortages or regulation. Answer null if evidence is insufficient, ambiguous or undated. Exclude hypothetical or possible risks, prior periods alone, forecasts, expectations and general statements about demand that do not describe customer deferral. Set period to the period end from the filing title. Set reason to a very short phrase.",
+    "rules": [
+      [["postpon*", "delay*", "defer*", "deferr*", "put off", "pushed out", "push out", "held off", "hold off", "paus*"],
+       ["customer*", "client*", "buyer*", "purchas*", "order*", "spending"],
+       ["uncertain*", "economic", "macroeconomic", "recession", "inflation", "tariff*", "interest rate*"]],
+      [["hesitat*", "reluctan*", "cautious*", "wait and see", "on hold"],
+       ["customer*", "client*", "buyer*", "purchas*", "order*", "spending", "budget*"],
+       ["uncertain*", "economic", "macroeconomic", "recession", "inflation", "tariff*"]],
+      [["uncertainty", "uncertain", "economic conditions", "macroeconomic conditions", "economic environment"],
+       ["customer*", "client*", "buyer*"],
+       ["postpon*", "delay*", "defer*", "deferr*", "hesitat*", "put off", "pushed out", "paus*"]],
+      [["buying decision*", "purchasing decision*", "purchase decision*", "capital spending", "capital expenditure*", "spending decision*"],
+       ["postpon*", "delay*", "defer*", "deferr*", "put off", "pushed out", "paus*"]],
+      [["postponed", "postponing", "postponement*", "deferred", "deferring", "deferral*", "delayed purchase*", "delayed order*", "delayed decision*"],
+       ["customer*", "client*", "buyer*"]]
+    ]
+  }
+}
