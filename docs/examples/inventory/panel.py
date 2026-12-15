@@ -142,20 +142,20 @@ def prepare(folder, index):
     build(folder, "repeat", rows[:1000])
 
 
-def build(folder, name, rows):
+def build(folder, name, rows, definition=DEFINITION, *, sample=None):
     directory = folder / name
     directory.mkdir()
     subjects, ranges = {}, {}
     with RecordStore(directory / "trial.sqlite", layer="inventory-trial") as db:
-        db.define_feature(**DEFINITION, author_id="example")
-        db.schedule_feature(KEY, every="quarter", start="2021-03-31")
+        db.define_feature(**definition, author_id="example")
+        db.schedule_feature(definition["key"], every="quarter", start="2021-03-31")
         for row in rows:
             cik = row["cik"]
             if cik not in subjects:
                 subjects[cik] = db.create("Entity", text=row["company"], author_id="example", attributes={"cik": cik}).id
             if not row.get("ranges"):
                 continue
-            body = gzip.decompress(cached(folder, row).read_bytes())
+            body = gzip.decompress(cached(sample or folder, row).read_bytes())
             if sha256(body).hexdigest() != row["sha256"]:
                 raise ValueError("cached source changed")
             title = f"{row['company']} {row['form']} period end {row['period'] or 'unknown'}"
@@ -167,10 +167,10 @@ def build(folder, name, rows):
     (directory / "ids.json").write_text(json.dumps(dict(subjects=subjects, ranges=ranges)), encoding="utf-8")
 
 
-def run(directory, harness, workers=16):
+def run(directory, harness, workers=16, key=KEY):
     ids = json.loads((directory / "ids.json").read_text(encoding="utf-8"))
     with (directory / "readings.jsonl").open("a", encoding="utf-8") as log:
-        result = run_features(directory / "trial.sqlite", KEY, ids["subjects"].values(), harness=harness, workers=workers,
+        result = run_features(directory / "trial.sqlite", key, ids["subjects"].values(), harness=harness, workers=workers,
                               end="2025-12-31", forms=["10-K", "10-Q"], reading="single", passage_ranges=ids["ranges"],
                               max_age_months=3, session_minutes=3, author_id="benchmark/claude-haiku-5-5",
                               on_result=lambda r: print(json.dumps(asdict(r)), file=log, flush=True))
@@ -179,13 +179,14 @@ def run(directory, harness, workers=16):
     return result.remaining
 
 
-def export(directory, rows):
+def export(directory, rows, definition=DEFINITION):
+    key = definition["key"]
     subjects = json.loads((directory / "ids.json").read_text(encoding="utf-8"))["subjects"]
     with RecordStore(directory / "trial.sqlite", as_of="2025-12-31", read_only=True) as db:
-        if db.read_feature(KEY).instructions != DEFINITION["instructions"]:
+        if db.read_feature(key).instructions != definition["instructions"]:
             raise ValueError("different feature definition")
         values = {(v["entity_id"], v["date"]): v for subject in subjects.values()
-                  for v in db.feature_values(KEY, entity_id=subject).values}
+                  for v in db.feature_values(key, entity_id=subject).values}
         for r in rows:
             if r["cik"] not in subjects:
                 continue
@@ -212,7 +213,7 @@ def export(directory, rows):
                     raise ValueError("uncited classification")
             yield {k: r.get(k, "") for k in ("cik", "company", "cutoff", "period", "form", "published", "filing",
                                              "sha256", "stratum", "hits")} | dict(
-                status=status, indicator={"headwind": 1, "other": 0, "no_match": 0}.get(status),
+                status=status, indicator={definition["categories"][0]: 1, "other": 0, "no_match": 0}.get(status),
                 citations=json.dumps(spans), explanation=reason)
 
 

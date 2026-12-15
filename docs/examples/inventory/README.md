@@ -167,3 +167,38 @@ Inspect the instructions against your question before using them.
 A valid format cannot guarantee that the screen finds enough evidence.
 For a blind benchmark keep the first valid design and document errors
 without tuning on the test filings.
+
+### Run a generated design
+
+The five examples keep the first valid design for [customer destocking](destocking.json),
+[purchasing delays](delays.json), [pricing](pricing.json), [wage pressure](labor.json)
+and [weaker demand](demand.json). The pricing question measures whether
+management attributed a revenue benefit to higher selling prices.
+It makes no judgment about the company's ability to sustain those prices.
+
+Start with the sample created by `panel.py prepare` above. Use one
+output directory per design. The screen uses no model calls. Review
+the candidate count before starting `read`, which invokes Claude Code
+with Haiku 5.5 once per candidate plus any retries. A broad question can
+select nearly all the reports. Allow several GB for the sample and each
+additional reading database.
+
+```bash
+example=docs/examples/inventory
+python "$example/trial.py" screen "$work" "$work/labor" "$example/labor.json" --key reported_labor
+python "$example/trial.py" read "$work" "$work/labor" --workers 16
+```
+
+Use your own `design.json` in place of `labor.json` for another question.
+Each screen checks the frozen filing hashes, replaces the inventory
+matches, merges windows as above and keeps the first eight in filing
+order. The design and selected ranges stay together in `inputs.json`.
+Only the definition and original passages go to the reader.
+
+The export in `$work/labor/panel.csv` uses `yes` for a positive disclosure.
+It retains the other statuses and missing values described above.
+The trial keeps each issuer's dates together, starting with the issuers
+with the most matches. Use `--parts 2` or `--parts 4` to divide the
+500 companies evenly across smaller databases. Resume an interrupted
+reading with the same command. Keep all per-part `summary.jsonl` files
+to include earlier attempts in usage totals.

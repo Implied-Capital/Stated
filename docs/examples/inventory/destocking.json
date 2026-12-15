@@ -1,0 +1,21 @@
+{
+  "question": "Does management attribute weaker orders, sales, shipments, volumes or demand to customers or distributors working down their inventories?",
+  "plan": {
+    "instructions": "Answer whether management attributes weaker orders, sales, shipments, volumes or demand to customers or distributors working down, reducing or correcting their own inventories (destocking, channel inventory adjustment). Use only the most recently accepted 10-K or 10-Q filed in the cutoff calendar quarter. Consider the reported quarter, year to date and fiscal year. Answer \"yes\" only for an actual disclosure, in any business line, that makes this attribution. Answer \"other\" for a clear alternative meaning, such as the subject's own inventory reduction or customers rebuilding inventory. Answer null for insufficient, ambiguous or undated evidence. Exclude hypothetical risks, forecasts, expectations, prior periods alone, and weakness attributed to other causes. Give period as the period end from the filing title, and reason in a few words.",
+    "rules": [
+      [["destock*", "de stock*", "destocking", "inventory digestion", "inventory correction*", "inventory adjustment*", "channel inventor*", "channel inventories", "working down inventor*", "work down inventor*", "worked down inventor*", "working down inventories", "drawing down inventor*", "drew down inventor*", "drawn down inventor*", "drawing down inventories", "burning off inventor*", "burned off inventor*"],
+       ["customer*", "distributor*", "dealer*", "retailer*", "reseller*", "wholesaler*", "OEM*", "channel partner*", "end user*", "end customer*", "franchisee*"]],
+      [["weaker orders", "lower orders", "softer orders", "orders declined", "order decline*", "lower shipments", "reduced shipments", "lower sales", "weaker sales", "softer sales", "softer demand", "lower demand", "weaker demand", "demand softness", "decline in demand", "lower volumes", "reduced volumes", "lower purchases", "lower order*", "reduced orders"],
+       ["inventor*", "inventories"],
+       ["customer*", "distributor*", "dealer*", "retailer*", "reseller*", "wholesaler*", "OEM*", "channel partner*", "end user*", "end customer*", "franchisee*"]],
+      [["customer inventor*", "customers inventor*", "customer inventories", "customers inventories", "distributor inventor*", "distributor inventories", "dealer inventor*", "dealer inventories", "retailer inventor*", "retailer inventories", "reseller inventor*", "reseller inventories", "wholesaler inventor*", "wholesaler inventories", "partner inventor*", "partner inventories", "OEM inventor*", "OEM inventories", "channel inventor*"],
+       ["order*", "sales", "shipment*", "demand", "volume*", "purchas*", "restock*", "sell through"]],
+      [["working down", "work down", "worked down", "drawing down", "drew down", "burning off", "burn off", "run down", "running down", "ran down"],
+       ["inventor*", "inventories"],
+       ["customer*", "distributor*", "dealer*", "retailer*", "reseller*", "wholesaler*", "OEM*", "channel*", "partner*"]],
+      [["destock*", "de stock*", "destocking", "inventory digestion", "inventory correction*", "channel inventor*", "channel inventories", "inventory adjustment*", "digesting inventor*"]],
+      [["excess inventor*", "excess inventories", "excess stock*", "overstock*", "over stock*", "inventory overhang*", "inventory glut*"],
+       ["customer*", "distributor*", "dealer*", "retailer*", "reseller*", "wholesaler*", "OEM*", "channel*"]]
+    ]
+  }
+}

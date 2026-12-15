@@ -1,0 +1,17 @@
+{
+  "question": "As an observable measure of pricing power, does management credit higher realized selling prices with a positive contribution to revenue, distinct from changes in volume or mix?",
+  "plan": {
+    "instructions": "Answer exactly \"yes\" if the passages state that, in the current reported quarter, year to date or fiscal year of one business, higher realized selling prices (not volume or product mix) added to or drove revenue or sales. Answer exactly \"other\" if they clearly report a different meaning, such as price reducing revenue, or a price increase in costs, inputs or securities. Answer null if the evidence is insufficient, ambiguous or undated. Exclude hypothetical risks, forecasts, targets, plans, and passages about prior periods alone. Use only the most recently accepted 10-K or 10-Q in the cutoff calendar quarter. Set period to the period end from the filing title. Give a reason of a few words.",
+    "rules": [
+      [["average selling price*", "average sales price*", "average realized price*", "realized selling price*", "realized price*", "average realized pricing", "realized pricing", "price realization", "price realisation", "selling price increase*", "sales price increase*", "average price increase*"]],
+      [["price increase*", "price increases", "pricing increase*", "price improvement*", "higher prices", "higher pricing", "increased prices", "increased pricing", "pricing actions", "pricing initiative*", "price actions", "list price*", "surcharge*", "pass through", "pass-through", "passed through", "passthrough"]],
+      [["price*", "pricing"],
+       ["revenue*", "net sales", "sales"],
+       ["volume*", "mix"]],
+      [["higher", "increase*", "improv*", "benefit*", "favorabl*"],
+       ["average selling price*", "realized price*", "selling price*", "sales price*", "average price*", "pricing", "price realization"]],
+      [["price variance*", "price effect*", "price impact*", "price volume", "price mix", "price-volume"],
+       ["revenue*", "net sales", "sales"]]
+    ]
+  }
+}
