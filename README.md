@@ -72,6 +72,23 @@ apple.review()
 
 Stop the local viewer with Ctrl+C. In a notebook, [use `block=False`](docs/python-api.md#review-saved-readings) to keep working.
 
+## Bring your own returns
+
+Pass a CSV path or pandas DataFrame with `date`, `cik` and `return`. Include every
+trading date. Use decimal close-to-close total returns, so 1% is `0.01`.
+
+```python
+from stated import align_returns
+
+panel = align_returns(df, "returns.csv")
+print(panel[["date", "cik", "cutoff", "exposure", "return"]])
+```
+
+The first date establishes the starting close. Each subsequent return gets the
+latest feature reading dated before its starting close. Your data stays local.
+With a larger universe, [estimate daily factor returns](docs/factors.md#bring-your-own-returns)
+directly from the same file.
+
 ## Build your own feature
 
 - **Pick the measure.** Use `bool` for yes or no, `int` for counts, `float` for amounts or ratios, `str` with a list of categories, or `datetime.date` for dates. By default Stated reads the newest 10-K or 10-Q at each calendar quarter end.

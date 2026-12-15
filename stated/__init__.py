@@ -1,5 +1,6 @@
 from .store import Citation, CitationPage, Connections, Contribution, DocumentContext, Expansion, Layer, Link, Merge, Passage, Reached, Record, RecordPage, RecordStore, RelationUsage, SourceSegment
 from .api import Feature
+from .returns import align_returns, factor_returns
 from .answers import AnswerCheck, check_answer
 from .formulas import ModelCheck, VariableCheck, evaluate
 from .layers import LayerAttachment, LayerExport
@@ -10,7 +11,7 @@ from .reranking import OpenRouterReranker, Reranker, ScoredSegment
 from .rse import ExtractedSegment, extract_segments
 from .retrieval import RetrievalResult, retrieve
 
-__all__ = ["Feature", "Citation", "CitationPage", "Connections", "Contribution", "DocumentContext", "Expansion", "Layer", "Link", "Merge", "Passage", "Reached", "Record", "RecordPage", "RecordStore", "RelationUsage", "SourceSegment",
+__all__ = ["Feature", "align_returns", "factor_returns", "Citation", "CitationPage", "Connections", "Contribution", "DocumentContext", "Expansion", "Layer", "Link", "Merge", "Passage", "Reached", "Record", "RecordPage", "RecordStore", "RelationUsage", "SourceSegment",
            "AnswerCheck", "check_answer", "ModelCheck", "VariableCheck", "evaluate", "LayerAttachment", "LayerExport", "LayerWriter", "ContextWriter", "OpenRouterContextWriter", "write_document_context",
            "Embedder", "OpenAIEmbedder", "OpenRouterEmbedder", "embed_source",
            "OpenRouterReranker", "Reranker", "ScoredSegment", "ExtractedSegment", "extract_segments",
