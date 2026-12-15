@@ -171,3 +171,47 @@ class PythonFeatureTests(unittest.TestCase):
         plan = self.feature.estimate(ciks=[1], start="2024-01-01", end="2024-03-31", sample=sample)
         self.assertEqual(plan["estimated_readings"], 1)
         self.assertIsNone(plan["estimated_reader_usd"])
+
+    def test_review_scopes_checks_to_the_last_selection_without_opening_ask(self):
+        from urllib.request import urlopen
+        from pandas import DataFrame
+        self.reader.side_effect = lambda prompt, **kw: (self.yes.replace("true", "false")
+                                                        if "unchanged" in prompt else self.yes)
+        self.feature.run(ciks=[1, 2], start="2024-01-01", end="2024-09-30", progress=False)
+        membership = DataFrame({"date": ["2024-03-31", "2024-09-30"], "cik": [2, 1]})
+        self.feature.run(universe=membership, start="2024-01-01", end="2024-09-30", progress=False)
+        self.reader.reset_mock()
+        server = self.feature.review(open_browser=False, block=False)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        def get(path):
+            with urlopen(f"http://127.0.0.1:{server.server_port}/api/{path}", timeout=5) as response:
+                return json.load(response)
+
+        panel = get(f"features/{get('status')['review']}/readings")
+        self.assertTrue(panel["scoped"])
+        self.assertEqual(panel["dates"], ["2024-03-31", "2024-09-30"])
+        first, second = panel["rows"]
+        self.assertEqual(list(first["cells"]), ["2024-09-30"])
+        self.assertEqual(list(second["cells"]), ["2024-03-31"])
+        self.assertIsNone(second["cells"]["2024-03-31"][0])
+        value, record, day = first["cells"]["2024-09-30"]
+        self.assertEqual((value, day), (False, "2024-06-30"))
+        self.assertEqual(get("records/" + record)["citations"][0]["quote"], "Prices were unchanged.")
+        self.reader.assert_not_called()
+        self.assertFalse(self.path.with_name("research.threads.sqlite").exists())
+
+    def test_review_reopens_only_a_matching_saved_definition(self):
+        with self.assertRaisesRegex(ValueError, "Run raised"):
+            self.feature.review()
+        self.feature.run(ciks=[1], start="2024-01-01", end="2024-03-31", progress=False)
+        with self.assertRaisesRegex(ValueError, "differs"):
+            Feature("raised", "Some other question", bool, db=self.path).review()
+        fresh = Feature("raised", self.feature.question, bool, db=self.path)
+        with patch("stated.ui.server.run_app") as launch:
+            fresh.review()
+        self.assertIsNone(launch.call_args.kwargs["review"][1])
+        with self.assertRaisesRegex(ValueError, "No research file"), patch("stated.pull.start_from_catalog") as start:
+            Feature("x", "Read?", int, db=self.path.parent / "no.sqlite").review()
+        start.assert_not_called()

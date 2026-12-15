@@ -64,7 +64,13 @@ df.to_csv("apple_share.csv", index=False)
 
 The preview made two model calls. The saved run produced eight rows from four more calls, one per new 10-K. The estimate uses filing dates and the reader cost reported by your preview. It excludes retrieval fees.
 
-Run the same call again to resume after an interruption or reload a completed table. Use a new feature name when you change the question. To inspect saved values and citations, run `stated ui` and open **Features**.
+Run the same call again to resume after an interruption or reload a completed table. Use a new feature name when you change the question. To inspect a value, open the table in your browser and click a cell to see its filing evidence.
+
+```python
+apple.review()
+```
+
+Stop the local viewer with Ctrl+C. In a notebook, [use `block=False`](docs/python-api.md#review-saved-readings) to keep working.
 
 ## Build your own feature
 

@@ -1,7 +1,7 @@
 """Python entry point for scalar features over company filings."""
 
 from bisect import bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 import json
 import os
@@ -30,7 +30,7 @@ def _today():
     return datetime.now(UTC).date().isoformat()
 
 
-def _workspace(db):
+def _workspace(db, *, create=True):
     from .pull import start_from_catalog
 
     if os.environ.get("STATED_AS_OF") or os.environ.get("STATED_READ_ONLY") == "1":
@@ -41,6 +41,8 @@ def _workspace(db):
         path = local if local.is_file() else Path.home() / "Stated" / local
     path = Path(path).expanduser().resolve()
     if not path.exists():
+        if not create:
+            raise ValueError(f"No research file at {path}. Run the feature first.")
         print(f"Downloading the Stated filing catalog to {path}", file=sys.stderr)
         path.parent.mkdir(exist_ok=True, parents=True)
         start_from_catalog(path, layer="fund")
@@ -158,6 +160,7 @@ class Feature:
     categories: tuple[str, ...] | None = None
     forms: tuple[str, ...] = ("10-K", "10-Q")
     db: str | Path | None = None
+    _selection: tuple | None = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self):
         if not isinstance(self.name, str) or not re.fullmatch("[a-z][a-z0-9_]*", self.name) or self.name in (
@@ -180,6 +183,10 @@ class Feature:
             instructions += "\n\nRead the latest matching filing (" + (", ".join(self.forms) or "all forms") + ")."
         return dict(key=self.name, instructions=instructions, type=kind[self.type], units=self.units,
                     min=self.min, max=self.max, categories=self.categories, author_id="stated-python")
+
+    def _matches(self, definition):
+        return not definition.formula and all(getattr(definition, key) == value
+                                              for key, value in self._spec().items() if key != "author_id")
 
     def _frame(self, rows, usage):
         pd = _pandas()
@@ -228,8 +235,7 @@ class Feature:
             except KeyError:
                 definition = None
             if definition:
-                if definition.formula or any(getattr(definition, k) != v for k, v in self._spec().items()
-                                             if k != "author_id"):
+                if not self._matches(definition):
                     raise ValueError(f"{self.name} is already defined differently. Choose a new feature name.")
                 if definition.every is not None:
                     anchor = min(definition.start, days[0])
@@ -311,4 +317,23 @@ class Feature:
         for suffix in ("as_of", "checked", "available"):
             key = f"{self.name}_{suffix}"
             frame[key] = _pandas().to_datetime(frame[key], utc=suffix == "available", format="ISO8601")
+        # Selection for the local viewer only. Readings always come from the graph.
+        object.__setattr__(self, "_selection", (path, definition.id, dates))
         return frame
+
+    def review(self, *, port=0, open_browser=True, block=True):
+        """Open the last completed selection, or all saved readings for this definition in a new session."""
+        from .ui.server import run_app
+        if self._selection:
+            path, identity, dates = self._selection
+            path = _workspace(path, create=False)
+        else:
+            path, identity, dates = _workspace(self.db, create=False), self.name, None
+        with RecordStore(path, read_only=True) as store:
+            try:
+                definition = store.read_feature(identity)
+            except KeyError:
+                raise ValueError(f"Run {self.name} before opening its review.") from None
+            if not self._matches(definition):
+                raise ValueError(f"The saved definition of {self.name} differs from this feature.")
+        return run_app(path, port=port, open_browser=open_browser, review=(definition.id, dates), block=block)
