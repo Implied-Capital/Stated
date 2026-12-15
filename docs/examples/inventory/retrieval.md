@@ -5,6 +5,9 @@ screening identified 74. Hybrid cost 4.4 times as much per observation with
 the index already built. It gave 2.1 times as many definite readings on the
 random filings. Both search methods sent almost every report to the reader.
 
+The [cost experiment](efficiency.md) tests cheaper reranking and reading
+on these same filings and measures how often a repeated reading changes.
+
 ## Test
 
 We fixed the [original five definitions](experiment.md), reader instructions and
