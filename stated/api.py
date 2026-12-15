@@ -10,6 +10,7 @@ import re
 import sys
 from threading import Lock
 
+from .derived import Operand, from_table, saved, saved_rows
 from .feature_runs import FeatureRun, SessionResult, _single, run_features
 from .features import _day, _missing_dates, check_value, scheduled_dates, table
 from .filing_search import FilingSearch
@@ -148,7 +149,7 @@ def _preview(store, definition, excerpts, answer):
 
 
 @dataclass(frozen=True)
-class Feature:
+class Feature(Operand):
     """A typed question about the newest matching filing at each cutoff."""
 
     name: str
@@ -175,6 +176,12 @@ class Feature:
         object.__setattr__(self, "forms", _names(self.forms, "forms"))
         with RecordStore(":memory:") as store:
             store.define_feature(**self._spec())
+
+    saved = staticmethod(saved)
+    from_table = staticmethod(from_table)
+
+    def _rows(self, end):
+        return saved_rows(self.name, self.db, end, expected=self)
 
     def _spec(self):
         kind = {bool: "boolean", int: "count", float: "number", str: "category", date: "date"}

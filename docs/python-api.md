@@ -90,6 +90,38 @@ unless `progress=False`. Each company's dates run in order. A failed run
 raises an error with the number of pending dates. Rerun the same call to
 finish the work. Completed dates stay in the returned table.
 
+## Derive features
+
+Combine saved numeric, count or boolean features with constants and local
+tables using `+`, `-`, `*` and `/`. Use the original `Feature` after a run or
+load it by key in a new session. For example, if quarterly growth is a fraction,
+this gives acceleration in percentage points.
+
+```python
+growth = Feature.saved("organic_revenue_growth")
+acceleration = 100 * (growth - growth.lag(1))
+changes = acceleration.compute("change_pp", as_of="2026-06-30")
+print(changes.dropna(subset=["change_pp"]).iloc[0].inputs)
+```
+
+- Ask the reader to set `period` to a label like `FY2025` or `FY2025Q1`. Stated
+  recognizes “fiscal 2025” and “fiscal year 2025” too. Calendar years and
+  quarters (`CY`) stay separate. Unknown periods cannot be joined or lagged.
+- `Feature.from_table("sales", data)` accepts a DataFrame or local CSV path.
+  Include `cik`, `period`, `sales` and `available` (an ISO timestamp with time
+  zone). Give each revision its own release timestamp. Keep units consistent.
+- `compute` reads all saved issuers through the inclusive UTC cutoff (default
+  today). It emits a row on each input release or saved reading date, including
+  missing results. Repeated checks of unchanged readings add no rows.
+  A revision updates the calculation for the newest known period, beginning
+  on the revision date. `lag(n)` counts periods, including gaps. `yoy()` returns
+  fractional growth over one year. A missing operand or zero divisor yields null.
+- `inputs` holds the readings and citations or one-based data row numbers.
+  The output’s `_available` timestamp tracks the latest supporting evidence
+  when known. Use the row’s `date` as the cutoff for [returns](factors.md#bring-your-own-returns).
+  Imports and expressions stay in memory. Computing them makes no model calls
+  and writes nothing to the research file.
+
 ## Review saved readings
 
 `prices.review()` opens a local, read-only table of the last completed run on
