@@ -15,10 +15,14 @@ def check(page):
         page.get_by_role("button", name=name, exact=True).click()
 
     heading = page.locator("h1").first
+    crumbs = page.locator("nav > :not(details)")
     expect(heading).to_have_text("Your features")
+    expect(crumbs).to_have_text(["Features"])
     click("proposed_acquisitions")
+    expect(crumbs).to_have_text(["Features", "/", "proposed_acquisitions"])
     click("Review by date")
     page.get_by_placeholder("Company or CIK").fill("sky")
+    expect(crumbs).to_have_text(["Features", "/", "proposed_acquisitions"])
     page.get_by_label("As of").select_option("2025-10-28")
     page.locator("td.num button").first.click()
     click("Full history")
@@ -29,8 +33,10 @@ def check(page):
     expect(page.locator('button[aria-pressed="true"]')).to_have_count(1)
     page.go_forward()
     expect(heading).to_have_text("Skyworks Solutions, Inc.")
+    expect(crumbs).to_have_text(["Features", "/", "proposed_acquisitions", "/", "Skyworks Solutions, Inc."])
     click("proposed_acquisitions")
     expect(page.get_by_role("button", name="Full history")).to_be_visible()
+    expect(page.get_by_role("searchbox")).to_have_value("sky")
     page.go_back()
     expect(page.get_by_role("button", name="Review by date")).to_be_visible()
     page.go_back()
@@ -47,6 +53,7 @@ def check(page):
         pending[0].continue_()
     page.wait_for_load_state("networkidle")
     expect(heading).to_have_text("Your features")
+    expect(crumbs).to_have_text(["Features"])
 
 
 if __name__ == "__main__":

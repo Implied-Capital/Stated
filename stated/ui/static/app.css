@@ -14,9 +14,10 @@ button { cursor: pointer; background: #FFFFFF; border: 1px solid var(--ink); pad
 .evidence .muted { color: var(--mute); font-size: 12px; }
 #main { min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
 #nav { width: min(760px, 100% - 48px); padding: 20px 0 0; display: flex; align-items: baseline; gap: 12px; font-size: 14px; color: var(--mute); }
-#nav strong, #nav [aria-current] { color: var(--ink); }
+#nav [aria-current] { color: var(--ink); }
+#nav > button:not(:first-child), #nav [aria-current] { overflow-wrap: anywhere; }
 #nav button { height: auto; padding: 0; border: 0; text-decoration: underline; text-underline-offset: 3px; }
-#nav details { margin-left: auto; text-align: right; }
+#nav details { margin-left: auto; text-align: right; flex: none; }
 #nav summary { cursor: pointer; }
 #nav details button { margin: 8px 0 0 16px; }
 #view { width: min(760px, 100% - 48px); padding: 32px 0 48px; flex-grow: 1; }
