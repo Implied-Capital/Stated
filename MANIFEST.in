@@ -48,3 +48,6 @@ include docs/examples/inventory/experiment.md
 include docs/examples/inventory/calibrate.py
 include docs/examples/inventory/holdout.py
 include docs/examples/inventory/calibration.md
+include docs/examples/search/evidence.py
+include docs/examples/search/financebench.csv
+include docs/examples/search/README.md
