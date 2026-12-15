@@ -101,6 +101,22 @@ Stated matches the fiscal year and CIK before doing the math. Until both
 inputs arrive, growth stays missing. [Inspect the four inputs or compute
 quarterly changes](docs/python-api.md#derive-features) without another model call.
 
+## Which companies grew faster than their peers?
+
+With the [published features](docs/features.md#read-a-published-release) in your
+local catalog, compare each company’s growth with a benchmark weighted by its
+own business mix. A company with 60% of sales in diagnostics and 40% in tools
+gets a 60/40 blend of the two peer medians.
+
+```python
+from stated import mix_adjusted_growth
+
+results = mix_adjusted_growth("2026-11-30")
+print(results.query("status == 'ok'")[["company", "growth", "peer_growth", "excess_growth"]])
+```
+
+[Inspect the peers, coverage rules and underlying evidence](docs/python-api.md#compare-growth-by-business-mix).
+
 ## Bring your own returns
 
 Pass a CSV path or pandas DataFrame with `date`, `cik` and `return`. Include every
