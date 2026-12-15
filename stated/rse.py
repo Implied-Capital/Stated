@@ -23,6 +23,7 @@ def extract_segments(segments: Sequence[SourceSegment], scores: Sequence[float |
                      count_tokens: Callable[[str], int],
                      max_segment_tokens: int = 2000, max_total_tokens: int = 6000,
                      max_segments: int = 5, max_segment_passages: int = 32,
+                     max_total_passages: int | None = None,
                      irrelevant_chunk_penalty: float = 0.18,
                      minimum_value: float = 0.5, decay_rate: float = 30,
                      chunk_length_adjustment: bool = True) -> tuple[ExtractedSegment, ...]:
@@ -33,6 +34,8 @@ def extract_segments(segments: Sequence[SourceSegment], scores: Sequence[float |
     hard boundaries. Budgets use the supplied tokenizer, including a header and
     two separating newlines per returned span. No storage or model calls occur.
     """
+    if max_total_passages is not None and (type(max_total_passages) is not int or max_total_passages < 1):
+        raise ValueError("max_total_passages must be a positive integer")
     if not callable(count_tokens):
         raise ValueError("count_tokens must be callable")
     for name, value in (("max_segment_tokens", max_segment_tokens),
@@ -90,6 +93,11 @@ def extract_segments(segments: Sequence[SourceSegment], scores: Sequence[float |
 
     used, results, remaining, token_counts = set(), [], max_total_tokens, {}
     while len(results) < max_segments:
+        span_limit = max_segment_passages
+        if max_total_passages is not None:
+            span_limit = min(span_limit, max_total_passages - len(used))
+            if not span_limit:
+                break
         best = None
         best_value = float("-inf")
         for block_index, block in enumerate(blocks):
@@ -99,7 +107,7 @@ def extract_segments(segments: Sequence[SourceSegment], scores: Sequence[float |
                 if index in used or values[index] < 0:
                     continue
                 value = 0.0
-                for end in range(start, min(start + max_segment_passages, len(block))):
+                for end in range(start, min(start + span_limit, len(block))):
                     index = block[end]
                     if index in used:
                         break

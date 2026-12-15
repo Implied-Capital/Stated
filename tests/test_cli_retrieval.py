@@ -55,9 +55,12 @@ class CLIRetrievalTests(unittest.TestCase):
         self.assertEqual(list(result), ["excerpts"])  # Every command prints one JSON object.
         return result["excerpts"]
 
-    def respond(self, endpoint, payload):
+    def respond(self, endpoint, payload, *, fast=False):
         if endpoint == "alpha/decisions":
             documents = [payload["state"]]
+        elif fast:
+            documents = [dict(zip(("document_context", "passage"), text.split("\n\n", 1), strict=True))
+                         for text in payload["documents"]]
         else:
             documents = [json.loads(document) for document in payload["documents"]]
         # A search inside one short document hands the reranker every passage, not only those that say "Grid".
@@ -86,7 +89,7 @@ class CLIRetrievalTests(unittest.TestCase):
 
                 def post(reranker, endpoint, payload):
                     seen.append(reranker.model)
-                    return self.respond(endpoint, payload)
+                    return self.respond(endpoint, payload, fast=reranker.model == "cohere/rerank-5-fast")
 
                 with patch.object(OpenRouterReranker, "_post", new=post):
                     excerpt, = self.call("Grid", "--source-id", self.source.id)
