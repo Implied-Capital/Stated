@@ -94,18 +94,6 @@ function grid(head, rows) {
   return el("div", { class: "scroll" }, [el("table", { class: "grid" }, [el("thead", {}, [el("tr", {}, head)]), el("tbody", {}, rows)])]);
 }
 
-async function openReview(feature) {
-  try {
-    const data = await api(`/api/features/${encodeURIComponent(feature)}/readings`);
-    state.review = { ...data, end: data.dates.length, day: data.dates.at(-1), first: 0, search: "", order: 0 };
-    state.view = "review";
-    render();
-    window.scrollTo(0, 0);
-  } catch (error) {
-    $("view").replaceChildren(el("p", { text: error.message }), mapButton("All features", openFeatures));
-  }
-}
-
 // The distribution is over all recorded observations at this cutoff, before filtering or paging.
 function distribution(d, values) {
   const strip = el("div", { class: "distribution" });
@@ -191,7 +179,9 @@ function renderReview(panel) {
     const previous = table.querySelector('[aria-pressed="true"]');
     previous?.setAttribute("aria-pressed", "false");
     evidence.closest("tr")?.remove();
+    panel.selected = null;
     if (previous === button) return;
+    panel.selected = { company: row.id, day };
     button.setAttribute("aria-pressed", "true");
     const [value, id, origin] = row.cells[day];
     const body = el("div", { class: "evidence" });
@@ -208,7 +198,9 @@ function renderReview(panel) {
     });
   }
 
-  function draw() {
+  function draw(selected = null) {
+    let reopen;
+    panel.selected = null;
     const { day, order } = panel;
     const recorded = rows.filter(r => r.cells[day]);
     const values = recorded.map(r => r.cells[day][0]).filter(v => v !== null);
@@ -242,6 +234,7 @@ function renderReview(panel) {
     periods.replaceChildren(el("span", { class: "muted", text: "Click a value for evidence" }));
     if (panel.end > width) periods.append(mapButton("← Earlier", () => shift(-1)));
     if (panel.end < dates.length) periods.append(mapButton("Later →", () => shift(1)));
+    if (panel.first >= matching.length) panel.first = 0;
     const page = matching.slice(panel.first, panel.first + height);
     const head = visible.map(date => {
       const active = day === date, sorted = active && order;
@@ -261,6 +254,7 @@ function renderReview(panel) {
             [cell[0] === null ? el("span", { text: "Unknown" }) : shown(cell[0], d.units)]);
           button.setAttribute("aria-label", `${row.name}, ${day}, ${button.textContent}`);
           button.onclick = () => select(button, row, day);
+          if (row.id === selected?.company && day === selected.day) reopen = button.onclick;
           return el("td", { class: "num" }, [button]);
         })
       ]))));
@@ -271,10 +265,11 @@ function renderReview(panel) {
     if (matching.length > height) pager.append(el("span", { text: `${panel.first + 1}–${panel.first + page.length} of ${number(matching.length)}` }));
     if (panel.first + height < matching.length) pager.append(mapButton("Next", () => move(height)));
     evidence.replaceChildren();
+    reopen?.();
   }
   search.oninput = () => { panel.search = search.value; panel.first = 0; draw(); };
   node.append(summary, el("div", { class: "actions" }, [search, filter, periods]), table, pager);
-  draw();
+  draw(panel.selected);
   return node;
 }
 
@@ -372,6 +367,7 @@ function renderFeature(found) {
       button.onclick = () => { state.sort = { key, desc: sorted ? !state.sort.desc : false }; found.first = 0; draw(); };
       return el("th", { class: key === "values" ? "num" : "", "aria-sort": sorted ? (state.sort.desc ? "descending" : "ascending") : "none" }, [button]);
     });
+    if (found.first >= matches.length) found.first = 0;
     const rows = matches.slice(found.first, found.first + limit).map(s => {
       const company = el("td", {}, [mapButton(s.subject, () => openSeries(d.id, s.subject_id))]);
       const checked = el("td", { class: "date", text: s.checked });
@@ -455,11 +451,7 @@ function seriesChart(series) {
 function renderSeries(series) {
   const d = series.definition, written = d.written_at.slice(0, 10);
   const back = el("button", { type: "button", class: "link", text: d.key });
-  back.onclick = () => {
-    if (state.review?.definition.id !== d.id) return openFeature(d.id);
-    state.view = "review";
-    render();
-  };
+  back.onclick = () => history.state?.route?.fromTable ? history.back() : openFeature(d.id);
   const node = el("div", { class: "features" }, [back, el("h1", { text: series.subject }),
     el("p", { class: "muted", text: [d.key, TYPES[d.type], d.units, `${plural(series.points.length, "value")}`,
                                      `${plural(series.checks.length, "check")}`].filter(Boolean).join(" · ") })]);
@@ -488,30 +480,114 @@ function renderSeries(series) {
   return node;
 }
 
-async function openSeries(feature, subject) {
-  try { state.series = await api(`/api/features/${encodeURIComponent(feature)}/subjects/${encodeURIComponent(subject)}`); }
-  catch (error) { return alert(error.message); }
-  state.view = "series";
-  render();
-  window.scrollTo(0, 0);
+// Navigation entries identify a read. Keep table controls and scroll positions in this tab,
+// never the filing data, answers or a request to submit a question.
+const positions = new Map();
+let currentPage;
+history.scrollRestoration = "manual";
+
+const openFeatures = () => navigate({ view: "features" });
+const openFeature = feature => navigate({ view: "feature", feature });
+const openReview = feature => navigate({ view: "review", feature });
+const openSeries = (feature, subject) => navigate({ view: "series", feature, subject,
+  fromTable: ["feature", "review"].includes(state.view) });
+const openAsk = () => navigate({ view: "ask" });
+const openThread = thread => navigate({ view: "thread", thread });
+const loadMap = (query, date, path) => navigate({ view: "map", query, date, path });
+const openMap = () => loadMap(mapState.query, mapState.date, mapState.history);
+const openFactors = (trial = null, date = null) => navigate({ view: "factors", trial, date });
+const openRisk = (report = null, date = null, horizon = "1", security = null, pair = null) =>
+  navigate({ view: "risk", trial: report?.id, date, horizon, security, pair });
+
+function rememberPosition() {
+  if (!currentPage || currentPage.loading) return;
+  const position = { top: window.scrollY };
+  if (state.view === "feature") {
+    const { search, first } = state.feature;
+    Object.assign(position, { search, first, sort: state.sort, onlyNull: state.onlyNull });
+  } else if (state.view === "review") {
+    const { search, first, end, day, filter, order, selected } = state.review;
+    Object.assign(position, { search, first, end, day, filter, order, selected });
+  }
+  positions.set(currentPage.id, position);
 }
 
-async function openFeatures() {
+async function navigate(route, entry = null) {
+  rememberPosition();
   clearTimeout(state.timer);
-  try { state.coverage = await api("/api/features"); } catch (error) { return alert(error.message); }
-  state.view = "features";
-  render();
-  window.scrollTo(0, 0);
+  const page = { id: entry?.id ?? crypto.randomUUID(), loading: true };
+  if (!entry) {
+    const destination = { route, id: page.id };
+    if (!currentPage || (route.view === "features" && history.state?.route?.view === "features"))
+      history.replaceState(destination, "", location.pathname);
+    else history.pushState(destination, "", location.pathname);
+  }
+  currentPage = page;
+  const saved = positions.get(page.id) || {};
+  const { view, feature, subject, date, trial } = route;
+  const url = "/api/features/" + encodeURIComponent(feature);
+  // A slow response must not undo a later Back or Forward.
+  const read = async path => {
+    const data = await api(path);
+    if (currentPage !== page) throw new Error("Page changed");
+    return data;
+  };
+  try {
+    if (view === "features") state.coverage = await read("/api/features");
+    if (view === "feature") {
+      const data = await read(url);
+      state.feature = { ...data, first: saved.first || 0, search: saved.search || "" };
+      state.sort = saved.sort || { key: "subject", desc: false };
+      state.onlyNull = !!saved.onlyNull;
+    }
+    if (view === "review") {
+      const data = await read(url + "/readings");
+      state.review = { ...data, end: data.dates.length, day: data.dates.at(-1), first: 0, search: "", order: 0 };
+      if (data.dates.includes(saved.day)) Object.assign(state.review, saved, { end: Math.min(data.dates.length, saved.end) });
+    }
+    if (view === "series") state.series = await read(url + "/subjects/" + encodeURIComponent(subject));
+    if (view === "ask") state.threads = await read("/api/threads");
+    if (view === "thread") showThread(await read("/api/threads/" + encodeURIComponent(route.thread)));
+    if (view === "map") {
+      const params = new URLSearchParams({ date, q: route.query, id: route.path.at(-1) || "" });
+      Object.assign(mapState, { date, query: route.query, history: route.path, result: null });
+      state.view = view;
+      render();
+      mapState.result = await read("/api/map?" + params);
+    }
+    if (view === "factors") {
+      if (!trial || !trials.summaries.length) trials.summaries = await read("/api/factors");
+      if (trial) {
+        const params = new URLSearchParams({ trial });
+        if (date) params.set("date", date);
+        trials[date ? "rows" : "days"] = await read("/api/factors?" + params);
+      }
+      Object.assign(trials, { selected: trial, date });
+    }
+    if (view === "risk") {
+      if (!trial || !risk.summaries.length) risk.summaries = await read("/api/risk");
+      const selected = risk.summaries.find(item => item.id === trial);
+      if (selected) {
+        const close = date ?? selected.dates.at(-2) ?? selected.dates[0];
+        const params = new URLSearchParams({ trial, date: close, horizon: route.horizon });
+        const data = await read("/api/risk?" + params);
+        Object.assign(risk, { data, date: close, horizon: route.horizon, security: route.security, pair: route.pair });
+      }
+      risk.selected = selected;
+    }
+    if (view !== "thread") {
+      state.view = view;
+      render();
+    }
+    page.loading = false;
+    window.scrollTo(0, saved.top || 0);
+  } catch (error) {
+    if (currentPage === page) $("view").replaceChildren(el("p", { text: error.message }), mapButton("All features", openFeatures));
+  }
 }
-
-async function openFeature(feature) {
-  try { state.feature = await api(`/api/features/${encodeURIComponent(feature)}`); } catch (error) { return alert(error.message); }
-  Object.assign(state.feature, { search: "", first: 0 });
-  Object.assign(state, { view: "feature", review: null, sort: { key: "subject", desc: false }, onlyNull: false });
-  render();
-  window.scrollTo(0, 0);
-}
-
+window.addEventListener("popstate", event => {
+  if (event.state?.route) navigate(event.state.route, event.state);
+});
 
 const mapState = { date: new Date().toISOString().slice(0, 10), query: "", history: [], result: null };
 
@@ -519,20 +595,6 @@ function mapButton(label, action) {
   const button = el("button", { type: "button", class: "link", text: label });
   button.onclick = action;
   return button;
-}
-
-async function loadMap(query, date, history) {
-  const params = new URLSearchParams({ date, q: query, id: history.at(-1) || "" });
-  const request = {};
-  Object.assign(mapState, { query, date, history, request, result: null });
-  render();
-  try {
-    const result = await api(`/api/map?${params}`);
-    if (mapState.request === request) mapState.result = result;
-  } catch (error) {
-    if (mapState.request === request) mapState.result = { error: error.message };
-  }
-  if (state.view === "map" && mapState.request === request) render();
 }
 
 function mapPassage(citation) {
@@ -694,13 +756,6 @@ function renderMap() {
   return node;
 }
 
-function openMap() {
-  clearTimeout(state.timer);
-  state.view = "map";
-  if (mapState.result) render();
-  else loadMap(mapState.query, mapState.date, mapState.history);
-}
-
 // Ask. An answer document as the check resolved it: a title, a body whose [n] markers point at the sources
 // list, the blocks, and the sources, each opening to the record or document it names.
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -826,8 +881,12 @@ function composer(threadId, asOf) {
     if (!question.value.trim()) return;
     send.disabled = true;
     try {
-      showThread(await api(threadId ? `/api/threads/${threadId}/turns` : "/api/threads",
-                           { question: question.value, effort: Number(effort.value), as_of: date.value || null }));
+      const page = currentPage;
+      const thread = await api(threadId ? `/api/threads/${threadId}/turns` : "/api/threads",
+                               { question: question.value, effort: Number(effort.value), as_of: date.value || null });
+      if (page !== currentPage) return;
+      if (threadId) showThread(thread);
+      else openThread(thread.id);
     } catch (error) { problem.textContent = error.message; send.disabled = false; }
   };
   return form;
@@ -873,12 +932,14 @@ function showThread(thread) {
   clearTimeout(state.timer);
   Object.assign(state, { view: "thread", thread });
   render();
+  const page = currentPage;
   const running = thread.turns.filter((turn) => turn.status === "running");
   if (!running.length) return;
   state.timer = setTimeout(async function poll() {
     if (state.view !== "thread" || state.thread.id !== thread.id) return;
     let found;
     try { found = await api(`/api/threads/${thread.id}`); } catch (error) { return; }
+    if (currentPage !== page) return;
     if (found.turns.some((turn) => turn.status === "running")) {
       for (const turn of running) {
         const clock = document.querySelector(`[data-turn="${turn.id}"]`);
@@ -889,40 +950,7 @@ function showThread(thread) {
   }, 2000);
 }
 
-async function openThread(threadId) {
-  try { showThread(await api(`/api/threads/${threadId}`)); } catch (error) { return alert(error.message); }
-  window.scrollTo(0, 0);
-}
-
-async function openAsk() {
-  clearTimeout(state.timer);
-  try { state.threads = await api("/api/threads"); } catch (error) { return alert(error.message); }
-  state.view = "ask";
-  render();
-  window.scrollTo(0, 0);
-}
-
-
-const trials = { request: 0, summaries: [], selected: null, days: [], date: null, rows: [], error: null };
-async function openFactors(id = null, date = null) {
-  clearTimeout(state.timer);
-  const request = new URLSearchParams();
-  if (id) request.set("trial", id);
-  if (date) request.set("date", date);
-  const current = ++trials.request;
-  trials.error = null;
-  try {
-    const result = await api("/api/factors?" + request);
-    if (current !== trials.request) return;
-    if (!id) trials.summaries = result;
-    else if (!date) trials.days = result;
-    else trials.rows = result;
-  } catch (error) { if (current !== trials.request) return; trials.error = error.message; }
-  Object.assign(trials, { selected: id, date });
-  state.view = "factors";
-  render();
-  window.scrollTo(0, 0);
-}
+const trials = { summaries: [], selected: null, days: [], date: null, rows: [] };
 
 function trialTable(columns, rows) {
   const body = el("tbody");
@@ -939,7 +967,6 @@ function renderFactors() {
   const percent = n => n == null ? null : (n * 100).toFixed(3) + "%";
   const report = trials.summaries.find(item => item.id === trials.selected);
   if (report) node.append(mapButton("All trials", () => openFactors()));
-  if (trials.error) { note(trials.error); return node; }
   if (!report) {
     node.append(el("h1", { text: "Factor trials" }));
     note("Estimates from supplied returns. Open a trial to inspect failures and evidence.");
@@ -1019,30 +1046,7 @@ function renderFactors() {
   return node;
 }
 
-const risk = { request: 0, summaries: [], selected: null, data: null, error: null };
-async function openRisk(report = null, date = null, horizon = "1", security = null, pair = null) {
-  clearTimeout(state.timer);
-  const current = ++risk.request;
-  risk.error = null;
-  document.querySelectorAll(".risk-controls select").forEach(input => { input.disabled = true; });
-  try {
-    if (report) {
-      date ??= report.dates.at(-2) || report.dates[0];
-      const query = new URLSearchParams({ trial: report.id, date, horizon });
-      const data = await api("/api/risk?" + query);
-      if (current !== risk.request) return;
-      Object.assign(risk, { data, date, horizon, security, pair });
-    } else {
-      const result = await api("/api/risk");
-      if (current !== risk.request) return;
-      risk.summaries = result;
-    }
-  } catch (error) { if (current !== risk.request) return; risk.error = error.message; }
-  risk.selected = report;
-  state.view = "risk";
-  render();
-  window.scrollTo(0, 0);
-}
+const risk = { summaries: [], selected: null, data: null };
 
 function riskCovariance(f, a, b) {
   const i = f.securities.indexOf(a), j = f.securities.indexOf(b);
@@ -1064,7 +1068,6 @@ function renderRisk() {
   const pct = n => (100 * n).toFixed(3) + "%";
   const report = risk.selected;
   if (report) node.append(mapButton("All comparisons", () => openRisk()));
-  if (risk.error) { note(risk.error); return node; }
   if (!report) {
     node.append(el("h1", { text: "Risk comparisons" }));
     note("Covariance forecasts and subsequent returns.");
@@ -1227,8 +1230,6 @@ function renderRisk() {
 
 function render() {
   const forecasting = state.view === "risk";
-  if (!forecasting) risk.request++;
-  if (state.view !== "factors") trials.request++;
   const asking = state.view === "ask" || state.view === "thread";
   const mapping = state.view === "map", factors = state.view === "factors";
   const nav = $("nav");
@@ -1260,6 +1261,7 @@ function renderStatus() {
 
 (async () => {
   try { state.status = await api("/api/status"); } catch (error) { state.status = null; }
-  if (state.status?.review) await openReview(state.status.review);
+  if (history.state?.route) await navigate(history.state.route, history.state);
+  else if (state.status?.review) await openReview(state.status.review);
   else await openFeatures();
 })();
