@@ -16,7 +16,7 @@ node --check stated/ui/static/app.js
 git diff --check
 ```
 
-Use `stated demo` to inspect the local app without signing into an agent or downloading a catalog. Use temporary databases and isolated home directories in tests. Use local HTTP fixtures for network behavior. Keep real credentials, personal workspaces, downloaded documents, financial data and generated indexes out of patches.
+Use `stated demo` to inspect the local app without signing into an agent or downloading a catalog. With Chrome and the optional Python package `playwright` installed, run `python tools/check-ui.py` to test browser navigation against a temporary demo. Use temporary databases and isolated home directories in tests. Use local HTTP fixtures for network behavior. Keep real credentials, personal workspaces, downloaded documents, financial data and generated indexes out of patches.
 
 ## Package checks
 
