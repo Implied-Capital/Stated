@@ -9,7 +9,7 @@ and the full document base are separate.
 | --- | --- | --- | --- |
 | [Data](base-layer.md) | Download a catalog, use a local base or import dated tables | Disk space and a network connection for downloads, your own tables for market data | Coverage varies by filing type and date. A catalog alone has no full filing text. |
 | [Search](base-layer.md) | Find dated passages, verify source bytes, run a local service and [measure retrieved table coverage](examples/search/README.md) | Hosted access or local files and the relevant models for local retrieval | The hosted service logs searches. Additional scoring can send passages to configured providers. |
-| [Ask](../README.md#ask-a-question) | Ask a question locally with a read-only harness or replay a checked response | Your signed-in harness for live answers | Checks quoted text and values. Interpretation and model hindsight need scrutiny. |
+| [Ask](python-api.md#ask-a-question) | Ask a question locally with a read-only harness or replay a checked response | Your signed-in harness for live answers | Checks quoted text and values. Interpretation and model hindsight need scrutiny. |
 | [Features](features.md) | Define, schedule, run, derive, review and export. Read the base’s published values and relationships. | Dated sources, a harness for live agent readings, optional PyArrow for Parquet | Current graph contents are filtered by date. Historical edits are not reconstructed. |
 | [Factors](factors.md) | Estimate daily exposure returns, inspect controls, shuffled and split samples, save a local trial | NumPy, membership, tradability, calendar, returns and controls or residual returns | No vendor feeds. Independent rereading requires additional readings. |
 | [Risk](risk-statistics.md) | Forecast one and 21 sessions, inspect pairs and attribution, compare saved models | NumPy, SciPy, pandas and dated market inputs. Optional business mix, earnings, options and deals. | No evidence here of outperformance in actual markets. The model estimates risk only. |
@@ -21,7 +21,7 @@ or network access. Run each script in a fresh directory as shown in its guide.
 
 | Replay | What to check |
 | --- | --- |
-| [Skyworks](../README.md#check-a-filing-offline) | Open July 9, 2026 and follow Apple back to its evidence. On October 27, 2025 neither example relationship is visible. |
+| Skyworks (`stated demo`) | Open **Map**, choose Skyworks for July 9, 2026 and follow Apple back to its evidence. On October 27, 2025 neither example relationship is visible. |
 | [Stop and resume](examples/feature-run/) | Three companies and 27 scheduled dates. The replay leaves five readings and 22 confirmations. A further run requests no work. |
 | [Historical panel and Ask](examples/feature-run/advanced.py) | The nine-date panel covers 19 of 23 eligible rows. The April 2025 answer cites 10 hours per employee. Later data changes the value to 12. The graph file stays unchanged. |
 | [Factor and risk reports](examples/risk/) | Recover the planted 0.013 coefficient, open a one-day attribution, compare 81 daily and 61 overlapping longer windows and generate three local maps. |
