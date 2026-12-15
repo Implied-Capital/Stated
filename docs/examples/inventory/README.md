@@ -202,3 +202,44 @@ with the most matches. Use `--parts 2` or `--parts 4` to divide the
 500 companies evenly across smaller databases. Resume an interrupted
 reading with the same command. Keep all per-part `summary.jsonl` files
 to include earlier attempts in usage totals.
+
+### Blind review
+
+Keep the earlier [160 inventory judgments](audit.csv) and the
+[288 additional cases](review.csv) separate. The same questions and
+cutoff rules apply to all issuers. The five designers saw no issuer
+data or prior labels. The inventory sample was originally selected
+using the hand-written screen, which favors that baseline in a comparison.
+Preserve the original FY2025 label for CIK 0000820318 in the file.
+For the corrected comparison count it as a prior-period disclosure.
+
+For each other topic, an AI reviewer searched the full text independently
+of the generated rules. A separate search ranked short passages using
+topic words and signs of actual results, such as causal language, sales
+bridges and figures. It penalized possible risks and forecasts. Use the
+highest scoring filing per issuer and take the top 40 issuers. Break
+ties by ascending SHA-256 of `topic/enriched/filing`, where `filing` is
+the relative path in the CSV. These 40 cases include false leads.
+
+From the remaining filings take the 16 lowest SHA-256 digests of
+`topic/hit/filing` among generated candidates and the corresponding 16
+using `topic/skip/filing` among skips. These samples may repeat issuers.
+The reviewer inspected passages and made additional searches when needed,
+recording judgments before looking at the model's classifications.
+No human adjudicated the references.
+
+- `yes` identifies an actual current disclosure. A positive effect in
+  one business suffices for pricing even if total revenue declined.
+- `other` identifies a clear different meaning or exclusion, including
+  a purely hypothetical example. A reader can abstain on these cases.
+- `unsure` marks ambiguous evidence, including unclear timing.
+- `not_found` means the review found no useful evidence. It supplies
+  no verified negative.
+
+Each nonempty locator marks a short reference passage in half-open
+UTF-8 bytes of the identified Markdown. It may need surrounding context.
+Another occurrence can support the answer. Review was selective even
+within a document and can miss qualifying evidence elsewhere. Use the
+fixed cases to test coverage and decisions on these filings. The
+strata have different selection probabilities and this sample cannot
+establish recall or accuracy in the full population.

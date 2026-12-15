@@ -73,3 +73,22 @@ class GeneratedPanelTests(unittest.TestCase):
         cached.write_bytes(gzip.compress(b"different"))
         with self.assertRaisesRegex(ValueError, "source"):
             trial.screen_row(row, sample=root, anchors=anchors)
+
+
+class ScreeningReferenceTests(unittest.TestCase):
+    def test_review_sources_and_strata(self):
+        from collections import Counter
+
+        with (folder / "review.csv").open(encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        expected = {(topic, sample): count for topic in ("labor", "pricing", "delays", "demand")
+                    for sample, count in (("enriched", 40), ("hit", 16), ("skip", 16))}
+        self.assertEqual(Counter((r["topic"], r["sample"]) for r in rows), expected)
+        self.assertEqual(len({(r["topic"], r["filing"]) for r in rows}), len(rows))
+        for row in rows:
+            self.assertRegex(row["sha256"], r"^[0-9a-f]{64}$")
+            if row["reference"] == "not_found":
+                self.assertEqual((row["start"], row["end"]), ("", ""))
+            else:
+                self.assertIn(row["reference"], ("yes", "other", "unsure"))
+                self.assertLess(0, int(row["end"]) - int(row["start"]))
