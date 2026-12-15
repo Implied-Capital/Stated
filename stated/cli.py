@@ -223,9 +223,9 @@ def _parser(*, full=False):
     runner.add_argument("--session-minutes", type=float, default=20, help="Each session is stopped after this long.")
     runner.add_argument("--author", dest="author_id", help="author_id for what the sessions write "
                                                            "(default: feature-run/HARNESS).")
-    runner.add_argument("--reading", choices=["filing", "pair", "session"],
+    runner.add_argument("--reading", choices=["filing", "pair", "group", "session"],
                         help="Filing is the default. For long filings the question and selected passages go to "
-                             "OpenRouter for ranking. Use pair to compare the two newest filings or "
+                             "OpenRouter for ranking. Use group for related numbers, pair to compare filings or "
                              "session for a full agent session (automatic with --harness codex).")
     runner.add_argument("--max-age-months", type=int, metavar="N",
                         help="With filing, count only documents published in the trailing N calendar "

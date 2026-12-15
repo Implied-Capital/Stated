@@ -91,7 +91,7 @@ Run `stated COMMAND --help` for flags and the expected payload fields. Positiona
 
 By default `run-features` searches the newest matching document at each
 cutoff and reads it with Claude Haiku 5.5, low effort and tools off. Use
-`--reading pair` for a comparison or `--reading session` for a tool-using
+`--reading group` for related numbers, `--reading pair` for a comparison or `--reading session` for a tool-using
 agent that can search across documents. Choosing `--harness codex` selects
 a session. The former `single` mode has been removed. Drop that flag to
 use the new reader. Changing readers leaves completed dates in place.
@@ -144,6 +144,23 @@ chunks considered for inclusion in each segment.
 A smaller excerpt can miss evidence. Compare values, citations and usage on
 a sample in separate fresh databases before choosing a limit. Changing it
 does not reopen completed dates. See the [pay ratio trial](examples/pay-ratio/).
+
+## Read related numbers together
+
+Use `--reading group` or `run_features(..., reading="group")` when several
+scheduled numeric features share a filing and reporting period. For example,
+after defining and scheduling two annual features, run
+
+```bash
+stated run-features sales inventory --subjects-file companies.txt --form 10-K \
+  --reading group --ask "Annual net sales and total inventory at fiscal year end"
+```
+
+Each subject and cutoff gets one shared excerpt and one request for the
+pending numbers, with one retry if validation fails. Ask for the same period
+label in each definition. Each non-null answer must cite its own supporting
+passages. The group is checked before writing any of the answers. Use
+separate readings when the fields need different documents or periods.
 
 ## Compare the two newest documents
 

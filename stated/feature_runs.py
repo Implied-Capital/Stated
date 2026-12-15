@@ -1,5 +1,6 @@
 """Run pending features at each subject's cutoffs. The default reader takes one feature at a time
-from the latest filing. Pair readings compare two filings. Full agent sessions share all features
+from the latest filing. Group readings share one filing across related numeric fields.
+Pair readings compare two filings. Full agent sessions share all features
 due for the subject on that date. A feature with no new document about the subject
 since it was last read is confirmed without a session: a document is about a subject when its Source is
 linked `about` the subject's Entity. A reading that says when it expires, the first date it would no longer
@@ -170,6 +171,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     the readings. Supply `filing_search` for custom retrieval providers. Use `reading="session"` for a
     full agent session that searches and writes for itself.
     Optional `subject_dates` restricts each Entity ID to a subset of scheduled cutoffs.
+    With `reading` "group", related numeric fields share one prompt, period and filing.
     With `reading` "pair", a scalar reading compares the two newest counted documents in one request.
     With `passage_limit`, all questions share that many passages at most for each reading.
     For a single reading, `passage_ranges` supplies exact UTF-8 byte ranges per Source ID instead of
@@ -185,13 +187,13 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
             raise ValueError("max_age_months requires a single reading of the newest matching document")
     if redactions is not None and reading != "filing":
         raise ValueError("redactions require a single reading with tools off")
-    if reading not in ("filing", "pair", "session"):
-        raise ValueError("reading is filing, pair or session")
+    if reading not in ("filing", "pair", "group", "session"):
+        raise ValueError("reading is filing, pair, group or session")
     questions = _names(questions, "questions")
     if filing_search is not None and (reading == "session" or passage_ranges is not None):
-        raise ValueError("filing_search requires a filing or pair without supplied passage ranges")
+        raise ValueError("filing_search requires a filing, group or pair without supplied passage ranges")
     if passage_ranges is not None:
-        if reading != "filing" or questions:
+        if reading not in ("filing", "group") or questions:
             raise ValueError("passage_ranges requires a single reading without search questions")
         if not isinstance(passage_ranges, dict):
             raise ValueError("passage_ranges must map Source IDs to byte ranges")
@@ -230,6 +232,11 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         definitions = list({d.id: d for d in (db.read_feature(f) for f in features)}.values())
         if not definitions:
             raise ValueError("name one or more features")
+        if reading == "group":
+            if any(d.type not in ("number", "count") or _is_set(d) for d in definitions):
+                raise ValueError("a group reading needs scalar numeric features")
+            if len({d.key for d in definitions}) != len(definitions):
+                raise ValueError("a group reading needs distinct feature keys")
         if reading == "pair" and any(_is_set(d) for d in definitions):
             raise ValueError("a pair reading requires a single value per feature, not a set")
         names = _subjects(db, subject_ids)
@@ -277,8 +284,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
             if reading != "session":
                 result = _single(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                  session_minutes, forms, items, questions, redactions, max_age_months, passage_limit,
-                                 pair=reading == "pair", passage_ranges=passage_ranges,
-                                 filing_search=filing_search)
+                                 pair=reading == "pair", grouped=reading == "group",
+                                 passage_ranges=passage_ranges, filing_search=filing_search)
             else:
                 result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                   session_minutes, forms, items)
@@ -365,14 +372,17 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
 
 def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
             minutes: float, forms, items, questions=(), redactions=None, max_age_months=None,
-            passage_limit=None, *, pair=False, passage_ranges=None, filing_search=None, preview=None) -> SessionResult:
-    """One request without tools per feature over the newest counted document or pair."""
+            passage_limit=None, *, pair=False, grouped=False, passage_ranges=None, filing_search=None,
+            preview=None) -> SessionResult:
+    """Read the latest filing per feature or once for a group of related numbers."""
     from . import single_reading
     # Preview uses the same request, citation checks and retry on a read-only connection.
     save = single_reading.write if preview is None else preview
     notes = []
     calls = []
-    for definition in definitions:
+    batches = [definitions] if grouped else [[d] for d in definitions]
+    for batch in batches:
+        definition = batch[0]
         try:
             with RecordStore(db_path, as_of=day, read_only=preview is not None) as db:
                 count = 2 if pair else 1
@@ -388,9 +398,9 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                         answer["text"] = (f"The latest counted document {document.id}, published "
                                           f"{document.attributes['published'][:10]}, fell outside the "
                                           f"{max_age_months}-month window on {expires}.")
-                    notes.append(save(db, definition, subject_id, (), answer, author))
+                    notes.extend(save(db, d, subject_id, (), answer, author) for d in batch)
                     continue
-                queries = questions or single_reading.question(definition)
+                queries = questions or " ".join(single_reading.question(d) for d in batch)
                 limits = single_reading.passage_limits(2, passage_limit) if pair else [passage_limit]
                 excerpts = []
                 for doc, share in zip(documents, limits, strict=True):
@@ -404,7 +414,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                             raise ValueError(f"no passage of {doc.id} could be read")
                         answer = single_reading.nothing(definition)
                         answer["text"] = f"No relevant passage selected from {doc.id}."
-                        notes.append(save(db, definition, subject_id, (), answer, author))
+                        notes.extend(save(db, d, subject_id, (), answer, author) for d in batch)
                         break
                     excerpts.append((doc, passages))
                 if not excerpts:
@@ -412,7 +422,9 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                 standing = {m["member"]: m["value"] for m in single_reading.members(db, definition.id, subject_id)} \
                     if single_reading._is_set(definition) else None
             blind = None
-            if redactions is not None:
+            if grouped:
+                prompt = single_reading.group_prompt(batch, subject, day, excerpts[0])
+            elif redactions is not None:
                 from .redactions import BlindReading
                 blind = BlindReading(subject, redactions[subject_id], excerpts[0][1])
                 prompt = blind.prompt(definition, day, document)
@@ -433,6 +445,10 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                         _sleep(limit.resets_at - time.time() + 30 if limit.resets_at and limit.resets_at > time.time()
                                else RETRY_MINUTES * 60)
                 try:
+                    if grouped:
+                        with RecordStore(db_path, as_of=day) as db:
+                            notes.append(single_reading.write_group(db, batch, subject_id, excerpts, reply, author))
+                        break
                     answer = single_reading.parse(definition, reply)
                     if blind:
                         answer = blind.restore(answer)
@@ -453,7 +469,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
         except (HarnessError, ValueError, KeyError, RuntimeError, OSError) as error:
             if preview is not None:
                 raise
-            notes.append(f"{definition.key}: nothing written: {error}")
+            notes.append(f"{', '.join(d.key for d in batch)}: nothing written: {error}")
     undone = []
     if preview is None:
         with RecordStore(db_path, as_of=day) as db:

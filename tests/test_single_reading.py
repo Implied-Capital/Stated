@@ -54,6 +54,44 @@ class SingleReadingTests(unittest.TestCase):
             db.chunk_source(made.id)
         return made.id
 
+    def run_group(self, harness, end="2024-03-31"):
+        with RecordStore(self.path) as db:
+            if not any(d.key == "power" for d in db.list_features()):
+                db.define_feature(author_id="r", key="power", type="number", units="share", min=0, max=1,
+                                  instructions="Power generation revenue share. Label the period FYyyyy.")
+                db.schedule_feature("power", every="quarter", start="2024-03-31")
+        return run_features(self.path, ["employees", "power"], [self.company], harness=harness,
+                            reading="group", forms=["10-K"], end=end)
+
+    def test_group_reads_once_cites_each_number_and_resumes(self):
+        harness = Answers({"period": "FY2023", "values": {"employees": [4870, [1]], "power": [.6, [1]]}})
+        result = self.run_group(harness)
+        self.assertEqual((result.remaining, len(harness.prompts)), (0, 1))
+        self.assertIn("power (number, units share", harness.prompts[0])
+        self.assertIn("employees (count", harness.prompts[0])
+        self.document("10-K for fiscal 2024", LATER, "2025-02-20")
+        next_year = Answers({"period": "FY2024", "values": {"employees": None, "power": [1, [1]]}})
+        self.assertEqual(self.run_group(next_year, "2025-03-31").remaining, 0)
+        self.assertEqual(len(next_year.prompts), 1)
+        with RecordStore(self.path, read_only=True) as db:
+            before, after = db.feature_values("power").values
+            self.assertEqual(after["updates"], before["id"])
+            self.assertEqual(after["evidence"][0]["quote"], LATER)
+            self.assertEqual(before["units"], "share")
+            old, latest = db.feature_values("employees").values
+            self.assertEqual((old["period"], old["value"], latest["value"]), ("FY2023", 4870, None))
+
+    def test_invalid_group_never_saves_a_partial_answer(self):
+        for invalid in ({"employees": [4870, [1]]}, {"employees": [4870, [1]], "power": [2, [1]]},
+                        {"employees": [4870, [1]], "power": [.6, [999]]}):
+            harness = Answers({"period": "FY2023", "values": invalid})
+            self.assertEqual(self.run_group(harness).remaining, 2)
+            self.assertEqual(len(harness.prompts), 2)
+            with RecordStore(self.path, read_only=True) as db:
+                self.assertFalse(db.feature_values("employees").values)
+        with self.assertRaisesRegex(ValueError, "scalar numeric"):
+            run_features(self.path, ["business_mix"], [self.company], harness=Answers(), reading="group")
+
     def run_single(self, harness, features=("business_mix",), end="2024-03-31"):
         seen = []
         run_features(self.path, list(features), [self.company], harness=harness, end=end,
