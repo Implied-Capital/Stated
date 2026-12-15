@@ -145,3 +145,33 @@ Include `input_tokens` and `output_tokens` per method summed over all attempts.
 The scorer checks source hashes, cutoffs, pairings, fixed evidence, shared
 decisions and citation locations. It trusts the reported usage and prompts.
 The two reader classes are experimental adapters. Stated's defaults are unchanged.
+
+## Scheduled pilot
+
+We ran the same five features through the scheduler on 48 filings absent
+from the search study. We sampled 24 issuers with reports in both of the
+first two quarters of 2025 from the frozen panel. Each run used a fresh
+database, default 2,000-character local passage indexing, a three-month
+publication window and one question per feature. Filing mode uses the
+document title and section headings available at the cutoff. It maps dense
+hits onto 800-character chunks. Its compact score transform uses 41 evenly
+spaced ranks from the calibration above. On the earlier 872 stored rankings
+the production selector matched 863 passage selections and covered 84 of
+106 marked disclosures.
+
+All 240 scheduled values were written in each run. The existing single
+reader made 240 requests, gave 77 definite answers and cost an estimated
+$275 per 40,000 observations. [Filing mode](../../cli.md#read-one-filing)
+made 238 requests, gave 74 definite answers and cost about $87 including
+reranking. Both estimates exclude indexing and query embedding charges.
+The earlier $204 comparison used a different experimental baseline.
+All 276 filing-mode citations matched the correct source bytes.
+
+A second filing run changed 31 of 240 decisions. Twenty-six changes were
+between other and unknown. Five involved a positive. The repeat benefited
+from cached inputs and is excluded from the cost estimate. The two modes
+disagreed on 36 cases. A separate Haiku reading of the pooled cited passages
+without previous answers covered those disagreements and all cases where
+both modes answered yes. It supported 31 of 43 single positives and 31 of
+40 filing positives. These selective checks use the same model and cannot
+establish accuracy or quality equivalence.

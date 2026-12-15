@@ -277,6 +277,17 @@ class CLITests(unittest.TestCase):
                                               "matches": True, "exact": True, "problems": []}])
         self.assertIn("not a Model", self.call("check-model", self.create("Finding", "x")["id"], status=1)["error"])
 
+    def test_short_help_keeps_the_full_command_directory_available(self):
+        short = self.run_cli("--help")
+        full = self.run_cli("--help-all")
+        self.assertEqual((short.returncode, full.returncode), (0, 0))
+        self.assertIn("run-features", short.stdout)
+        self.assertIn("--help-all", short.stdout)
+        self.assertNotIn("export-layer", short.stdout)
+        self.assertIn("export-layer", full.stdout)
+        self.assertIn("run-features", full.stdout)
+        self.assertIn("--version", self.run_cli("export-layer", "--help").stdout)
+
     def test_only_init_creates_a_database(self):
         self.path = self.directory / "typo.sqlite"
         self.assertIn("init", self.call("search", "anything", status=1)["error"])

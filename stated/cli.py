@@ -28,8 +28,28 @@ def _where_item(text):
         return key, raw
 
 
-def _parser():
-    parser = argparse.ArgumentParser(prog="stated", description=__doc__)
+_QUICK_HELP = {
+    "demo": "Inspect a dated feature and its evidence offline.",
+    "init": "Create a workspace. Use --catalog for the SEC filing catalog.",
+    "list": "Find company IDs with --kind Entity.",
+    "ingest": "Add your own dated document.",
+    "define-feature": "Describe a measurement and its value type.",
+    "schedule-feature": "Choose dates for a feature.",
+    "pending": "Preview the work for selected subjects.",
+    "run-features": "Read documents at each cutoff. Try --reading filing for a single value.",
+    "derive-features": "Calculate features defined by formulas.",
+    "feature-table": "Export dated values and their availability times to CSV.",
+    "values": "Inspect readings and the passages behind them.",
+    "ui": "Open the local app to review evidence.",
+}
+
+
+def _parser(*, full=False):
+    parser = argparse.ArgumentParser(
+        prog="stated", description="Build point-in-time features from filings and other dated documents.",
+        epilog="Run stated COMMAND --help for options." if full else
+               "Run stated COMMAND --help for options or stated --help-all for the full command list.")
+    parser.add_argument("--help-all", action="help", help="Show every command and exit.")
     parser.add_argument("--db", default=os.environ.get("STATED_DB"),
                         help="Database file (default: $STATED_DB, else research.sqlite; ui also looks in ~/Stated)")
     parser.add_argument("--as-of", default=os.environ.get("STATED_AS_OF") or None, metavar="DATE",
@@ -39,10 +59,12 @@ def _parser():
     parser.add_argument("--read-only", action="store_true", default=os.environ.get("STATED_READ_ONLY") == "1",
                         help="Only search and read: every command that writes is refused, and the database is opened "
                              "so that nothing can write to it (default: on when $STATED_READ_ONLY is 1).")
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND",
+                                     title="all commands" if full else "working with features")
 
     def command(name, method, description, *arguments, payload=None):
-        sub = commands.add_parser(name, help=description, description=description)
+        summary = description if full else _QUICK_HELP.get(name)
+        sub = commands.add_parser(name, description=description, **({"help": summary} if summary else {}))
         sub.set_defaults(method=method)
         for argument in arguments:
             sub.add_argument(argument)
@@ -202,18 +224,20 @@ def _parser():
     runner.add_argument("--session-minutes", type=float, default=20, help="Each session is stopped after this long.")
     runner.add_argument("--author", dest="author_id", help="author_id for what the sessions write "
                                                            "(default: feature-run/HARNESS).")
-    runner.add_argument("--reading", default="session", choices=["session", "single", "pair"],
+    runner.add_argument("--reading", default="session", choices=["session", "single", "pair", "filing"],
                         help="session (default): a session that reads with the stated commands. single: one "
                              "request without tools on the newest counted document. pair: compare the two "
-                             "newest in one request, with citations to both for a non-null value.")
+                             "newest in one request, with citations to both for a non-null value. "
+                             "filing: search the newest document with hybrid retrieval and read a scalar "
+                             "with Haiku 5.5. Sends the query and candidate text to OpenRouter.")
     runner.add_argument("--max-age-months", type=int, metavar="N",
-                        help="With --reading single, count only documents published in the trailing N calendar "
+                        help="With single or filing, count only documents published in the trailing N calendar "
                              "months. Stated calculates expiry and skips the model for older evidence.")
     runner.add_argument("--passages", dest="passage_limit", type=int, metavar="N",
                         help="With single or pair, give the model at most N passages per feature, split "
                              "across documents and questions. Up to 30, at least one per question per document.")
     runner.add_argument("--ask", dest="questions", action="append", default=[], metavar="QUESTION",
-                        help="With single or pair, search each document for this question. Repeat for more. "
+                        help="With single, pair or filing, search each document for this question. Repeat for more except with filing. "
                              "The passages found make the excerpt. Default: the start of the instructions.")
     runner.add_argument("--harness", default="claude-code", choices=["claude-code", "codex"])
     runner.add_argument("--model", help="With --harness codex: the model to pass to codex exec.")
@@ -382,7 +406,8 @@ def _run_features(path, options, cutoff):
             raise ValueError("--model and --effort apply to the codex harness")
         harness = (Codex(model=options["model"], reasoning_effort=options["reasoning_effort"])
                    if options["harness"] == "codex" else ClaudeCode())
-        install_skills(harness)
+        if options["reading"] != "filing":
+            install_skills(harness)
         report = lambda result: print(json.dumps(asdict(result)), file=sys.stderr, flush=True)
         result = run_features(path, options["features"], subjects, harness=harness, workers=options["workers"],
                               start=options["start"], end=options["end"], author_id=options["author_id"],
@@ -403,7 +428,7 @@ def _run_features(path, options, cutoff):
                       "failed": [asdict(s) for s in result.sessions if not s.done],
                       "derived": len([d for d in result.derived if d.id]),
                       "not_derived": [asdict(d) for d in result.derived if d.problem]}))
-    return 0
+    return int(options["reading"] == "filing" and any(not s.done for s in result.sessions))
 
 
 def _add_document_context(db, source, author_id):
@@ -512,7 +537,8 @@ def _shape(method, result):
 
 
 def main(argv=None):
-    options = vars(_parser().parse_args(argv))
+    argv = sys.argv[1:] if argv is None else argv
+    options = vars(_parser(full="--help-all" in argv).parse_args(argv))
     given, as_of, read_only = options.pop("db"), options.pop("as_of"), options.pop("read_only")
     fixed = os.environ.get("STATED_AS_OF") or None
     if read_only and options["method"] not in READS:  # Whoever started the session set this; no command lifts it.
