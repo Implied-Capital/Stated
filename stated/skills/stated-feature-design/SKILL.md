@@ -42,3 +42,8 @@ A value need not be a figure any document states: most useful features are assem
 Fewer sessions is not the aim. Two runs that each read the same report are better than one session doing two jobs. If saying what a session reads takes more than one sentence, it is more than one run.
 
 When reviewing, report for each definition which test or step it fails and the revision that would pass, and write revisions as new definitions rather than editing one that values name. Finish with each definition's ID, key and type, and a sentence on what it measures.
+
+
+**Design a retrieval procedure for a large reading.** Start with the user's question. Give the reading agent a self-contained decision rule and separately give code a way to find passages cheaply. The screen chooses what the agent sees. It cannot decide the value. Include both distinctive phrases and combinations of terms that express the idea indirectly. Cover synonyms, variations in word order and common inflections. Avoid a broad word on its own. Prefer high recall. Leave timing, direction, attribution, negation and exceptions to the reader. Keep generated terms as data. Never execute generated code.
+
+Before measuring, freeze the procedure alongside the definition. Keep a set of companies out of design. Check original passages in both selected and skipped filings, using a separate search to find possible misses. Distinguish a missing filing, a screen with no match and an inconclusive reading. Report the number of filings actually read, cost including retries, agreement including abstentions and how often selected passages contain the evidence. A high agreement rate on returned answers can hide a poor screen.
