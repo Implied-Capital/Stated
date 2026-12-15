@@ -76,3 +76,98 @@ class PythonFeatureTests(unittest.TestCase):
                 Feature("size", "What size?", str, categories=["big", "small"]).preview(["ABC"])
             start.assert_called_once()
         self.reader.assert_not_called()
+
+    def test_estimate_run_progress_and_resume(self):
+        import io
+        from contextlib import redirect_stderr
+        from pandas import DataFrame
+
+        def answer(prompt, **kwargs):
+            kwargs["usage"].update(total_cost_usd=0.004)
+            return self.yes if "€5" in prompt else self.yes.replace("true", "false")
+
+        self.reader.side_effect = answer
+        preview = self.feature.preview("ABC", as_of="2024-03-31")
+        options = dict(ciks=[1], start="2024-01-01", end="2024-09-30")
+        plan = self.feature.estimate(**options, sample=preview)
+        self.assertEqual(plan, dict(companies=1, scheduled=3, pending=3, estimated_readings=2,
+                                    estimated_reader_usd=0.008))
+        with RecordStore(self.path) as store:
+            self.assertEqual(store.list_features(), ())
+        self.reader.assert_called_once()
+        with redirect_stderr(io.StringIO()) as progress:
+            frame = self.feature.run(**options)
+        self.assertIn("3/3", progress.getvalue())
+        self.assertIsInstance(frame, DataFrame)
+        self.assertEqual(frame.attrs["usage"]["calls"], 2)
+        self.assertEqual(frame.raised.tolist(), [True, False, False])
+        self.assertEqual(frame.date.dt.month.tolist(), [3, 6, 9])
+        self.assertEqual(frame.raised_checked.tolist(), frame.date.tolist())
+        self.assertEqual(frame.raised_as_of.dt.month.tolist(), [3, 6, 6])
+        self.assertEqual(str(frame.raised_available.iloc[2]), "2024-06-01 14:00:00+00:00")
+        self.assertEqual(self.feature.estimate(**options)["pending"], 0)
+        with patch.dict("os.environ", STATED_RERANKER="0"):
+            again = self.feature.run(**options)
+        self.assertTrue(frame.equals(again))
+        self.assertEqual(again.attrs["usage"]["calls"], 0)
+
+    def test_universe_controls_both_readings_and_output(self):
+        from pandas import DataFrame, Timestamp
+        membership = DataFrame({"date": [Timestamp("2024-03-31"), Timestamp("2024-06-30")], "cik": [1, 2]})
+        frame = self.feature.run(universe=membership, start="2024-01-01", end="2024-06-30", progress=False)
+        self.assertEqual(frame.cik.tolist(), ["0000000001", "0000000002"])
+        self.assertEqual(frame.date.tolist(), membership.date.tolist())
+        self.assertEqual(frame.attrs["usage"]["calls"], 2)
+        with RecordStore(self.path) as store:
+            self.assertEqual(store.pending_work("raised", [self.first, self.second], end="2024-06-30").total, 2)
+        all_companies = self.feature.estimate(universe="catalog", start="2024-01-01", end="2024-06-30")
+        self.assertEqual(all_companies["pending"], 2)
+        self.assertEqual(all_companies["estimated_readings"], 1)
+
+    def test_failure_never_returns_a_partial_table_and_resume_only_retries_missing(self):
+        options = dict(ciks=[1], start="2024-01-01", end="2024-06-30", progress=False)
+        self.reader.side_effect = [self.yes, RuntimeError("offline"), self.yes]
+        with self.assertRaisesRegex(RuntimeError, "Pending dates: 1.*offline"):
+            self.feature.run(**options)
+        self.assertEqual(self.feature.run(**options).attrs["usage"]["calls"], 1)
+        self.assertEqual(self.reader.call_count, 3)
+
+    def test_fixed_issuer_selection_and_definition_conflicts(self):
+        options = dict(tickers="ABC", start="2024-01-01", end="2024-06-30", progress=False)
+        frame = self.feature.run(**options)
+        self.assertEqual(frame.cik.tolist(), ["0000000002"] * 2)
+        self.assertTrue(frame.raised.isna().iloc[0])
+        self.reader.assert_called_once()
+        for feature in (Feature("raised", "Did costs rise?", bool, db=self.path),
+                        Feature("raised", self.feature.question, bool, forms=["10-K"], db=self.path)):
+            with self.assertRaisesRegex(ValueError, "already defined"):
+                feature.run(**options)
+        with self.assertRaisesRegex(ValueError, "different schedule"):
+            self.feature.run(**options, frequency="monthly")
+        self.reader.assert_called_once()
+
+    def test_reject_unknown_membership_and_bad_dates_before_writing(self):
+        for options in (dict(universe="russell1000"), dict(universe="catalog", tickers="ABC"),
+                        dict(ciks=[1], frequency="yearly"), dict(ciks=[1], end="2023-12-31"),
+                        dict(ciks=[1], end="2999-01-01"), dict(ciks=[1], workers=0)):
+            with self.assertRaises(ValueError):
+                self.feature.run(start="2024-01-01", **options)
+        self.reader.assert_not_called()
+        with RecordStore(self.path) as store:
+            self.assertEqual(store.list_features(), ())
+
+    def test_month_end_across_february_and_weekly_alignment(self):
+        months = self.feature.run(ciks=[1], start="2024-01-20", end="2024-03-31",
+                                  frequency="monthly", progress=False)
+        self.assertEqual(months.date.dt.day.tolist(), [31, 29, 31])
+        weekly = Feature("weekly", self.feature.question, bool, db=self.path)
+        result = weekly.run(ciks=[1], start="2024-03-15", end="2024-03-29", frequency="weekly", progress=False)
+        self.assertEqual(result.date.dt.day.tolist(), [15, 22, 29])
+        with self.assertRaisesRegex(ValueError, "schedule"):
+            weekly.run(ciks=[1], start="2024-03-16", end="2024-03-30", frequency="weekly")
+
+    def test_estimate_reports_missing_usage_honestly(self):
+        sample = self.feature.preview("ABC", as_of="2024-03-31")
+        plan = self.feature.estimate(ciks=[1], start="2024-01-01", end="2024-03-31", sample=sample)
+        self.assertEqual(plan["estimated_readings"], 1)
+        self.assertIsNone(plan["estimated_reader_usd"])

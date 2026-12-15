@@ -673,7 +673,8 @@ def _available(store, value_key: int, day: str) -> str | None:
     return latest.isoformat().replace("+00:00", "Z") if latest is not None else None
 
 
-def table(store, features, subject_ids, *, start: str, end: str | None, every: str) -> FeatureTable:
+def table(store, features, subject_ids, *, start: str, end: str | None, every: str,
+          subject_dates=None) -> FeatureTable:
     """One row per subject and date, every day or weekday from `start` to `end` (default: the cutoff, or
     today). For each feature: the latest value dated on or before the date, `KEY_as_of`, the date that value
     is dated (when the feature last changed), `KEY_checked`, the latest date it was read, and `KEY_available`,
@@ -702,7 +703,7 @@ def table(store, features, subject_ids, *, start: str, end: str | None, every: s
         if not records or any(r.kind != "Entity" for r in records):
             raise ValueError("subject_ids must name one or more Entities")
         subjects = [(r.id, r.text) for r in records]
-    dates = scheduled_dates(every, start, start, end)
+    dates = scheduled_dates(every, start, start, end) if subject_dates is None else None
     order = sorted(definitions.values(), key=lambda d: d.key)
     rows = []
     for subject_id, subject in subjects:
@@ -721,7 +722,10 @@ def table(store, features, subject_ids, *, start: str, end: str | None, every: s
             series.append((values, checks))
         # Resolve evidence once per version that appears in the requested window.
         availability = {}
-        for day in dates:
+        cutoffs = dates if subject_dates is None else sorted(subject_dates[subject_id])
+        for day in cutoffs:
+            if not start <= day <= end:
+                raise ValueError("requested date outside the feature table window")
             row = [subject_id, subject, day]
             for values, checks in series:
                 known = [v for v in values if v[0] <= day]  # Later versions of a date follow earlier ones.
