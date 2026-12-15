@@ -379,7 +379,7 @@ difference, especially for sparse families and overlapping outcomes.
 
 ## Portfolio losses
 
-Install the risk extra. Pass fixed books to `reports.save` for the local Risk view
+Install the risk extra. Pass fixed books to `reports.save` to save a local comparison
 or read a loss distribution for each close in Python.
 
 ```python
@@ -475,8 +475,7 @@ and losses. Its final law need not have the reference mean or volatility.
 Use `loss.calibrated` for the fit count and `loss.calibration_weight` for
 the mixture weight. Exported bin edges use exceedance probability, starting
 with the largest losses. No return forecast is an input or an output.
-The Risk view can switch the probability column among losses above 1%,
-2%, 3%, 5%, 10% and 20%. Python accepts any finite threshold.
+`loss.probability(threshold)` accepts any finite loss threshold.
 
 Treat extreme probabilities as experimental extrapolations. Even 252 overlapping
 21-day windows contain very few independent losses. The held-out checks include
@@ -557,13 +556,11 @@ The timestamps record when the run was saved and cannot establish that a
 historical experiment was preregistered. Keep the entire folder private when
 the inputs or derived results have sharing restrictions.
 
-Open **Other views** → **Risk** in `stated ui` for the same research folder. Choose the saved
-comparison, close, horizon, security and second listing. The pair statistics
-use the candidate model. Volatilities cover the selected horizon without
-annualization. The one-day view shows the next observed return, six components
-and their prior variances. Open a reading to inspect its evidence. The score
-table covers the full evaluation window for that horizon, independent of the
-selected pair. Archived scores stay fixed even if a linked graph record changes.
+Compare the baseline and candidate forecasts in `DATE-1.json` and
+`DATE-21.json` for each trading close. For the next observed return and its
+attribution under the candidate model, read `DATE-moves.json`. Scores in
+`summary.json` cover the full evaluation window for each horizon and stay
+fixed even if a linked graph record changes.
 
 ## Revenue and customer links
 

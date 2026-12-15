@@ -2,8 +2,7 @@
 
 This Python research forecast estimates a joint loss distribution over 21
 trading sessions. It takes caller-supplied histories, option summaries and
-native Stated forecasts. The Risk view and `portfolio_risk` keep their
-existing forecasts. Install the risk extra.
+native Stated forecasts. This leaves `portfolio_risk` unchanged. Install the risk extra.
 
 ## Translating option quotes
 
@@ -161,8 +160,7 @@ does not count independent observations of the tail.
 Use `joint_portfolio_risk` when each book should keep its existing
 [portfolio forecast](risk-statistics.md#portfolio-losses) and only the
 dependence between books should come from paths. This experimental Python
-function reports the last close in the supplied history. The Risk view
-and ordinary portfolio estimates are unchanged.
+function reports the last close in the supplied history.
 
 ```python
 from stated.risk.path_risk import joint_portfolio_risk

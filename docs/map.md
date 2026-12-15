@@ -1,28 +1,32 @@
 # The map: relationships and features whose value is a set
 
-Open **Other views** → **Map** in `stated ui` to read the relationships in the [base](base-layer.md) alongside your own. Run `stated pull` in an older folder to get the published readings. Use `stated demo` for a small offline example.
+Use `stated ui` to inspect the readings and evidence behind a relationship.
+For a company and all its counterparties at one cutoff, use Python.
+Run `stated demo --prepare-only` to create this offline example.
 
-With the search box empty, choose a filing under **Explore a filing**. Each shortcut opens the company on the date shown. Only examples in your folder dated on or before **As of** appear. **Back to examples** returns to the date you started from.
+```python
+from pathlib import Path
+from stated.ui.map import browse
 
-Search by company name, CIK or ticker. Tickers are labels on the latest visible filing carrying them. They can be missing or shared by multiple companies. Match the issuer by CIK. Follow a counterparty to see the reverse relationship at the same cutoff. Expand a claim to see its passage, publication time and original link where available. A catalog may have only the saved quotation. Browsing does not fetch the full document. Full feature history opens Features across all dates.
+db = Path.home() / "Stated-demo" / "skyworks.sqlite"
+day = "2026-07-09"
+company, = browse(db, day, query="0000004127")["matches"]
+snapshot = browse(db, day, identity=company["id"])
+for link in snapshot["relationships"]:
+    print(link["feature"], link["citations"])
+```
+
+Search by name, CIK or ticker. Tickers come from the latest visible filing
+that carries them and can be missing or shared. Match the issuer by CIK.
+A catalog may have only the saved quotation. Browsing does not fetch the full document.
 
 The selected date limits the evidence shown. A reading can be older than that date, and a missing relationship does not establish its absence. In the demo the last cited status for Qorvo is June 12, 2026. The example omits the homepage's 75/25 business split. The stored risk run and published business mix give different allocations, and the filing describes products without disclosing that breakdown.
 
-**Source excerpts** shows short passages independently of feature readings. In the demo, open Products to read Item 1 of the November 7, 2025 annual report. A loader can include a passage as a local Source of up to 4,096 UTF-8 bytes with an `excerpt_title` attribute and an `about` link to the company. The view shows the latest 20 eligible passages. Both the Source and its link must be visible at the cutoff.
-
-### Read the company view
-
-**Revenue classified** is the share covered by the business mix estimates.
-The share can be less than 100%. Expand **Evidence and reading** for the
-original member key, explanation and quoted text. A company's product
-description alone does not establish a revenue split.
-
-**Customers disclosed** counts standing customer relationships. Open a row
-to check sales channels and the fiscal period. An anonymous customer can
-have a share without an identity link. **Pending acquisitions** counts
-standing proposals. Terms are per eligible target share in either direction.
-Missing amounts stay unknown. Check the cited agreement for exceptions,
-withholding and other qualifications.
+The `excerpts` field holds up to 20 recent eligible passages independently of
+feature readings, including Item 1 of Skyworks' November 7, 2025 annual report.
+A loader can supply a local Source of up to 4,096 UTF-8 bytes with an
+`excerpt_title` attribute and an `about` link to the company. Both the
+Source and the link must be visible at the cutoff.
 
 ## Try the two disclosure definitions
 
@@ -90,10 +94,10 @@ Across these cases the checks found no missing passages, duplicate companies or 
 ### Additional disclosure sample
 
 The base includes the nine readings below alongside Skyworks. Upgrade Stated and
-run `stated pull` in an existing research folder. In **Map**, open Microsoft
-on January 18, 2022 and follow the proposed Activision Blizzard acquisition
-to the filing. Set the date to October 13, 2023 to see it leave the pending
-list. The offline demo contains just the Skyworks selection.
+run `stated pull` in an existing research folder. Use `browse` with Microsoft's CIK
+`0000789019` on January 18, 2022 to follow the proposed Activision Blizzard
+acquisition to the filing. On October 13, 2023 it leaves the pending list.
+The offline demo contains just the Skyworks selection.
 
 Run `python -m unittest discover -s tests -p test_disclosure_sample.py -v` offline.
 To check the nine pinned spans and filing identities separately against a
@@ -227,13 +231,12 @@ In a first trial on five companies at two dates, single readings named the same 
 
 ### Acquisition filings
 
-Run `stated pull`, then open **Map** and search for Activision Blizzard
-as of January 20, 2022. Open **Acquisition filings** to see the target's
-report of its sale to Microsoft. Change the date to January 17 to check
-that the announcement is still hidden. **Features** lists each filer's
-history, including reports where the reader found no event. When an announcement
-and a follow-up use the same passage, terms and availability time, Map shows
-a single entry. The feature retains both readings.
+After `stated pull`, look up Activision Blizzard with `browse` as of
+January 20, 2022. The `acquisitions` field includes the target's report
+of its sale to Microsoft. On January 17 the announcement is still hidden.
+When an announcement and a follow-up use the same passage, terms and
+availability time, `browse` shows a single entry. The feature retains
+both readings and reports where the reader found no event.
 
 The [selection rules](../stated/risk/acquisition_candidates.py) use filing
 metadata. The reader checks the actual 8-Ks and exhibits for events and terms.

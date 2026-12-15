@@ -1,6 +1,5 @@
-// The app's page. Features: every feature definition, one feature's subjects and their latest values, and one
-// subject's values over time, each opening to the evidence it rests on. Ask: questions, each answered by one
-// read-only session, and their checked answers. Nothing here writes to the graph.
+// Browse feature definitions, readings by company or date, and the evidence behind them.
+// Nothing here writes to the graph.
 const state = { status: null, view: "features", coverage: [], feature: null, series: null,
                 sort: { key: "subject", desc: false }, onlyNull: false, threads: [], thread: null, timer: null };
 const $ = (id) => document.getElementById(id);
@@ -515,6 +514,11 @@ async function navigate(route, entry = null) {
   rememberPosition();
   clearTimeout(state.timer);
   const page = { id: entry?.id ?? crypto.randomUUID(), loading: true };
+  // An older tab can still point at Map, Ask, Factors or Risk on reload or Back.
+  if (entry && !["features", "feature", "review", "series"].includes(route.view)) {
+    route = { view: "features" };
+    history.replaceState({ route, id: page.id }, "", location.pathname);
+  }
   if (!entry) {
     const destination = { route, id: page.id };
     if (!currentPage || (route.view === "features" && history.state?.route?.view === "features"))
@@ -1241,15 +1245,6 @@ function render() {
     const { definition, subject } = state.series;
     const back = () => history.state?.route?.fromTable ? history.back() : openFeature(definition.id);
     nav.append(separator(), mapButton(featureName(definition), back), separator(), current(subject));
-  }
-  if (!state.status?.review) {
-    const other = el("details", {}, [el("summary", { text: "Other views" })]);
-    for (const [name, open, here] of [["Ask", openAsk, asking], ["Map", openMap, mapping],
-        ["Factors", () => openFactors(), factors], ["Risk", () => openRisk(), forecasting]]) {
-      if (here) nav.append(separator(), current(name));
-      else other.append(mapButton(name, open));
-    }
-    nav.append(other);
   }
   $("main").classList.toggle("reviewing", state.view === "review");
   $("view").replaceChildren(state.view === "review" ? renderReview(state.review) : forecasting ? renderRisk() : factors ? renderFactors() : mapping ? renderMap() : state.view === "feature" ? renderFeature(state.feature)

@@ -1,8 +1,12 @@
 # Factors
 
-A factor starts with a dated exposure per security. A company can have
-more than one listing. Whether its feature explains returns is a separate
-statistical question. The cards on the website use invented numbers.
+A feature measures something about a company on a date, such as the share
+of revenue from Apple. A company can have more than one listing. To use
+the feature as a factor, assign an exposure to each eligible security at
+each close. Stocks with similar exposure can move
+together even if more exposed stocks earn no extra return on average.
+
+The cards on the website use invented numbers.
 
 ## Measure exposure before the close
 
@@ -224,15 +228,13 @@ the settings were frozen is marked retrospective. Neither flag rules
 out hindsight. For a genuine later test keep the same plan and use
 newly available outcomes. The reader does not enforce blinded access.
 
-## Review in the desktop app
+## Inspect a saved trial
 
-Open **Other views** → **Factors** in `stated ui` for the database used to record the trials.
-The view reads local exports, including failed attempts, without running a
-fit. Open a feature, then a return date to compare the baseline with the
-augmented model. The two issuer splits show held-out mean squared error in
-that order. Open the reading date beside a listing to inspect the evidence
-in the current graph. Full precision stays in the CSVs. If the workspace
-has since changed, the linked record may differ or be unavailable.
+Compare the baseline and augmented fits for the same return date in
+`diagnostics.json`. Use `exposures.csv` to match each listing to the reading
+that supplied its exposure. You can inspect the source in `stated ui` by
+feature, company and date. If the workspace has since changed, the record
+may differ or be unavailable.
 
 ### Withhold issuer names from a single reading
 
@@ -276,8 +278,8 @@ estimate. `absent` counts listings with no row in the other sample.
 `matched`, they sum to `original_used`. For example, if 20 observations
 were used, one listing was missing and one had an unknown reading, both
 fits use the same 18 observations. Never replace those gaps with zero.
-The Factors view shows both fitted returns, incremental R² and failures.
-Open either reading for the supporting evidence. The CSV holds separate
+Check the diagnostics for both fitted returns, incremental R² and failures.
+The exposure CSV holds separate
 columns for the second exposure, reason, record ID and availability time.
 The comparison cannot establish that the definitions were designed or
 read independently. Keep the masking rules and selection criteria alongside
