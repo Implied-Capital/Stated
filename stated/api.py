@@ -144,8 +144,8 @@ def _preview(store, definition, excerpts, answer):
                                                    end_byte=citation["end_byte"])
         citation.update(source=source.text, published=source.attributes.get("published"),
                         url=source.attributes.get("url"))
-    return {definition.key: answer["value"], "explanation": answer.get("text") or "No matching filing.",
-            "evidence": citations}
+    return [{definition.key: answer["value"], "explanation": answer.get("text") or "No matching filing.",
+             "evidence": citations}]
 
 
 @dataclass(frozen=True)
@@ -207,6 +207,9 @@ class Feature(Operand):
 
     def preview(self, tickers=None, *, ciks=None, as_of=None):
         """Read one cutoff with checked citations. Drafts leave no definitions or values behind."""
+        return self._frame(*self._preview(tickers, ciks, as_of, _preview))
+
+    def _preview(self, tickers, ciks, as_of, project):
         _pandas()
         day = _day(as_of if as_of is not None else _today(), "as_of")
         if day > _today():
@@ -220,13 +223,14 @@ class Feature(Operand):
         rows, results = [], []
 
         def capture(store, definition, identity, excerpts, answer, author):
-            rows.append({**companies[identity], "date": day, **_preview(store, definition, excerpts, answer)})
+            rows.extend(dict(companies[identity], date=day, **r)
+                        for r in project(store, definition, excerpts, answer))
             return "preview"
 
         for identity, info in companies.items():
             results.append(_single(path, [definition], identity, info["company"], day, harness,
                                    definition.author_id, 20, self.forms, (), filing_search=search, preview=capture))
-        return self._frame(rows, FeatureRun((self.name,), tuple(results), 0).usage)
+        return rows, FeatureRun((self.name,), tuple(results), 0).usage
 
     def _plan(self, tickers, ciks, universe, start, end, frequency):
         _pandas()
@@ -274,7 +278,8 @@ class Feature(Operand):
                     previous = latest
         cost = None
         if sample is not None:
-            if not isinstance(sample, _pandas().DataFrame) or self.name not in sample or "usage" not in sample.attrs:
+            if (not isinstance(sample, _pandas().DataFrame) or "usage" not in sample.attrs
+                    or (self.name not in sample and sample.attrs.get("feature") != self.name)):
                 raise ValueError("Pass the result of this feature's preview as sample")
             usage = sample.attrs["usage"]
             if usage["calls"] and usage["total_cost_usd"] is not None:
@@ -285,6 +290,21 @@ class Feature(Operand):
     def run(self, tickers=None, *, ciks=None, universe=None, start, end=None, frequency="quarterly",
             workers=4, progress=True):
         """Resume missing cutoffs and return one row per selected issuer and date."""
+        path, definition, companies, dates, days, usage = self._execute(
+            tickers, ciks, universe, start, end, frequency, workers, progress)
+        with RecordStore(path, as_of=days[-1], read_only=True) as store:
+            data = table(store, [definition.id], companies, start=days[0], end=days[-1], every="day",
+                         subject_dates=dates)
+        rows = [{**companies[row[0]], **dict(zip(data.columns[2:], row[2:], strict=True))} for row in data.rows]
+        frame = self._frame(rows, usage)
+        for suffix in ("as_of", "checked", "available"):
+            key = f"{self.name}_{suffix}"
+            frame[key] = _pandas().to_datetime(frame[key], utc=suffix == "available", format="ISO8601")
+        # Selection for the local viewer only. Readings always come from the graph.
+        object.__setattr__(self, "_selection", (path, definition.id, dates))
+        return frame
+
+    def _execute(self, tickers, ciks, universe, start, end, frequency, workers, progress):
         if type(workers) is not int or not 1 <= workers <= 32:
             raise ValueError("workers must be an integer from 1 to 32")
         path, definition, companies, dates, every, days = self._plan(tickers, ciks, universe, start, end, frequency)
@@ -317,17 +337,7 @@ class Feature(Operand):
         if run.remaining:
             failed = next((s.detail for s in run.sessions if not s.done), "")
             raise RuntimeError(f"Pending dates: {run.remaining}. Rerun to resume. {failed}")
-        with RecordStore(path, as_of=days[-1], read_only=True) as store:
-            data = table(store, [definition.id], companies, start=days[0], end=days[-1], every="day",
-                         subject_dates=dates)
-        rows = [{**companies[row[0]], **dict(zip(data.columns[2:], row[2:], strict=True))} for row in data.rows]
-        frame = self._frame(rows, run.usage)
-        for suffix in ("as_of", "checked", "available"):
-            key = f"{self.name}_{suffix}"
-            frame[key] = _pandas().to_datetime(frame[key], utc=suffix == "available", format="ISO8601")
-        # Selection for the local viewer only. Readings always come from the graph.
-        object.__setattr__(self, "_selection", (path, definition.id, dates))
-        return frame
+        return path, definition, companies, dates, days, run.usage
 
     def review(self, *, port=0, open_browser=True, block=True):
         """Open the last completed selection, or all saved readings for this definition in a new session."""
