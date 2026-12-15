@@ -13,9 +13,12 @@ button { cursor: pointer; background: #FFFFFF; border: 1px solid var(--ink); pad
 .evidence .links button, .evidence .back { height: auto; padding: 0; border: 0; background: none; text-align: left; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .evidence .muted { color: var(--mute); font-size: 12px; }
 #main { min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
-#nav { width: min(760px, 100% - 48px); padding: 16px 0 0; display: flex; gap: 20px; }
-#nav button { height: auto; padding: 0 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 14px; color: var(--mute); }
-#nav button[aria-current] { color: var(--ink); border-bottom-color: var(--ink); }
+#nav { width: min(760px, 100% - 48px); padding: 20px 0 0; display: flex; align-items: baseline; gap: 12px; font-size: 14px; color: var(--mute); }
+#nav strong, #nav [aria-current] { color: var(--ink); }
+#nav button { height: auto; padding: 0; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+#nav details { margin-left: auto; text-align: right; }
+#nav summary { cursor: pointer; }
+#nav details button { margin: 8px 0 0 16px; }
 #view { width: min(760px, 100% - 48px); padding: 32px 0 48px; flex-grow: 1; }
 #status { width: min(760px, 100% - 48px); padding: 12px 0 16px; border-top: 1px solid var(--line); color: var(--mute); font-size: 12px; }
 .features { display: flex; flex-direction: column; gap: 16px; }
@@ -39,6 +42,7 @@ button { cursor: pointer; background: #FFFFFF; border: 1px solid var(--ink); pad
 .map small { display: block; margin-top: 6px; color: var(--mute); }
 .map a { color: inherit; }
 .features h1 { margin: 0; font-size: 30px; line-height: 1.25; font-weight: 600; }
+.features h2.published { margin: 18px 0 0; font-size: 18px; font-weight: 600; color: var(--ink); }
 .features p { margin: 0; text-wrap: pretty; }
 .features .muted, .features .note { color: var(--mute); font-size: 13px; }
 .features button.link { height: auto; padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; align-self: flex-start; }
@@ -145,18 +149,29 @@ svg.series .null { text-anchor: middle; font-size: 11px; }
 
 /* A page of saved readings. Keep the date columns aligned, even for unknowns. */
 .reviewing :is(#view, #nav, #status) { width: min(1000px, 100% - 64px); }
-.review .actions { display: flex; align-items: baseline; gap: 16px; font-size: 13px; }
+.review .actions, .review .summary, .distribution { display: flex; align-items: baseline; gap: 16px; font-size: 13px; }
+.review .summary { border-block: 1px solid var(--line); padding: 16px 0; flex-wrap: wrap; gap: 12px; font-variant-numeric: tabular-nums; }
+.review .summary > :last-child { margin-left: auto; }
+.review .summary select { appearance: auto; border: 0; background: white; font-weight: 600; }
+.distribution { flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.review details summary { cursor: pointer; font-size: 14px; }
+.review details p { margin-top: 12px; }
+.review .grid th button.link { text-decoration: none; }
+.review .grid th button:hover { text-decoration: underline; }
+.review .grid th.active { color: var(--ink); font-weight: 600; box-shadow: inset 0 -1px; }
 .review .actions:empty, .review .reading:empty { display: none; }
 .review .actions > .actions { margin-left: auto; }
-.review input { padding: 5px 8px; border: 1px solid var(--line); border-radius: 0; }
+.review input, .review .actions select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 0; background: white; }
 .review .grid td { vertical-align: middle; padding-top: 5px; padding-bottom: 5px; }
 .review .grid .num { white-space: nowrap; }
-.review .num button { padding: 0 6px; margin-right: -6px; height: 30px; border: 0; font-variant-numeric: tabular-nums; }
+.review .grid .num:last-child { padding-right: 6px; }
+.review td.num button { padding: 0 6px; margin-right: -6px; height: 30px; border: 0; font-variant-numeric: tabular-nums; }
 .review .num button:hover { background: var(--fill); }
 .review .num button[aria-pressed=true] { background: var(--ink); color: white; }
-.review .reading { border-top: 1px solid var(--ink); padding: 16px 0; }
+.review .reading { padding: 12px 0; }
 .review .reading .actions { font-size: 15px; }
 .review .reading .actions button { margin-left: auto; font-size: 13px; }
 .review .evidence { padding-left: 0; max-width: 760px; }
 .evidence a { color: inherit; }
+.review .evidence blockquote small { margin-top: 6px; }
 .review .evidence blockquote p { white-space: pre-line; overflow-wrap: anywhere; font-style: normal; line-height: 1.6; }

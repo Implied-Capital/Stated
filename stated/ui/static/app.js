@@ -53,7 +53,10 @@ async function openRecord(container, recordId, trail, asOf, reading = false) {
     const label = /^https?:\/\//i.test(citation.url)
       ? el("a", { text, href: citation.url, target: "_blank", rel: "noopener noreferrer" })
       : el("span", { text });
-    nodes.push(el("blockquote", {}, [el("p", { text: citation.quote }),
+    // Render filing section headings as text, keeping the entire quoted passage in place.
+    const passage = reading ? citation.quote.trimEnd().split(/^#{1,6} (.+)$/gm)
+      .map((part, i) => i % 2 ? el("strong", { text: part }) : part) : [citation.quote];
+    nodes.push(el("blockquote", {}, [el("p", {}, passage),
       el("small", {}, [label, ...seenNote(citation.seen_from, asOf)])]));
   }
   if (!reading && record.connections?.length) nodes.push(el("ul", { class: "links" }, record.connections.map((c) => {
@@ -94,7 +97,7 @@ function grid(head, rows) {
 async function openReview(feature) {
   try {
     const data = await api(`/api/features/${encodeURIComponent(feature)}/readings`);
-    state.review = { ...data, end: data.dates.length, first: 0, search: "" };
+    state.review = { ...data, end: data.dates.length, day: data.dates.at(-1), first: 0, search: "", order: 0 };
     state.view = "review";
     render();
     window.scrollTo(0, 0);
@@ -103,11 +106,55 @@ async function openReview(feature) {
   }
 }
 
+// The distribution is over all recorded observations at this cutoff, before filtering or paging.
+function distribution(d, values) {
+  const strip = el("div", { class: "distribution" });
+  if (!values.length) return el("span", { class: "muted", text: "No known values" });
+  if (values.some(Array.isArray)) return el("span", { class: "muted", text: "Multiple periods per reading" });
+  const stat = (name, value) => strip.append(el("span", {}, [
+    el("span", { class: "muted", text: name + " " }), value
+  ]));
+  if (d.type === "boolean" || d.type === "category") {
+    const counts = new Map();
+    for (const v of values) counts.set(v, (counts.get(v) || 0) + 1);
+    for (const v of d.categories || [true, false]) {
+      const count = counts.get(v) || 0;
+      stat(shown(v).textContent, `${number(count)} (${number(100 * count / values.length)}%)`);
+    }
+    return strip;
+  }
+  if (d.type === "date") {
+    values.sort();
+    stat("Earliest", values[0]);
+    stat("Latest", values.at(-1));
+    return strip;
+  }
+  values.sort((a, b) => a - b);
+  const low = values[0], high = values.at(-1);
+  if (low === high) {
+    stat("Value", shown(low, d.units));
+    return strip;
+  }
+  // Match pandas' linear quantiles even when one extreme reading dominates the range.
+  const quantile = p => {
+    const index = (values.length - 1) * p, left = values[Math.floor(index)], right = values[Math.ceil(index)];
+    return shown(left + (right - left) * (index % 1), d.units);
+  };
+  stat("Min", shown(low, d.units));
+  if (values.length >= 4) stat("P25", quantile(0.25));
+  stat("Median", quantile(0.5));
+  if (values.length >= 4) stat("P75", quantile(0.75));
+  stat("Max", shown(high, d.units));
+  return strip;
+}
+
 function renderReview(panel) {
   const { definition: d, rows, dates } = panel;
+  const instructions = el("p", { text: d.instructions });
   const node = el("div", { class: "features review" }, [
-    mapButton("All features", openFeatures), el("h1", { text: d.key }),
-    el("p", { text: d.instructions }), el("p", { class: "muted", text: [
+    el("h1", { text: d.key }),
+    d.instructions.length > 400 ? el("details", {}, [el("summary", { text: "Reading instructions" }), instructions]) : instructions,
+    el("p", { class: "muted", text: [
       TYPES[d.type], d.units, panel.scoped ? "Last run" : "All saved readings",
       plural(rows.length, "subject"), plural(dates.length, "cutoff"), `Defined ${d.written_at.slice(0, 10)}`
     ].filter(Boolean).join(" · ") })
@@ -119,41 +166,92 @@ function renderReview(panel) {
   const table = el("div"), evidence = el("section", { class: "reading", "aria-live": "polite" });
   const search = el("input", { type: "search", value: panel.search, "aria-label": "Find company",
                                placeholder: "Company or CIK" });
+  const cutoff = el("select", { "aria-label": "As of" }, dates.map(day => el("option", { text: day })));
+  const coverage = el("span"), stats = el("div");
+  const summary = el("div", { class: "summary" }, [el("label", {}, ["As of ", cutoff]), coverage, stats]);
+  const filter = el("select", { "aria-label": "Filter companies" }, [
+    new Option("All companies", ""), new Option("Known value", "known"),
+    new Option("Unknown", "unknown"), new Option("No reading", "absent")
+  ]);
   const periods = el("div", { class: "actions" });
   const pager = el("div", { class: "actions" });
   const width = 6, height = 25;
 
+  function asOf(day, order = 0) {
+    if (day !== panel.day) panel.filter = "";
+    Object.assign(panel, { day, order, first: 0 });
+    const index = dates.indexOf(day);
+    if (index >= panel.end || index < panel.end - width) panel.end = Math.max(width, index + 1);
+    draw();
+  }
+  cutoff.onchange = () => asOf(cutoff.value);
+  filter.onchange = () => { panel.filter = filter.value; panel.first = 0; draw(); };
+
   function select(button, row, day) {
-    table.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+    const previous = table.querySelector('[aria-pressed="true"]');
+    previous?.setAttribute("aria-pressed", "false");
+    evidence.closest("tr")?.remove();
+    if (previous === button) return;
     button.setAttribute("aria-pressed", "true");
     const [value, id, origin] = row.cells[day];
     const body = el("div", { class: "evidence" });
     evidence.replaceChildren(el("div", { class: "actions" }, [
-      el("strong", { text: row.name }), el("span", { text: day }), shown(value, d.units),
+      el("strong", { text: row.name }), el("span", { text: day }), value === null ? "Unknown" : shown(value, d.units),
       mapButton("Full history", () => openSeries(d.id, row.id))
     ]));
     if (origin !== day) evidence.append(el("p", { class: "muted", text: `Confirmed unchanged from ${origin}.` }));
     evidence.append(body);
-    openRecord(body, id, [], day, true);
-    evidence.scrollIntoView({ block: "nearest" });
+    const line = button.closest("tr");
+    line.after(el("tr", {}, [el("td", { colspan: line.cells.length }, [evidence])]));
+    openRecord(body, id, [], day, true).then(() => {
+      if (body.isConnected && evidence.getBoundingClientRect().bottom > innerHeight) line.scrollIntoView();
+    });
   }
 
   function draw() {
+    const { day, order } = panel;
+    const recorded = rows.filter(r => r.cells[day]);
+    const values = recorded.map(r => r.cells[day][0]).filter(v => v !== null);
+    const missing = recorded.length - values.length, absent = rows.length - recorded.length;
+    cutoff.value = day;
+    coverage.textContent = `Coverage ${number(values.length)} of ${number(recorded.length)} (${number(100 * values.length / recorded.length)}%)`
+      + ` · ${number(missing)} unknown` + (absent ? ` · ${number(absent)} without a reading` : "");
+    stats.replaceChildren(distribution(d, values));
+    filter.hidden = !missing && !absent;
+    filter.value = panel.filter || "";
     const query = panel.search.trim().toLowerCase();
-    const matching = rows.filter(r => !query || r.name.toLowerCase().includes(query) || r.cik?.includes(query));
     const visible = dates.slice(Math.max(0, panel.end - width), panel.end);
-    const controls = (bar, before, after, label, step) => {
-      bar.replaceChildren();
-      if (before) bar.append(mapButton("← Earlier", () => step(-1)));
-      bar.append(el("span", { class: "muted", text: label }));
-      if (after) bar.append(mapButton("Later →", () => step(1)));
-    };
-    controls(periods, panel.end > width, panel.end < dates.length, `${visible[0]} – ${visible.at(-1)}`, direction => {
-      panel.end = Math.max(width, Math.min(dates.length, panel.end + direction * width));
-      draw();
+    const matching = rows.filter(r => {
+      const cell = r.cells[day];
+      const status = !cell ? "absent" : cell[0] === null ? "unknown" : "known";
+      return (!panel.filter || panel.filter === status) && (!query || r.name.toLowerCase().includes(query) || r.cik?.includes(query));
     });
+    // On sparse filing dates, bring the companies with observations into view first.
+    const rank = r => r.cells[day] ? 0 : visible.some(date => r.cells[date]) ? 1 : 2;
+    if (absent) matching.sort((a, b) => rank(a) - rank(b));
+    if (order) matching.sort((a, b) => {
+      const x = a.cells[day]?.[0], y = b.cells[day]?.[0];
+      if (x == null || y == null) return Number(x == null) - Number(y == null);
+      if (Array.isArray(x) || Array.isArray(y)) return order * JSON.stringify(x).localeCompare(JSON.stringify(y));
+      return order * (typeof x === "string" ? x.localeCompare(y) : x - y);
+    });
+    const shift = direction => {
+      panel.end = Math.max(width, Math.min(dates.length, panel.end + direction * width));
+      asOf(dates[panel.end - 1]);
+    };
+    periods.replaceChildren(el("span", { class: "muted", text: "Click a value for evidence" }));
+    if (panel.end > width) periods.append(mapButton("← Earlier", () => shift(-1)));
+    if (panel.end < dates.length) periods.append(mapButton("Later →", () => shift(1)));
     const page = matching.slice(panel.first, panel.first + height);
-    table.replaceChildren(grid([el("th", { text: "Company" }), ...visible.map(day => el("th", { class: "num", text: day }))],
+    const head = visible.map(date => {
+      const active = day === date, sorted = active && order;
+      const button = mapButton(date + (sorted ? order > 0 ? " ↑" : " ↓" : ""),
+        () => asOf(date, sorted ? -order : -1));
+      button.title = "Inspect this cutoff and sort by value";
+      return el("th", { class: active ? "num active" : "num",
+        "aria-sort": sorted ? order > 0 ? "ascending" : "descending" : "none" }, [button]);
+    });
+    table.replaceChildren(grid([el("th", {}, [mapButton("Company", () => asOf(day))]), ...head],
       page.map(row => el("tr", {}, [
         el("td", {}, [mapButton(row.name, () => openSeries(d.id, row.id))]),
         ...visible.map(day => {
@@ -168,29 +266,32 @@ function renderReview(panel) {
       ]))));
     pager.replaceChildren();
     if (!page.length) pager.append(el("span", { text: "No matching companies." }));
-    if (panel.first) pager.append(mapButton("Previous", () => { panel.first -= height; draw(); }));
-    if (matching.length > height) pager.append(el("span", { text: `${panel.first + 1}–${panel.first + page.length} of ${matching.length}` }));
-    if (panel.first + height < matching.length) pager.append(mapButton("Next", () => { panel.first += height; draw(); }));
+    const move = n => { panel.first += n; draw(); summary.scrollIntoView(); };
+    if (panel.first) pager.append(mapButton("Previous", () => move(-height)));
+    if (matching.length > height) pager.append(el("span", { text: `${panel.first + 1}–${panel.first + page.length} of ${number(matching.length)}` }));
+    if (panel.first + height < matching.length) pager.append(mapButton("Next", () => move(height)));
     evidence.replaceChildren();
   }
   search.oninput = () => { panel.search = search.value; panel.first = 0; draw(); };
-  node.append(el("div", { class: "actions" }, [search, periods]), table, pager, evidence);
+  node.append(summary, el("div", { class: "actions" }, [search, filter, periods]), table, pager);
   draw();
   return node;
 }
 
 function renderFeatures(coverage) {
-  const node = el("div", { class: "features" }, [el("h1", { text: "Features" })]);
-  if (!coverage.length) return node.append(el("p", { class: "muted",
-    text: "No features yet. Define one with stated define-feature." })), node;
-  node.append(grid(["Feature", "Type", "Schedule", "Subjects", "Latest value"].map((name, i) =>
-    el("th", { class: i === 3 ? "num" : "", text: name })), coverage.map(({ definition: d, subjects, latest }) => {
+  const node = el("div", { class: "features" }, [el("h1", { text: "Your features" })]);
+  const workspace = coverage.filter(f => !f.published), published = coverage.filter(f => f.published);
+  const list = items => grid(["Feature", "Type", "Schedule", "Subjects", "Latest value"].map((name, i) =>
+    el("th", { class: i === 3 ? "num" : "", text: name })), items.map(({ definition: d, subjects, latest }) => {
     const open = el("button", { type: "button", class: "link", text: d.key });
     open.onclick = () => d.author_id === "stated-python" ? openReview(d.id) : openFeature(d.id);
     return el("tr", {}, [el("td", {}, [open, ...(d.units ? [el("div", { class: "muted", text: d.units })] : [])]),
       el("td", { text: TYPES[d.type] }), el("td", { text: schedule(d) }), el("td", { class: "num", text: number(subjects) }),
       el("td", { class: "date", text: latest || "—" })]);
-  })));
+  }));
+  node.append(workspace.length ? list(workspace) : el("p", { class: "muted",
+    text: "No features in this workspace yet. Run a feature in Python to see it here." }));
+  if (published.length) node.append(el("h2", { class: "published", text: "Published features" }), list(published));
   return node;
 }
 
@@ -209,12 +310,10 @@ function sortedSubjects(subjects) {
 
 function renderFeature(found) {
   const d = found.definition;
-  const back = el("button", { type: "button", class: "link", text: "All features" });
-  back.onclick = openFeatures;
   const range = d.categories ? d.categories.join(", ")
     : d.min !== null || d.max !== null ? `${d.min ?? "…"} to ${d.max ?? "…"}` : "";
   const facts = [TYPES[d.type], range, d.units, schedule(d), `written by ${d.author_id} on ${d.written_at.slice(0, 10)}`];
-  const node = el("div", { class: "features" }, [back, el("h1", { text: d.key }),
+  const node = el("div", { class: "features" }, [el("h1", { text: d.key }),
     el("p", { class: "muted", text: facts.filter(Boolean).join(" · ") }), el("p", { text: d.instructions }),
     ...(d.formula ? [el("p", { class: "muted", text: `Formula: ${d.formula}` })] : [])]);
   if (d.replaced_by) {
@@ -240,6 +339,7 @@ function renderFeature(found) {
       return el("div", { class: "piece" }, [open, el("p", { text: e.instructions })]);
     })]));
   if (!found.subjects.length) return node.append(el("p", { class: "muted", text: "No subject has a value of this feature yet." })), node;
+  if (!(d.type === "number" && d.categories)) node.append(mapButton("Review by date", () => openReview(d.id)));
   const nulls = found.subjects.filter((s) => s.value === null).length;
   if (nulls) {
     const only = el("input", { type: "checkbox", id: "only-null" });
@@ -1095,14 +1195,17 @@ function render() {
   if (state.view !== "factors") trials.request++;
   const asking = state.view === "ask" || state.view === "thread";
   const mapping = state.view === "map", factors = state.view === "factors";
-  $("nav").replaceChildren(...[["Ask", openAsk, asking], ["Map", openMap, mapping],
-    ["Features", openFeatures, !asking && !mapping && !factors && !forecasting],
-    ["Factors", () => openFactors(), factors], ["Risk", () => openRisk(), forecasting]].map(([name, open, here]) => {
-    const tab = el("button", { type: "button", text: name, ...(here ? { "aria-current": "page" } : {}) });
-    tab.onclick = open;
-    return tab;
-  }));
-  if (state.status?.review) $("nav").replaceChildren();
+  const nav = $("nav");
+  nav.replaceChildren(el("strong", { text: "Stated" }), "/", mapButton("Features", openFeatures));
+  if (!state.status?.review) {
+    const other = el("details", {}, [el("summary", { text: "Other views" })]);
+    for (const [name, open, here] of [["Ask", openAsk, asking], ["Map", openMap, mapping],
+        ["Factors", () => openFactors(), factors], ["Risk", () => openRisk(), forecasting]]) {
+      if (here) nav.append("/", el("span", { text: name, "aria-current": "page" }));
+      else other.append(mapButton(name, open));
+    }
+    nav.append(other);
+  }
   $("main").classList.toggle("reviewing", state.view === "review");
   $("view").replaceChildren(state.view === "review" ? renderReview(state.review) : forecasting ? renderRisk() : factors ? renderFactors() : mapping ? renderMap() : state.view === "feature" ? renderFeature(state.feature)
     : state.view === "series" ? renderSeries(state.series) : state.view === "ask" ? renderAsk(state.threads)

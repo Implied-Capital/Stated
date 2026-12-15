@@ -1,6 +1,6 @@
 # The map: relationships and features whose value is a set
 
-Open **Map** in `stated ui` to read the relationships in the [base](base-layer.md) alongside your own. Run `stated pull` in an older folder to get the published readings. Use `stated demo` for a small offline example.
+Open **Other views** → **Map** in `stated ui` to read the relationships in the [base](base-layer.md) alongside your own. Run `stated pull` in an older folder to get the published readings. Use `stated demo` for a small offline example.
 
 With the search box empty, choose a filing under **Explore a filing**. Each shortcut opens the company on the date shown. Only examples in your folder dated on or before **As of** appear. **Back to examples** returns to the date you started from.
 

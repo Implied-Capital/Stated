@@ -66,7 +66,12 @@ class App:
     def features(self) -> list:
         """The current feature definitions, each with how many subjects have a value and the latest value's date."""
         with RecordStore(self.db_path, read_only=True) as db:
-            return [asdict(c) for c in db.feature_coverage()]
+            # Definitions are shared. Keep empty definitions and any feature extended locally in the workspace.
+            published = {row[0] for row in db._db.execute("""
+                SELECT json_extract(v.attributes, '$.feature') FROM records v JOIN layers USING (layer_key)
+                WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') IS NOT NULL
+                GROUP BY json_extract(v.attributes, '$.feature') HAVING max(writable) = 0""")}
+            return [dict(asdict(c), published=c.definition.id in published) for c in db.feature_coverage()]
 
     def feature(self, feature: str) -> dict:
         """A feature definition by key or ID, with every subject's latest value and the dates still due."""

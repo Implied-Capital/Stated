@@ -19,7 +19,7 @@ stated --db simulated-market/research.sqlite ui --empty
 
 After installation the replay runs offline, with no credentials, agent calls
 or fees. It took about one second on a Mac with Python 3.13. The optional UI
-command installs the usual local skills. Open **Factors** to see the 121 fits
+command installs the usual local skills. Open **Other views** → **Factors** to see the 121 fits
 or **Risk** to compare dates, inspect a revenue reading and reconcile the
 next day's return. The last close has no subsequent return.
 

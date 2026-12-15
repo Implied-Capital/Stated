@@ -97,10 +97,18 @@ this Feature object. The selection stays in memory. Recreating the Feature
 with the same definition opens all its saved observations. A preview alone
 leaves nothing to review. To browse the workspace, run `stated ui`.
 
+Select a cutoff or click a date heading to sort by value. Coverage is the share
+of recorded readings with a known value on that date. The distribution uses
+all known values at that cutoff, even while you filter or page through the table.
+For numeric features with at least four known values, P25 and P75 are the
+25th and 75th percentiles. For categories and booleans, percentages exclude
+unknowns.
+
 Search by company name or CIK. Click a cell to inspect the explanation and
 source passages. Confirmations open the original reading. **Unknown** means
 the reading was inconclusive. A dash means there is no observation for that
-company and date in the selection. Click a company for its full history,
+company and date in the selection. Filter by **Unknown** or **No reading** to
+inspect those cases separately. Click a company for its full history,
 including dates outside the selection.
 
 In scripts the server runs until interrupted. In notebooks use a background
@@ -297,7 +305,9 @@ The read-only rule rests on the environment the session is started with, as a fe
 
 ## The app
 
-`stated ui` serves a page with two views of the workspace, Features and Ask; neither writes to the graph. `stated.ui.server.make_server(db_path, harness=None, port=0)` builds the same `ThreadingHTTPServer` for tests; every read of the graph it makes is through a store opened read-only. `GET /api/status` gives the workspace folder and its layers. `GET /api/features`, `GET /api/features/KEY` and `GET /api/features/KEY/subjects/ID` return `feature_coverage()`, `feature_subjects(KEY)` and `feature_series(KEY, ID)` as JSON, KEY being a key or definition ID. `GET /api/records/ID` returns a record with its citations and one hop of connections, each carrying `seen_from`, the date a cutoff first sees it, so a value's evidence can be checked against its date. The page itself is served under `/`.
+`stated ui` opens **Features**. Use **Other views** for Ask, Map, Factors and Risk. All views read the graph without writing to it.
+
+`stated.ui.server.make_server(db_path, harness=None, port=0)` builds the same `ThreadingHTTPServer` for tests; every read of the graph it makes is through a store opened read-only. `GET /api/status` gives the workspace folder and its layers. `GET /api/features`, `GET /api/features/KEY` and `GET /api/features/KEY/subjects/ID` return `feature_coverage()`, `feature_subjects(KEY)` and `feature_series(KEY, ID)` as JSON, where KEY is a key or definition ID. The list adds `published` for definitions whose values all come from read-only layers. Empty definitions and features with local values appear under **Your features**. `GET /api/features/KEY/readings` returns values and confirmations grouped by company and cutoff. `GET /api/records/ID` returns a record with its citations and one hop of connections, each carrying `seen_from`, the date a cutoff first sees it, so a value's evidence can be checked against its date. The page itself is served under `/`.
 
 Ask is served beside it. `GET /api/threads` lists the threads, newest first, and `GET /api/threads/ID` gives one with its turns. `POST /api/threads` with a JSON object `{"question": ..., "effort": 1 | 5, "as_of": DATE | null}` starts a thread and `POST /api/threads/ID/turns` asks a follow-up; each returns the thread at once with the new turn `running`, and one read-only session of the harness answers it in the background (`run_turn`). Effort is 5 when omitted. A question is refused with 400 when it cannot be asked, when the thread's last question is still being answered, or when the server was built without a harness. Only the app's own page asks: a request whose `Origin` is another site's, or whose body is not sent as `application/json`, is refused, because a session spends the user's own subscription. `GET /api/status` also gives `ask`: the harness's name, the efforts, and `service`, the address a catalog layer's documents are read and searched through (which logs the questions searched), or `null`. Turns still running when the app starts are marked failed: a session does not outlive the app that started it.
 
