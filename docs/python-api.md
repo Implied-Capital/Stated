@@ -156,6 +156,65 @@ and citations. `Feature.saved("business_mix")` reads just the reported coverage.
 You can name the axis with `axis="business_line"` in both `shares` and `sum`.
 Sum one allocation before combining it with another.
 
+## What drove revenue growth?
+
+Use `revenue_quality` on a CSV path or DataFrame. Take both years from the same
+consolidated annual report, including any restated comparatives. For example,
+[Chemours' 2022 10-K](https://www.sec.gov/Archives/edgar/data/1627223/000095017023002467/cc-20221231.htm)
+shows the sales breakdown under Net Sales and inventories under Current Assets.
+
+```python
+import pandas as pd
+from stated import revenue_quality
+
+reports = pd.DataFrame([dict(
+    cik=1627223, date="2023-03-31", period="FY2022", available="2023-02-10T21:06:58Z",
+    sales=6794, sales_prior=6345, gross_profit=1616, gross_profit_prior=1381,
+    inventory=1404, inventory_prior=1099, price=19, volume=-5, portfolio=-4, currency=-3,
+)])
+df = revenue_quality(reports)
+print(df[["sales_growth", "growth_ex_price", "gross_margin_change", "inventory_days_change"]])
+```
+
+Sales rose 7.1%. Removing the 19 percentage points attributed to pricing
+leaves −11.9%, including volume, currency, portfolio changes and rounding.
+Gross margin rose 2.0 points while year-end inventory rose 27.8%.
+
+Supply one row per `cik` and UTC cutoff `date`, with a fiscal `period` like
+`FY2022`, a time-zoned publication timestamp `available`, `sales` and `sales_prior`.
+Keep missing numbers blank. Add a filing URL or reading IDs for review.
+The output preserves input columns and adds decimal fractions (0.01 for
+one percentage point) and publication times for use with
+`align_returns(df, returns, feature="pricing_dependence")`.
+
+- **Sales drivers.** Use signed percentage points of annual sales growth for
+  `price`, `volume`, `mix`, `acquisitions`, `divestitures` and `currency`.
+  Alternatively, use a suffix like `price_usd` for dollar effects. All statement
+  amounts and dollar effects use USD millions. Stated divides dollar effects by
+  prior sales. Use the contribution to sales growth, never unit growth or an
+  average selling price change alone. Use `price_mix`, `volume_mix` or net
+  `portfolio` for inseparable effects. If total volume explicitly includes
+  the acquisitions figure, set `volume_includes_acquisitions=1` to subtract it
+  from volume before adding it separately.
+- **Reconciliation.** Each `*_contribution` keeps its sign. `unexplained_growth`
+  is sales growth less disclosed contributions. A `balanced` bridge has both
+  price and volume (either may include mix) and a residual within 1.5 points
+  to allow for rounding. This arithmetic check cannot establish correct scope.
+  `gap` exceeds that tolerance, `partial` lacks a side, `missing` lacks a
+  comparison or drivers, and `overlap` suppresses conflicting contributions.
+- **Pricing dependence.** For balanced rows with separate price and volume,
+  divide positive pricing by the sum of positive pricing and positive volume,
+  treating declines as zero. The result is missing if neither rose. A value of
+  1 means pricing provided all the positive support from these two drivers.
+- **Margins and inventory.** Supply optional `gross_profit`, `cost_of_sales` and
+  `inventory` with matching `_prior` fields. Either profit or cost suffices.
+  A discrepancy above 0.5% of sales flags `statement_conflict` and suppresses
+  margin and inventory days changes. `inventory_days_change` compares year-end
+  inventory divided by annual cost of sales times 365. `inventory_sales_gap`
+  and `inventory_volume_gap` subtract sales growth and the volume contribution,
+  respectively, from inventory growth. Inventory values also reflect costs,
+  acquisitions and timing. A widening gap alone cannot establish weak demand.
+
 ## Compare growth by business mix
 
 `mix_adjusted_growth` reads the [published features](features.md#read-a-published-release)

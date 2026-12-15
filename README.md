@@ -101,6 +101,10 @@ Stated matches the fiscal year and CIK before doing the math. Until both
 inputs arrive, growth stays missing. [Inspect the four inputs or compute
 quarterly changes](docs/python-api.md#derive-features) without another model call.
 
+You can also [separate pricing from volume](docs/python-api.md#what-drove-revenue-growth).
+Chemours grew sales 7.1% in FY2022 even as volume contributed −5 percentage
+points. Pricing added 19 points. Year-end inventory rose 27.8%.
+
 ## Which companies grew faster than their peers?
 
 With the [published features](docs/features.md#read-a-published-release) in your
