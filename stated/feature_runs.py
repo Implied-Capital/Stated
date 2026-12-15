@@ -154,7 +154,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                  max_sessions: int | None = None, session_minutes: float = 20, skip_unchanged: bool = True,
                  forms=(), items=(), on_result=lambda result: None, reading: str = "filing",
                  questions=(), redactions=None, max_age_months: int | None = None,
-                 passage_limit: int | None = None, filing_search=None,
+                 passage_limit: int | None = None, filing_search=None, subject_dates=None,
                  passage_ranges: dict[str, list[tuple[int, int]]] | None = None) -> FeatureRun:
     """Run the pending dates of `features` over `subject_ids` from `start` to `end`, as pending_work reads
     them, with up to `workers` subjects at a time and at most `max_sessions` agent sessions. At each of a
@@ -169,6 +169,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     one tool-free answer per feature. Claude Code uses Haiku 5.5. Stated checks citations and writes
     the readings. Supply `filing_search` for custom retrieval providers. Use `reading="session"` for a
     full agent session that searches and writes for itself.
+    Optional `subject_dates` restricts each Entity ID to a subset of scheduled cutoffs.
     With `reading` "pair", a scalar reading compares the two newest counted documents in one request.
     With `passage_limit`, all questions share that many passages at most for each reading.
     For a single reading, `passage_ranges` supplies exact UTF-8 byte ranges per Source ID instead of
@@ -233,6 +234,16 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
             raise ValueError("a pair reading requires a single value per feature, not a set")
         names = _subjects(db, subject_ids)
         schedules = [_schedule(db, d, start, end) for d in definitions]
+    if subject_dates is not None:
+        allowed = {day for _, _, dates in schedules for day in dates}
+        if set(subject_dates) != set(names) or any(not allowed.issuperset(days) for days in subject_dates.values()):
+            raise ValueError("subject_dates must supply scheduled dates for each selected Entity")
+
+    def missing(db, definition, subject_id, finish, dates):
+        if subject_dates is not None:
+            dates = [d for d in dates if d in subject_dates[subject_id]]
+        return _missing_dates(db, definition, subject_id, finish, dates)
+
     if reading != "session" and filing_search is None and passage_ranges is None:
         from .filing_search import FilingSearch
         filing_search = FilingSearch.configured()
@@ -291,13 +302,13 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                     future.result()
             due = {}
             for definition, (_, finish, dates) in zip(definitions, schedules):
-                for day in _missing_dates(db, definition, subject_id, finish, dates):
+                for day in missing(db, definition, subject_id, finish, dates):
                     due.setdefault(day, []).append(definition)
             if due:
                 running.add(pool.submit(subject_run, subject_id, due))
         for future in running:
             future.result()
-        remaining = sum(len(_missing_dates(db, definition, subject_id, finish, dates))
+        remaining = sum(len(missing(db, definition, subject_id, finish, dates))
                         for definition, (_, finish, dates) in zip(definitions, schedules) for subject_id in names)
     return FeatureRun(tuple(d.key for d in definitions), tuple(results), remaining, tuple(derived),
                       time.monotonic() - began)

@@ -38,6 +38,58 @@ can incur charges. Usage includes the reader's reported cost and excludes search
   Unknowns stay missing. The newest 10-K or 10-Q supplies the evidence.
   Set `forms=("10-K",)` to restrict the search to annual reports.
 
+## Estimate and run a feature
+
+Use the preview above to estimate reader cost, then run the same selection.
+An estimate consults local filing dates and completed work. It makes no model
+calls and saves no definitions. It counts changes to the latest eligible filing
+across cutoffs. Empty search results, expiries and retries can change the count.
+The dollar figure uses mean reported cost per preview call. It excludes retrieval
+and can differ from subscription charges. Without a priced sample it is `None`.
+
+```python
+plan = dict(tickers=["AAPL", "MSFT", "GOOG"], start="2025-01-01", end="2025-06-30")
+print(prices.estimate(**plan, sample=sample))
+df = prices.run(**plan)
+print(df[["cik", "date", "raised_prices", "raised_prices_available"]])
+print(df.attrs["usage"])
+```
+
+- **Dates.** The range is inclusive. The default end is today in UTC.
+  `frequency="quarterly"` selects calendar quarter ends. `monthly` selects
+  month ends, `weekly` repeats the start weekday and `daily` includes weekends.
+- **Companies.** Tickers select a fixed group of issuers as of `end`. Stated
+  follows those issuers back by stable IDs across ticker changes. Use `ciks=`
+  for a fixed list of SEC filers. Multiple symbols of one issuer give one series.
+  `universe="catalog"` selects every company with a CIK in this workspace.
+  This can be a large run. Estimate first.
+- **Historical membership.** The catalog covers former and current Russell 1000
+  constituents but does not publish the membership on each date. Pass your own
+  DataFrame to select only the (date, CIK) pairs that should be read and returned.
+  Supply one row per eligible cutoff, using ISO dates or pandas timestamps.
+  Stated ignores off-schedule rows and never fills membership forward.
+
+```python
+import pandas as pd
+
+members = pd.DataFrame({"date": ["2025-03-31", "2025-06-30"],
+                        "cik": ["0000320193", "0000789019"]})
+df = prices.run(universe=members, start="2025-01-01", end="2025-06-30")
+```
+
+Each row includes the company's CIK, name, cutoff and typed value. The
+`_as_of` column dates the current version, `_checked` reports its last
+confirmation and `_available` is the UTC time of its latest supporting
+evidence when known. For missing evidence, expect a missing value.
+See [reviewing the evidence](features.md) for the graph and export details.
+
+The first run saves the procedure and schedule. Use a new name if you change
+the question, type, filing selection or schedule. Runs process four companies
+in parallel by default (`workers=1` to `32`) and print progress to stderr
+unless `progress=False`. Each company's dates run in order. A failed run
+raises an error with the number of pending dates. Rerun the same call to
+finish the work. Completed dates stay in the returned table.
+
 The lower-level examples below build on the same `research.sqlite` database.
 
 ## Published features
