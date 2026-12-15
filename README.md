@@ -143,6 +143,7 @@ directly from the same file.
 ## Build your own feature
 
 - **Pick the measure.** Use `bool` for yes or no, `int` for counts, `float` for amounts or ratios, `str` with a list of categories, or `datetime.date` for dates. By default Stated reads the newest 10-K or 10-Q at each calendar quarter end.
+- **Read multiple rows.** [Extract a table with citations for each cell](docs/python-api.md#extract-a-table-from-each-filing), then [measure geographic revenue exposure](docs/python-api.md#check-geographic-revenue-exposure) or write your own formula.
 - **Pick the companies.** Tickers select a fixed group as of the end date. For a historical index, [pass a DataFrame of dates and SEC CIKs](docs/python-api.md#estimate-and-run-a-feature). The [catalog](docs/base-layer.md) covers companies that have been in the Russell 1000 since 2016. It does not include dated index membership.
 - **Respect the cutoff.** Each row includes when the value changed, when it was last checked and when the evidence became public. A cutoff includes the entire UTC day, including after-close filings. Use the row after that day. See [lookahead risks](docs/features.md#lookahead-what-stated-handles-and-what-it-doesnt).
 

@@ -115,7 +115,8 @@ def prompt(definition, subject: str, day: str, excerpts, standing=None) -> str:
                 'Return JSON only {"period":"FY2024","rows":[{"column":[value,[passage numbers]]}]}. '
                 'Use the actual FYyyyy or FYyyyyQn label. Include every schema column on every row. '
                 'Use one row per distinct key. Each cell is [typed value,[supporting passage numbers]], '
-                'including key cells. Cite labels, numbers and units. Dates are YYYY-MM-DD. Use null '
+                'including key cells. For a column with a list of choices use exactly one of those strings. '
+                'Cite labels, numbers and units. Dates are YYYY-MM-DD. Use null '
                 'for missing cells. If no rows are supported return {"period":null,"rows":[]}.')
     if _is_set(definition):
         shape = ('{"members": [{"member": "<one of the list>", "value": 0.0, "quote": "<a passage copied from the '
