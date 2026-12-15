@@ -158,6 +158,36 @@ Sum one allocation before combining it with another.
 
 ## What drove revenue growth?
 
+To read the inputs with Claude Haiku 5.5, select tickers or pass `ciks=[1627223, 21665]`.
+This uses the [filing reader](cli.md#read-related-numbers-together) and can incur
+ranking and model charges. Each calendar quarter end through `end` gets the
+newest 10-K filed since `start` or the previous cutoff. Quarters without a new
+report contribute no row. Running it again resumes the saved readings.
+
+```python
+from stated import extract_revenue, revenue_quality
+
+reports = extract_revenue(["CC", "CL"], start="2022-01-01", end="2024-12-31")
+df = revenue_quality(reports)
+print(df[["company", "period", "sales_growth", "price_contribution", "volume_contribution"]])
+```
+
+The reader searches for management's sales discussion, income statements and
+balance sheets. The fields share one request per filing, with one validation
+retry. Each row includes the filing URL and a map from input names to saved
+reading IDs in `evidence`. Inspect the cited text with
+`store.read(reading_id).attributes["citations"]` in a `RecordStore` on the
+same database. Use `db=path` to select a different research file.
+
+`excluded` lists readings withheld from the result because the fiscal label,
+source or numeric magnitude could not be matched, or acquisition figures
+conflicted. The original readings remain in the workspace. The magnitude
+check allows conversions to millions and can miss rounded numbers or accept
+an unrelated figure. Check units, signs, scope and overlapping effects in the
+filing before relying on the result.
+
+### Calculate from your own data
+
 Use `revenue_quality` on a CSV path or DataFrame. Take both years from the same
 consolidated annual report, including any restated comparatives. For example,
 [Chemours' 2022 10-K](https://www.sec.gov/Archives/edgar/data/1627223/000095017023002467/cc-20221231.htm)
