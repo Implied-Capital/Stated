@@ -15,7 +15,7 @@ def check(page):
         page.get_by_role("button", name=name, exact=True).click()
 
     heading = page.locator("h1").first
-    crumbs = page.locator("nav > :not(details)")
+    crumbs = page.locator("nav > *")
     expect(heading).to_have_text("Your features")
     expect(crumbs).to_have_text(["Features"])
     click("proposed_acquisitions")
@@ -53,6 +53,21 @@ def check(page):
         pending[0].continue_()
     page.wait_for_load_state("networkidle")
     expect(heading).to_have_text("Your features")
+    expect(crumbs).to_have_text(["Features"])
+
+    # Reload and Back can encounter entries created before the viewer was features-only.
+    page.evaluate("""() => {
+        history.replaceState({route: {view: "map"}}, "");
+        history.pushState({route: {view: "ask"}}, "");
+    }""")
+    page.reload()
+    expect(heading).to_have_text("Your features")
+    expect(crumbs).to_have_text(["Features"])
+    with page.expect_response("**/api/features"):
+        page.go_back()
+    expect(heading).to_have_text("Your features")
+    with page.expect_response("**/api/features"):
+        page.go_forward()
     expect(crumbs).to_have_text(["Features"])
 
 

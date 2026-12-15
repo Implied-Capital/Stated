@@ -17,9 +17,6 @@ button { cursor: pointer; background: #FFFFFF; border: 1px solid var(--ink); pad
 #nav [aria-current] { color: var(--ink); }
 #nav > button:not(:first-child), #nav [aria-current] { overflow-wrap: anywhere; }
 #nav button { height: auto; padding: 0; border: 0; text-decoration: underline; text-underline-offset: 3px; }
-#nav details { margin-left: auto; text-align: right; flex: none; }
-#nav summary { cursor: pointer; }
-#nav details button { margin: 8px 0 0 16px; }
 #view { width: min(760px, 100% - 48px); padding: 32px 0 48px; flex-grow: 1; }
 #status { width: min(760px, 100% - 48px); padding: 12px 0 16px; border-top: 1px solid var(--line); color: var(--mute); font-size: 12px; }
 .features { display: flex; flex-direction: column; gap: 16px; }

@@ -14,14 +14,13 @@ and choose a new output directory. The script refuses to reuse a folder.
 ```sh
 python -m pip install '.[cli,risk]'
 python docs/examples/risk/example.py simulated-market
-stated --db simulated-market/research.sqlite ui --empty
 ```
 
 After installation the replay runs offline, with no credentials, agent calls
-or fees. It took about one second on a Mac with Python 3.13. The optional UI
-command installs the usual local skills. Open **Other views** → **Factors** to see the 121 fits
-or **Risk** to compare dates, inspect a revenue reading and reconcile the
-next day's return. The last close has no subsequent return.
+or fees. It took about one second on a Mac with Python 3.13. Check the
+121 fits in `simulated-market/research.sqlite.factors/` and the forecasts
+and daily attributions in `simulated-market/research.sqlite.risk/`.
+The last close has no subsequent return.
 
 The script fixes seed 38 and a calendar of 122 weekdays starting January 1,
 2025, including holidays. It treats the tables as simulated feeds. Individual

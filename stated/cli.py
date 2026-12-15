@@ -281,7 +281,7 @@ def _parser(*, full=False):
     verify.add_argument("--cik", help="Read one company's JSON by ten-digit CIK.")
     verify.add_argument("--scope", required=True, choices=["exceptions", "all"],
                         help="Check missing offsets and cross-issuer citations, or every passage. May fetch filing text.")
-    ui = command("ui", "ui", "Run the local app for this workspace until interrupted.")
+    ui = command("ui", "ui", "Review features, readings and evidence in this workspace until interrupted.")
     ui.add_argument("--port", type=int, default=8765)
     ui.add_argument("--harness", default="claude-code", choices=["claude-code", "codex"],
                     help="The coding agent to install the bundled skills for (default: claude-code).")
