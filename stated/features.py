@@ -764,10 +764,12 @@ def subjects(store, feature: str) -> FeatureSubjects:
     while previous is not None:
         earlier.append(read(store, previous))
         previous = earlier[-1].replaces
+    # Constrain the join to Variables so SQLite can use the partial records_feature index.
     checked = dict(store._db.execute(
         """SELECT e.id, max(c.as_of) FROM feature_checks c JOIN records v ON v.record_key = c.value_key
            JOIN links a ON a.from_key = v.record_key JOIN records e ON e.record_key = a.to_key
-           WHERE json_extract(v.attributes, '$.feature') = ? AND a.relation = 'about' AND e.kind = 'Entity'
+           WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') = ?
+             AND a.relation = 'about' AND e.kind = 'Entity'
              AND (? IS NULL OR c.as_of <= ?) GROUP BY e.id""", (definition.id, store.as_of, store.as_of)))
     rows, in_sample = {}, 0
     for subject_id, subject, value_id, as_of, attributes in _values(store, definition.id):
@@ -797,7 +799,7 @@ def series(store, feature: str, subject_id: str) -> FeatureSeries:
             ORDER BY v.as_of, v.record_key""", (definition.id, store._record_key(subject.id))))
     checks = tuple(row[0] for row in store._db.execute(
         """SELECT DISTINCT c.as_of FROM feature_checks c JOIN records v ON v.record_key = c.value_key
-           JOIN links a ON a.from_key = v.record_key WHERE json_extract(v.attributes, '$.feature') = ?
+           JOIN links a ON a.from_key = v.record_key WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') = ?
            AND a.relation = 'about' AND a.to_key = ? AND (? IS NULL OR c.as_of <= ?) ORDER BY c.as_of""",
         (definition.id, store._record_key(subject.id), store.as_of, store.as_of)))
     from .relationships import standing

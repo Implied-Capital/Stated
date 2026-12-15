@@ -175,3 +175,14 @@ svg.series .null { text-anchor: middle; font-size: 11px; }
 .evidence a { color: inherit; }
 .review .evidence blockquote small { margin-top: 6px; }
 .review .evidence blockquote p { white-space: pre-line; overflow-wrap: anywhere; font-style: normal; line-height: 1.6; }
+
+.features .definition { font-size: 14px; }
+.features .definition summary { cursor: pointer; font-size: 13px; }
+.features .definition p { margin: 8px 0; white-space: pre-line; overflow-wrap: anywhere; }
+.features .browse { display: flex; align-items: baseline; gap: 16px; font-size: 13px; }
+.features .browse:empty { display: none; }
+.features .browse input[type=search] { padding: 5px 8px; width: 220px; border: 1px solid var(--line); }
+.features .browse button { align-self: center; }
+.features .breakdown { width: 48%; }
+.features .line { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+.features .line + .line { margin-top: 4px; }

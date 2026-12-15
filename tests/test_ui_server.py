@@ -310,6 +310,30 @@ class ServerTests(unittest.TestCase):
         self.assertEqual((status, [(m["id"], m["member"], m["value"], m["as_of"]) for m in series["members"]]),
                          (200, [(member.id, "hardware", 0.8, "2024-02-01")]))
 
+        def overview():
+            status, data = self.call("GET", "/api/features/business_mix")
+            self.assertEqual(status, 200)
+            row, = data["subjects"]
+            return row["checked"], row["breakdown"]
+
+        self.assertEqual(overview(), ("2024-02-01", {"hardware": 0.8}))
+        with RecordStore(self.db_path, as_of="2024-03-01") as db:
+            head = db.feature_subjects(mix.id).subjects[0].value_id
+            service = db.contribute(author_id="agent", records=[
+                {"ref": "m", "kind": "Variable", "text": "Services are 20%.", "attributes": {
+                    "set": mix.id, "kind": "business_mix", "key": "business_mix:services",
+                    "member": "services", "value": 0.2}}],
+                links=[{"from_id": "m", "to_id": self.entity, "relation": "about"}]).records["m"]
+            updated = db.patch(head, author_id="agent", attributes={"value": 1.0})
+        self.assertEqual(overview(), ("2024-03-01", {"hardware": 0.8, "services": 0.2}))
+        with RecordStore(self.db_path, as_of="2024-04-01") as db:
+            db.patch(service.id, author_id="agent", attributes={"retired": True})
+            db.patch(updated.id, author_id="agent", attributes={"value": 0.8})
+        with RecordStore(self.db_path, as_of="2024-05-01") as db:
+            db.patch(member.id, author_id="agent", attributes={"value": 0.7})
+        # A line written after the latest completed reading does not change that reading.
+        self.assertEqual(overview(), ("2024-04-01", {"hardware": 0.8}))
+
     def test_status_describes_the_workspace(self):
         status, result = self.call("GET", "/api/status")
         self.assertEqual((status, sorted(result)), (200, ["ask", "database", "layers", "review", "workspace"]))

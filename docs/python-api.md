@@ -305,7 +305,7 @@ The read-only rule rests on the environment the session is started with, as a fe
 
 ## The app
 
-`stated ui` opens **Features**. Use **Other views** for Ask, Map, Factors and Risk. All views read the graph without writing to it.
+`stated ui` opens **Features**. Use **Other views** for Ask, Map, Factors and Risk. All views read the graph without writing to it. Open `business_mix` to search by company or business line. The company list shows the revenue split at each company’s latest reading. Click a company to inspect its sources. **Feature definition** holds the full instructions and their date.
 
 `stated.ui.server.make_server(db_path, harness=None, port=0)` builds the same `ThreadingHTTPServer` for tests; every read of the graph it makes is through a store opened read-only. `GET /api/status` gives the workspace folder and its layers. `GET /api/features`, `GET /api/features/KEY` and `GET /api/features/KEY/subjects/ID` return `feature_coverage()`, `feature_subjects(KEY)` and `feature_series(KEY, ID)` as JSON, where KEY is a key or definition ID. The list adds `published` for definitions whose values all come from read-only layers. Empty definitions and features with local values appear under **Your features**. `GET /api/features/KEY/readings` returns values and confirmations grouped by company and cutoff. `GET /api/records/ID` returns a record with its citations and one hop of connections, each carrying `seen_from`, the date a cutoff first sees it, so a value's evidence can be checked against its date. The page itself is served under `/`.
 

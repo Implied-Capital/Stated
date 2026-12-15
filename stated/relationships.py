@@ -191,6 +191,7 @@ def table(store, feature: str, *, entity_id: str | None = None, start: str | Non
     start, end = start and _day(start, "start"), end and _day(end, "end")
     subject = None if entity_id is None else store._record_key(store.resolve_id(entity_id))
     cik = "json_extract({}.attributes, '$.cik')"
+    # Members never have a feature field. The null entries in records_feature skip all the filing records.
     rows = store._db.execute(
         f"""SELECT s.id, s.text, {cik.format('s')}, json_extract(v.attributes, '$.kind'),
                    json_extract(v.attributes, '$.member'), o.id, o.text, {cik.format('o')}, v.as_of,
@@ -200,7 +201,8 @@ def table(store, feature: str, *, entity_id: str | None = None, start: str | Non
             JOIN records s ON s.record_key = a.to_key AND s.kind = 'Entity'
             LEFT JOIN links w ON w.from_key = v.record_key AND w.relation = 'with'
             LEFT JOIN records o ON o.record_key = w.to_key
-            WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.set') = ? AND {store._seen('v')}
+            WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') IS NULL
+              AND json_extract(v.attributes, '$.set') = ? AND {store._seen('v')}
               AND {store._seen('a', link=True)} AND (? IS NULL OR s.record_key = ?)
               AND (? IS NULL OR v.as_of >= ?) AND (? IS NULL OR v.as_of <= ?)
             ORDER BY s.text, s.id, json_extract(v.attributes, '$.key'), v.as_of, v.record_key""",
