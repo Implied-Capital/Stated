@@ -343,7 +343,7 @@ def group_prompt(definitions, subject, day, excerpt):
             'each value, including headings and units. Do not use strings for numbers.')
 
 
-def write_group(db, definitions, subject_id, excerpts, reply, author):
+def write_group(db, definitions, subject_id, excerpts, reply, author, support=None):
     """Validate every field and its citations before committing the group together."""
     raw = _object(reply)
     if not isinstance(raw.get("period"), str) or not raw["period"].strip():
@@ -351,7 +351,7 @@ def write_group(db, definitions, subject_id, excerpts, reply, author):
     values = raw.get("values")
     if not isinstance(values, dict) or set(values) != {d.key for d in definitions}:
         raise ValueError("include exactly the requested keys under values")
-    records, links = [], []
+    answers = {}
     for definition in definitions:
         key = definition.key
         entry = values[key]
@@ -361,11 +361,28 @@ def write_group(db, definitions, subject_id, excerpts, reply, author):
             raise ValueError(f"{key} needs [number, [passage numbers]] or null")
         text = f"{key} from {excerpts[0][0].id}." if entry[0] is not None else f"No supported {key} in the excerpt."
         answer = _checked(definition, dict(value=entry[0], passages=entry[1], text=text))
+        answers[key] = answer
+
+    if support is not None:
+        passages = tuple(text for _, _, text in excerpts[0][1])
+        given = {k: (a["value"], tuple(a["passages"])) for k, a in answers.items() if a["value"] is not None}
+        if any(i > len(passages) for _, numbers in given.values() for i in numbers):
+            raise ValueError("cite only passages in the excerpt")
+        for key, numbers in support(given, passages).items():
+            numbers = tuple(numbers)
+            if key not in given or any(type(i) is not int or not 1 <= i <= len(passages) for i in numbers):
+                raise ValueError("invalid supplemental citation")
+            answers[key]["passages"] = sorted(set(given[key][1]).union(numbers))
+
+    records, links = [], []
+    for definition in definitions:
+        key = definition.key
+        answer = answers[key]
         citations = evidence(db, excerpts, answer)
         attrs = dict(feature=definition.id, key=key, period=raw["period"], value=answer["value"])
         if definition.units:
             attrs["units"] = definition.units
-        record = dict(ref=key, kind="Variable", text=text, attributes=attrs)
+        record = dict(ref=key, kind="Variable", text=answer["text"], attributes=attrs)
         if citations:
             record["citations"] = citations
         records.append(record)

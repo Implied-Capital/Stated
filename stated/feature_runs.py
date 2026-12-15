@@ -155,7 +155,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                  max_sessions: int | None = None, session_minutes: float = 20, skip_unchanged: bool = True,
                  forms=(), items=(), on_result=lambda result: None, reading: str = "filing",
                  questions=(), redactions=None, max_age_months: int | None = None,
-                 passage_limit: int | None = None, filing_search=None, subject_dates=None,
+                 passage_limit: int | None = None, filing_search=None, subject_dates=None, group_support=None,
                  passage_ranges: dict[str, list[tuple[int, int]]] | None = None) -> FeatureRun:
     """Run the pending dates of `features` over `subject_ids` from `start` to `end`, as pending_work reads
     them, with up to `workers` subjects at a time and at most `max_sessions` agent sessions. At each of a
@@ -172,6 +172,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     full agent session that searches and writes for itself.
     Optional `subject_dates` restricts each Entity ID to a subset of scheduled cutoffs.
     With `reading` "group", related numeric fields share one prompt, period and filing.
+    Optional group_support receives {key: (value, cited_numbers)} and passage texts and returns
+    additional one-based passage numbers by key. All citations are verified against the source.
     With `reading` "pair", a scalar reading compares the two newest counted documents in one request.
     With `passage_limit`, all questions share that many passages at most for each reading.
     For a single reading, `passage_ranges` supplies exact UTF-8 byte ranges per Source ID instead of
@@ -187,6 +189,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
             raise ValueError("max_age_months requires a single reading of the newest matching document")
     if redactions is not None and reading != "filing":
         raise ValueError("redactions require a single reading with tools off")
+    if group_support is not None and (reading != "group" or not callable(group_support)):
+        raise ValueError("group_support requires a callable and a group reading")
     if reading not in ("filing", "pair", "group", "session"):
         raise ValueError("reading is filing, pair, group or session")
     questions = _names(questions, "questions")
@@ -284,7 +288,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
             if reading != "session":
                 result = _single(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                  session_minutes, forms, items, questions, redactions, max_age_months, passage_limit,
-                                 pair=reading == "pair", grouped=reading == "group",
+                                 pair=reading == "pair", grouped=reading == "group", group_support=group_support,
                                  passage_ranges=passage_ranges, filing_search=filing_search)
             else:
                 result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
@@ -373,7 +377,7 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
 def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
             minutes: float, forms, items, questions=(), redactions=None, max_age_months=None,
             passage_limit=None, *, pair=False, grouped=False, passage_ranges=None, filing_search=None,
-            preview=None) -> SessionResult:
+            preview=None, group_support=None) -> SessionResult:
     """Read the latest filing per feature or once for a group of related numbers."""
     from . import single_reading
     # Preview uses the same request, citation checks and retry on a read-only connection.
@@ -447,7 +451,8 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                 try:
                     if grouped:
                         with RecordStore(db_path, as_of=day) as db:
-                            notes.append(single_reading.write_group(db, batch, subject_id, excerpts, reply, author))
+                            notes.append(single_reading.write_group(
+                                db, batch, subject_id, excerpts, reply, author, group_support))
                         break
                     answer = single_reading.parse(definition, reply)
                     if blind:

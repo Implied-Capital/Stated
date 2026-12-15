@@ -179,6 +179,14 @@ reading IDs in `evidence`. Inspect the cited text with
 `store.read(reading_id).attributes["citations"]` in a `RecordStore` on the
 same database. Use `db=path` to select a different research file.
 
+On new readings Stated can supplement a misplaced citation from the same
+excerpts without another request. It looks for both sales amounts on one
+sales line or the full set of reported effects together with price and
+volume labels. Both the original and supplemental passages are saved.
+Some sales tables use “Flat” or a dash with a percent sign for zero. The
+reader checks the corresponding row or total column label. Previously
+saved readings keep their original citations.
+
 `excluded` lists readings withheld from the result because the fiscal label,
 source or numeric magnitude could not be matched, or acquisition figures
 conflicted. The original readings remain in the workspace. The magnitude
