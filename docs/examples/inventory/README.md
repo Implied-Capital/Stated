@@ -209,6 +209,9 @@ to include earlier attempts in usage totals.
 
 ### Calibrate before a full run
 
+See the [held-out results](calibration.md) for the paired comparison,
+including estimated and measured costs.
+
 Try a single revision using the first 50 companies in the hash-ordered
 sample. Keep all dates of the other 450 companies out of design. This
 command invokes Haiku 5.5 on up to 32 matching reports before revision

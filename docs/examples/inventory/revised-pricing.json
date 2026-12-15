@@ -1,0 +1,21 @@
+{
+  "question": "As an observable measure of pricing power, does management credit higher realized selling prices with a positive contribution to revenue, distinct from changes in volume or mix?",
+  "discussion": true,
+  "plan": {
+    "instructions": "Answer exactly \"yes\" if the passages state that higher realized selling prices, not volume or product mix, added to or drove revenue or net sales in the current reported quarter, year to date or fiscal year of one business. A price effect shown alongside volume or mix counts; volume or mix alone does not. Answer exactly \"other\" if they clearly report a different meaning, such as lower prices reducing revenue, or price increases in costs, inputs or securities. Answer null if the evidence is insufficient, ambiguous or undated. Exclude hypothetical risks, forecasts, targets, plans, and passages about prior periods alone. Use only the most recently accepted 10-K or 10-Q in the cutoff calendar quarter. Set period to the period end from the filing title. Give a reason of a few words.",
+    "rules": [
+      [["average selling price*", "average sales price*", "average realized price*", "realized selling price*", "realized price*", "realized pricing", "average realized pricing", "price realization", "price realisation", "net selling price*", "net realized price*", "net price realization", "selling price increase*", "sales price increase*", "average price increase*", "average selling price increase*"]],
+      [["price increase*", "increase in price*", "increases in price*", "increased price*", "higher price*", "increased pricing", "higher pricing", "pricing increase*", "price improvement*", "price gain*", "pricing gain*", "price growth", "pricing growth", "favorable price*", "favorable pricing", "positive price*", "net price increase*", "net pricing", "pricing action*", "list price*"]],
+      [["price*", "pricing"],
+       ["higher", "increase*", "improv*", "benefit*", "favorabl*", "gain*", "growth", "positive*"],
+       ["revenue*", "net sales", "sales"]],
+      [["price*", "pricing"],
+       ["realized", "realised", "realization"],
+       ["revenue*", "net sales", "sales"]],
+      [["price effect*", "price impact*", "price variance*", "pricing variance*", "price contribution*", "price volume", "price-volume", "price mix", "price and volume", "volume and price", "price and mix", "driven by price*", "due to price*"],
+       ["revenue*", "net sales", "sales"]],
+      [["change in price*", "change in pricing", "change in average price*", "change in average selling price*", "change in average sales price*", "price change*", "pricing change*", "change in net price*", "change in realized price*"],
+       ["revenue*", "net sales", "sales"]]
+    ]
+  }
+}

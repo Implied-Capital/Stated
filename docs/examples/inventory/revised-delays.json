@@ -1,0 +1,23 @@
+{
+  "question": "Does management report customers postponing orders, purchases or buying decisions due to economic uncertainty?",
+  "discussion": true,
+  "plan": {
+    "instructions": "Answer yes only if the most recently accepted 10-K or 10-Q filed in the cutoff calendar quarter states, as an actual event, that customers in any business postponed, delayed, deferred, paused or held off orders, purchases or buying decisions in the current reported quarter, year to date or year, because of economic uncertainty or conditions. Answer other if a clear alternative cause is stated, such as supply shortages or regulation. Answer null if evidence is insufficient, ambiguous or undated. Exclude hypothetical or possible risks, such as statements with could or may; prior periods alone; forecasts and expectations; general statements about demand; the company's own capital or spending delays; and customer payment or rent deferrals. Set period to the period end from the filing title. Set reason to a very short phrase.",
+    "rules": [
+      [["customers postpon*", "customers defer*", "customers delay*", "customers paus*", "customers pushed out", "customers push out", "customers put off", "customers held off", "customers hold off", "customers hold back", "customers refrain*", "customers hesitat*", "customers reluctan*", "customers cautious*", "customers waiting", "customers wait and see", "clients postpon*", "clients delay*", "clients defer*", "clients paus*"],
+       ["economic*", "macroeconomic*", "uncertain*", "uncertainty", "recession*", "inflation*", "interest rate*", "tariff*", "geopolitic*", "market conditions", "business confidence", "consumer confidence", "economy", "downturn*", "slowdown*", "slowing demand"]],
+      [["postpon*", "defer*", "delay*", "paus*", "push out", "pushed out", "put off", "put on hold", "on hold", "held off", "hold off", "hesitat*", "reluctan*", "cautious*", "refrain*", "slow*"],
+       ["order*", "purchas*", "spending", "buying", "capital spending", "capital expenditure*", "investment*", "decision*", "project*", "budget*", "advance orders", "customer*", "client*", "demand"],
+       ["economic*", "macroeconomic*", "uncertain*", "uncertainty", "recession*", "inflation*", "interest rate*", "tariff*", "geopolitic*", "market conditions", "business confidence", "consumer confidence", "economy", "downturn*", "slowdown*", "slowing demand"]],
+      [["uncertainty", "uncertain*", "economic conditions", "macroeconomic conditions", "economic environment", "economic uncertainty", "recession*", "market conditions", "business confidence", "consumer confidence", "economic downturn*", "slowdown*", "slowing demand", "inflation*", "interest rate*"],
+       ["customer*", "client*", "buyer*", "wholesale*", "retailer*", "distributor*", "dealer*", "end user*", "end market*"],
+       ["postpon*", "defer*", "delay*", "paus*", "push out", "pushed out", "put off", "held off", "hold off", "on hold", "hesitat*", "reluctan*", "cautious*", "refrain*", "wait and see", "waiting to"]],
+      [["buying decision*", "purchasing decision*", "purchase decision*", "spending decision*", "investment decision*", "capital spending", "capital expenditure*", "discretionary spending", "advance orders", "placing orders", "placing advance orders", "orders on hold", "purchases on hold", "decision to buy", "decisions to buy", "IT spending", "customer investment*", "customers invest*", "capital budget*"],
+       ["postpon*", "defer*", "delay*", "paus*", "push out", "pushed out", "put off", "held off", "hold off", "on hold", "hesitat*", "reluctan*", "cautious*", "refrain*", "wait and see", "waiting to"],
+       ["economic*", "macroeconomic*", "uncertain*", "uncertainty", "recession*", "inflation*", "interest rate*", "tariff*", "geopolitic*", "market conditions", "business confidence", "consumer confidence", "economy", "downturn*", "slowdown*", "slowing demand"]],
+      [["customers delayed", "customers deferred", "customers postponed", "orders delayed", "orders deferred", "orders pushed out", "projects deferred", "projects delayed", "projects postponed", "slowing demand", "slower demand", "slowed demand", "lower customer demand", "reduced customer demand", "customers slowed"],
+       ["customer*", "client*", "buyer*", "order*", "project*"],
+       ["economic*", "macroeconomic*", "uncertain*", "uncertainty", "recession*", "inflation*", "interest rate*", "tariff*", "geopolitic*", "market conditions", "business confidence", "consumer confidence", "economy", "downturn*", "slowdown*", "slowing demand"]]
+    ]
+  }
+}

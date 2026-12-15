@@ -45,7 +45,7 @@ def read(sample, out, key, recipe, rows, harness, workers):
     # Run only the requested reports. The ordinary feature runner owns the schedule and citation checks.
     data = json.dumps(dict(key=key, recipe=recipe, rows=rows)).encode()
     if out.exists():
-        if (out / "inputs.json").read_bytes() != data:
+        if json.loads((out / "inputs.json").read_bytes()) != json.loads(data):
             raise ValueError("different pilot inputs")
     else:
         out.mkdir()
