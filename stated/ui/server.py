@@ -76,7 +76,12 @@ class App:
     def feature(self, feature: str) -> dict:
         """A feature definition by key or ID, with every subject's latest value and the dates still due."""
         with RecordStore(self.db_path, read_only=True) as db:
-            return asdict(db.feature_subjects(feature))
+            found = db.feature_subjects(feature)
+            result = asdict(found)
+            if found.definition.type == "number" and found.definition.categories:
+                from .review import breakdowns
+                breakdowns(db, found.definition.id, result["subjects"])
+            return result
 
     def feature_series(self, feature: str, subject_id: str) -> dict:
         """Every value of a feature about one subject in date order, and the dates it was confirmed."""

@@ -4,6 +4,24 @@ from dataclasses import asdict
 import json
 
 
+def breakdowns(store, feature, subjects):
+    """Attach the lines standing at each subject's last reading, including unchanged ones."""
+    by_id = {row["subject_id"]: row for row in subjects}
+    for row in subjects:
+        row["breakdown"] = {}
+    changes = store.member_table(feature)
+    # member_table is ordered by subject, member and date, with same-day revisions last.
+    for change in changes.rows:
+        item = dict(zip(changes.columns, change, strict=True))
+        row = by_id.get(item["subject_id"])
+        if row is None or item["date"] > row["checked"]:
+            continue
+        if item["ended"]:
+            row["breakdown"].pop(item["member"], None)
+        else:
+            row["breakdown"][item["member"]] = item["value"]
+
+
 def readings(store, feature, selection=None):
     """Join each confirmation to the exact value it checked, even if that value predates the selection."""
     definition = store.read_feature(feature)

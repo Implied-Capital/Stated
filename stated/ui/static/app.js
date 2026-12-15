@@ -22,7 +22,7 @@ const number = (value) => Number.isInteger(value) ? value.toLocaleString("en-US"
   : value.toLocaleString("en-US", { maximumFractionDigits: Math.abs(value) < 10 ? 2 : 1 });
 
 // A value in the Variable's units: fractions read as percentages, everything else as a plain number.
-const inUnits = (value, units) => (units || "").startsWith("fraction") ? `${number(value * 100)}%` : number(value);
+const inUnits = (value, units) => (units === "share of revenue" || (units || "").startsWith("fraction")) ? `${number(value * 100)}%` : number(value);
 
 
 // Against a feature value's date: when a cutoff first sees a piece of its evidence. Evidence seen only
@@ -286,7 +286,7 @@ function renderFeatures(coverage) {
     const open = el("button", { type: "button", class: "link", text: d.key });
     open.onclick = () => d.author_id === "stated-python" ? openReview(d.id) : openFeature(d.id);
     return el("tr", {}, [el("td", {}, [open, ...(d.units ? [el("div", { class: "muted", text: d.units })] : [])]),
-      el("td", { text: TYPES[d.type] }), el("td", { text: schedule(d) }), el("td", { class: "num", text: number(subjects) }),
+      el("td", { text: hasLines(d) ? "Breakdown" : TYPES[d.type] }), el("td", { text: schedule(d) }), el("td", { class: "num", text: number(subjects) }),
       el("td", { class: "date", text: latest || "—" })]);
   }));
   node.append(workspace.length ? list(workspace) : el("p", { class: "muted",
@@ -308,56 +308,91 @@ function sortedSubjects(subjects) {
   return [...known, ...unknown];
 }
 
+const hasLines = d => d.type === "number" && d.categories;
+const businessMix = d => hasLines(d) && d.key === "business_mix" && d.units === "share of revenue";
+const lineName = name => (name.charAt(0).toUpperCase() + name.slice(1).replaceAll("_", " "))
+  .replace(/\b(hvac|otc|reit|tv)\b/gi, abbreviation => abbreviation.toUpperCase());
+
 function renderFeature(found) {
-  const d = found.definition;
-  const range = d.categories ? d.categories.join(", ")
-    : d.min !== null || d.max !== null ? `${d.min ?? "…"} to ${d.max ?? "…"}` : "";
-  const facts = [TYPES[d.type], range, d.units, schedule(d), `written by ${d.author_id} on ${d.written_at.slice(0, 10)}`];
-  const node = el("div", { class: "features" }, [el("h1", { text: d.key }),
-    el("p", { class: "muted", text: facts.filter(Boolean).join(" · ") }), el("p", { text: d.instructions }),
-    ...(d.formula ? [el("p", { class: "muted", text: `Formula: ${d.formula}` })] : [])]);
-  if (d.replaced_by) {
-    const newer = el("button", { type: "button", class: "link", text: "Open the current definition" });
-    newer.onclick = () => openFeature(d.replaced_by);
-    node.append(el("p", { class: "note" }, [el("span", { text: "Newer instructions replaced these. " }), newer]));
-  }
+  const d = found.definition, mix = businessMix(d), written = d.written_at.slice(0, 10);
   const values = found.subjects.reduce((sum, s) => sum + s.values, 0);
-  const count = (n, label) => el("div", { class: "count" }, [el("b", { text: number(n) }), el("span", { text: label })]);
-  node.append(el("div", { class: "stats" }, [count(found.subjects.length, "subjects with a value"), count(values, "values"),
-    count(found.in_sample, "dated on or before the instructions"), ...(found.due === null ? [] : [count(found.due, "dates due")])]));
-  const notes = [];
-  if (found.in_sample) notes.push(`${plural(found.in_sample, "value")} ${found.in_sample === 1 ? "is" : "are"} dated on or before `
-    + `${d.written_at.slice(0, 10)}, the day these instructions were written, so the instructions may carry hindsight about `
-    + `${found.in_sample === 1 ? "it" : "them"}; only later dates test them honestly.`);
-  if (found.due !== null) notes.push("Dates due counts only the subjects that already have a value.");
-  if (notes.length) node.append(el("p", { class: "note", text: notes.join(" ") }));
+  const node = el("div", { class: "features" }, [el("h1", { text: mix ? "Business mix" : d.key })]);
+  if (mix) node.append(el("p", { text: "Estimated share of each company’s revenue by business line, based on the latest annual report available at the date shown." }));
+  const companies = found.subjects.length === 1 ? "1 company" : number(found.subjects.length) + " companies";
+  const facts = [mix ? d.key : d.units, companies, plural(values, "reading")];
+  node.append(el("p", { class: "muted", text: facts.filter(Boolean).join(" · ") }));
+  const definition = el("details", { class: "definition" }, [
+    el("summary", { text: "Feature definition" }),
+    el("p", { class: "muted", text: [TYPES[d.type], d.units, schedule(d), `Defined by ${d.author_id} on ${written}`].filter(Boolean).join(" · ") })
+  ]);
+  if (found.in_sample) {
+    const count = found.in_sample === values ? "All readings fall" : found.in_sample === 1 ? "One reading falls" : number(found.in_sample) + " readings fall";
+    definition.append(el("p", { text: `${count} on or before the definition date and may reflect hindsight.` }));
+  }
+  if (found.due !== null) definition.append(el("p", { text: `${plural(found.due, "date")} due for companies with readings.` }));
+  if (d.categories) definition.append(el("details", {}, [el("summary", { text: `${d.categories.length} categories` }),
+    el("p", { text: d.categories.join(", ") })]));
+  if (d.min !== null || d.max !== null) definition.append(el("p", { text: `Range ${d.min ?? "…"} to ${d.max ?? "…"}` }));
+  definition.append(el("p", { text: d.instructions }));
+  if (d.formula) definition.append(el("p", { text: d.formula }));
+  node.append(definition);
+  if (d.replaced_by) node.append(mapButton("Open the current definition", () => openFeature(d.replaced_by)));
   if (found.earlier.length) node.append(el("details", { class: "earlier" }, [
     el("summary", { text: `${plural(found.earlier.length, "earlier definition")} of ${d.key}` }),
-    ...found.earlier.map((e) => {
-      const open = el("button", { type: "button", class: "link", text: `Written ${e.written_at.slice(0, 10)}` });
-      open.onclick = () => openFeature(e.id);
-      return el("div", { class: "piece" }, [open, el("p", { text: e.instructions })]);
-    })]));
-  if (!found.subjects.length) return node.append(el("p", { class: "muted", text: "No subject has a value of this feature yet." })), node;
-  if (!(d.type === "number" && d.categories)) node.append(mapButton("Review by date", () => openReview(d.id)));
-  const nulls = found.subjects.filter((s) => s.value === null).length;
-  if (nulls) {
-    const only = el("input", { type: "checkbox", id: "only-null" });
+    ...found.earlier.map(e => el("div", { class: "piece" }, [
+      mapButton(`Written ${e.written_at.slice(0, 10)}`, () => openFeature(e.id)), el("p", { text: e.instructions })]))
+  ]));
+  if (!found.subjects.length) return node.append(el("p", { class: "muted", text: "No saved readings yet." })), node;
+
+  const search = el("input", { type: "search", value: found.search, "aria-label": "Find company",
+    placeholder: mix ? "Company or business line" : "Company" });
+  const controls = el("div", { class: "browse" }, [search]);
+  const table = el("div"), pager = el("div", { class: "browse" });
+  if (!hasLines(d)) controls.append(mapButton("Review by date", () => openReview(d.id)));
+  if (found.subjects.some(s => s.value === null)) {
+    const only = el("input", { type: "checkbox" });
     only.checked = state.onlyNull;
-    only.onchange = () => { state.onlyNull = only.checked; render(); };
-    node.append(el("label", { class: "filter", for: "only-null" }, [only, el("span", { text: `Only the ${plural(nulls, "null")}` })]));
+    only.onchange = () => { state.onlyNull = only.checked; found.first = 0; draw(); };
+    controls.append(el("label", { class: "filter" }, [only, "Only unknown"]));
   }
-  const head = SUBJECT_COLUMNS.map(([key, name]) => {
-    const sorted = state.sort.key === key;
-    const button = el("button", { type: "button", text: name + (sorted ? (state.sort.desc ? " ↓" : " ↑") : "") });
-    button.onclick = () => { state.sort = { key, desc: sorted ? !state.sort.desc : false }; render(); };
-    return el("th", { class: key === "values" ? "num" : "", "aria-sort": sorted ? (state.sort.desc ? "descending" : "ascending") : "none" }, [button]);
-  });
-  const rows = sortedSubjects(found.subjects.filter((s) => !state.onlyNull || s.value === null)).map((s) => el("tr", {}, [
-    el("td", {}, [Object.assign(el("button", { type: "button", class: "link", text: s.subject }),
-                                { onclick: () => openSeries(d.id, s.subject_id) })]), el("td", {}, [shown(s.value, d.units)]), el("td", { class: "date", text: s.as_of }),
-    el("td", { class: "date", text: s.checked }), el("td", { class: "num", text: number(s.values) })]));
-  node.append(grid(head, rows));
+  const limit = 25;
+  function draw() {
+    const query = found.search.trim().toLowerCase().replaceAll("_", " ");
+    const matches = sortedSubjects(found.subjects.filter(s => {
+      if (state.onlyNull && s.value !== null) return false;
+      return !query || s.subject.toLowerCase().includes(query) ||
+        Object.keys(s.breakdown || {}).some(name => lineName(name).toLowerCase().includes(query));
+    }));
+    const columns = hasLines(d) ? [["subject", "Company"], ["lines", mix ? "Revenue by business line" : "Breakdown"],
+      ["checked", "As of"]] : SUBJECT_COLUMNS;
+    const head = columns.map(([key, name]) => {
+      if (key === "lines") return el("th", { text: name });
+      const sorted = state.sort.key === key;
+      const button = el("button", { type: "button", text: name + (sorted ? (state.sort.desc ? " ↓" : " ↑") : "") });
+      button.onclick = () => { state.sort = { key, desc: sorted ? !state.sort.desc : false }; found.first = 0; draw(); };
+      return el("th", { class: key === "values" ? "num" : "", "aria-sort": sorted ? (state.sort.desc ? "descending" : "ascending") : "none" }, [button]);
+    });
+    const rows = matches.slice(found.first, found.first + limit).map(s => {
+      const company = el("td", {}, [mapButton(s.subject, () => openSeries(d.id, s.subject_id))]);
+      const checked = el("td", { class: "date", text: s.checked });
+      if (!s.breakdown) return el("tr", {}, [company, el("td", {}, [shown(s.value, d.units)]),
+        el("td", { class: "date", text: s.as_of }), checked, el("td", { class: "num", text: number(s.values) })]);
+      const lines = Object.entries(s.breakdown).sort((a, b) => b[1] - a[1]).map(([name, value]) =>
+        el("div", { class: "line" }, [lineName(name), shown(value, d.units)]));
+      return el("tr", {}, [company, el("td", { class: "breakdown" }, lines.length ? lines :
+        [s.value === null ? "Unknown" : "No lines reported"]), checked]);
+    });
+    table.replaceChildren(grid(head, rows));
+    const move = n => { found.first += n; draw(); controls.scrollIntoView(); };
+    pager.replaceChildren();
+    if (!rows.length) pager.append("No matching companies.");
+    if (found.first) pager.append(mapButton("Previous", () => move(-limit)));
+    if (matches.length > limit) pager.append(`${number(found.first + 1)}–${number(found.first + rows.length)} of ${number(matches.length)}`);
+    if (found.first + limit < matches.length) pager.append(mapButton("Next", () => move(limit)));
+  }
+  search.oninput = () => { found.search = search.value; found.first = 0; draw(); };
+  node.append(controls, table, pager);
+  draw();
   return node;
 }
 
@@ -428,21 +463,21 @@ function renderSeries(series) {
   const node = el("div", { class: "features" }, [back, el("h1", { text: series.subject }),
     el("p", { class: "muted", text: [d.key, TYPES[d.type], d.units, `${plural(series.points.length, "value")}`,
                                      `${plural(series.checks.length, "check")}`].filter(Boolean).join(" · ") })]);
-  const chart = seriesChart(series);
+  const chart = hasLines(d) ? null : seriesChart(series);
   if (chart) node.append(el("figure", { class: "series" }, [chart, el("figcaption", { text:
     `Shaded: dated on or before ${written}, the day the instructions were written. Ticks: dates a check found the value unchanged.` })]));
-  else if (series.points.length) node.append(el("p", { class: "muted", text: "Values over several periods are listed below, not drawn." }));
+  else if (!hasLines(d) && series.points.length) node.append(el("p", { class: "muted", text: "Values over several periods are listed below, not drawn." }));
   if (series.members.length) {
-    node.append(el("h2", { text: `Members standing (${series.members.length})` }));
+    node.append(el("h2", { text: businessMix(d) ? "Revenue by business line" : `Members standing (${series.members.length})` }));
     node.append(el("div", { class: "changes" }, series.members.map((m) => {
       const body = el("div", { class: "record evidence" });
-      const details = el("details", {}, [el("summary", {}, [el("span", { text: m.member || m.other || m.kind }),
-        shown(m.value, m.units), el("span", { class: "muted", text: `since ${m.as_of}` })]), body]);
+      const details = el("details", {}, [el("summary", {}, [el("span", { text: m.member ? lineName(m.member) : m.other || m.kind }),
+        shown(m.value, m.units || d.units), el("span", { class: "muted", text: `since ${m.as_of}` })]), body]);
       details.ontoggle = () => { if (details.open && !body.hasChildNodes()) openRecord(body, m.id, [], m.as_of); };
       return details;
     })));
   }
-  node.append(el("h2", { text: "Changes, latest first" }));
+  node.append(el("h2", { text: hasLines(d) ? "Total allocated by date" : "Changes, latest first" }));
   node.append(el("div", { class: "changes" }, [...series.points].reverse().map((p) => {
     const body = el("div", { class: "record evidence" });
     const details = el("details", {}, [el("summary", {}, [el("span", { class: "date", text: p.as_of }), shown(p.value, d.units),
@@ -471,6 +506,7 @@ async function openFeatures() {
 
 async function openFeature(feature) {
   try { state.feature = await api(`/api/features/${encodeURIComponent(feature)}`); } catch (error) { return alert(error.message); }
+  Object.assign(state.feature, { search: "", first: 0 });
   Object.assign(state, { view: "feature", review: null, sort: { key: "subject", desc: false }, onlyNull: false });
   render();
   window.scrollTo(0, 0);
