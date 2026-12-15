@@ -143,3 +143,27 @@ positives. Ten changed between other and uncertain. One positive became
 other and one became uncertain. The 872 dates without a model call are
 excluded from agreement. Both runs finished with no pending dates or
 reported usage limits.
+
+## Try a different question
+
+The inventory trial above used a hand-written screen. To test whether
+Haiku 5.5 can design a screen itself, give Claude Code only a question,
+the bundled feature design skill and the output format. This uses your
+own login and can incur charges.
+
+```bash
+python docs/examples/inventory/design.py design.json \
+  "Does management report customers postponing orders due to economic uncertainty?"
+```
+
+The example saves the reading instructions, search terms and metered
+attempts. A malformed response gets one correction. Each rule centers
+on a word or phrase in its first group and requires a term from each
+other group within 160 characters on either side. Any rule suffices.
+A final `*` accepts further letters. A space also matches a hyphen.
+The example interprets these as data and accepts no executable expressions.
+
+Inspect the instructions against your question before using them.
+A valid format cannot guarantee that the screen finds enough evidence.
+For a blind benchmark keep the first valid design and document errors
+without tuning on the test filings.
