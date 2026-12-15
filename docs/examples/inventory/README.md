@@ -6,6 +6,10 @@ or demand? The [definition and screen](panel.py) are fixed across issuers.
 A supply constraint, a risk warning or lower inventory on the issuer's
 own books alone cannot establish this effect.
 
+The [five-question benchmark](experiment.md) uses the same reports
+to measure the cost and evidence coverage of screens and definitions
+that Haiku generated from plain-language questions.
+
 ## Sample
 
 Use Stated's SEC Markdown compilation and index from the

@@ -53,7 +53,7 @@ def hits(text):
     return sorted(found)
 
 
-def windows(text, positions):
+def windows(text, positions, *, limit=30):
     ranges = []
     for at in positions:
         start, end = max(0, at - 700), min(len(text), at + 750)
@@ -62,7 +62,7 @@ def windows(text, positions):
         if ranges and end - ranges[-1][0] <= 2000:
             start = ranges.pop()[0]
         ranges.append((start, end))
-    return [(len(text[:a].encode()), len(text[:b].encode())) for a, b in ranges[:30]]
+    return [(len(text[:a].encode()), len(text[:b].encode())) for a, b in ranges[:limit]]
 
 
 NEAR = re.compile(r'\b(?:stocking|stockpiles?|restock\w*|[a-z]*stocking|excess inventor\w*|inventory (?:build\w*|overhang|excess))\b', re.I)
