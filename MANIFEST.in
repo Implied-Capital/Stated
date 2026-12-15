@@ -42,3 +42,4 @@ include docs/examples/inventory/audit.csv
 include docs/examples/inventory/design.py
 include docs/examples/inventory/trial.py
 include docs/examples/inventory/*.json
+include docs/examples/inventory/review.csv
