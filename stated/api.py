@@ -1,4 +1,4 @@
-"""Python entry point for scalar features over company filings."""
+"""Python entry point for scalar features over dated documents."""
 
 from bisect import bisect_right
 from dataclasses import dataclass, field
@@ -9,14 +9,18 @@ from pathlib import Path
 import re
 import sys
 from threading import Lock
+from typing import TYPE_CHECKING
 
 from .derived import Operand, from_table, saved, saved_rows, shares
 from .feature_runs import FeatureRun, SessionResult, _single, run_features
 from .features import _day, _missing_dates, check_value, scheduled_dates, table
-from .filing_search import FilingSearch
+from .filing_search import FilingSearch, LocalSearch
 from .harness import ClaudeCode
 from .single_reading import evidence
 from .store import RecordStore, _names
+
+if TYPE_CHECKING:
+    from .documents import Documents
 
 
 def _pandas():
@@ -43,7 +47,7 @@ def _workspace(db, *, create=True):
     path = Path(path).expanduser().resolve()
     if not path.exists():
         if not create:
-            raise ValueError(f"No research file at {path}. Run the feature first.")
+            raise ValueError(f"No research file at {path}. Import documents or run a feature first.")
         print(f"Downloading the Stated filing catalog to {path}", file=sys.stderr)
         path.parent.mkdir(exist_ok=True, parents=True)
         start_from_catalog(path, layer="fund")
@@ -57,10 +61,23 @@ def _cik(value):
     return text.zfill(10)
 
 
-def _companies(store, tickers, ciks, *, catalog=False):
+def _companies(store, tickers, ciks, *, catalog=False, subjects=None):
     """Resolve selectors once from the latest visible labels. All later joins use stable IDs."""
+    if subjects is not None:
+        if tickers is not None or ciks is not None or catalog:
+            raise ValueError("Choose subjects, tickers or ciks")
+        wanted = set(_names(subjects, "subjects"))
+        result = {}
+        for identity, name, label in store._db.execute(
+                f"""SELECT e.id, e.text, json_extract(e.attributes, '$.subject') FROM records e
+                    WHERE e.kind = 'Entity' AND {store._seen('e')}"""):
+            if isinstance(label, str) and label in wanted:
+                result[identity] = {"company": name, "subject": label}
+        if not wanted or len(result) != len(wanted) or {r["subject"] for r in result.values()} != wanted:
+            raise ValueError("Each subject must identify one imported entity")
+        return result
     if not catalog and (tickers is None) == (ciks is None):
-        raise ValueError("Supply tickers or ciks")
+        raise ValueError("Supply tickers or ciks, or subjects for local documents")
     if catalog:
         wanted = []
     elif tickers is not None:
@@ -111,14 +128,14 @@ def _schedule(start, end, frequency):
     return every, days
 
 
-def _universe(store, tickers, ciks, universe, days):
-    if universe is not None and (tickers is not None or ciks is not None):
-        raise ValueError("Choose just one of tickers, ciks or universe")
+def _universe(store, tickers, ciks, universe, days, subjects=None):
+    if universe is not None and (tickers is not None or ciks is not None or subjects is not None):
+        raise ValueError("Choose just one of tickers, ciks, subjects or universe")
     if universe is None or isinstance(universe, str):
         if universe is not None and universe != "catalog":
             raise ValueError("Supply dated membership with date and cik columns. "
                              "The catalog does not include historical index membership.")
-        companies = _companies(store, tickers, ciks, catalog=universe == "catalog")
+        companies = _companies(store, tickers, ciks, catalog=universe == "catalog", subjects=subjects)
         return companies, dict.fromkeys(companies, frozenset(days))
     if not isinstance(universe, _pandas().DataFrame) or not {"date", "cik"} <= set(universe.columns):
         raise ValueError("universe must be a DataFrame with date and cik columns")
@@ -144,13 +161,13 @@ def _preview(store, definition, excerpts, answer):
                                                    end_byte=citation["end_byte"])
         citation.update(source=source.text, published=source.attributes.get("published"),
                         url=source.attributes.get("url"))
-    return [{definition.key: answer["value"], "explanation": answer.get("text") or "No matching filing.",
+    return [{definition.key: answer["value"], "explanation": answer.get("text") or "No matching document.",
              "evidence": citations}]
 
 
 @dataclass(frozen=True)
 class Feature(Operand):
-    """A typed question about the newest matching filing at each cutoff."""
+    """A typed question about the newest matching document at each cutoff."""
 
     name: str
     question: str
@@ -159,8 +176,9 @@ class Feature(Operand):
     min: float | None = None
     max: float | None = None
     categories: tuple[str, ...] | None = None
-    forms: tuple[str, ...] = ("10-K", "10-Q")
+    forms: tuple[str, ...] | None = None
     db: str | Path | None = None
+    documents: "Documents | None" = field(default=None, kw_only=True)
     _selection: tuple | None = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self):
@@ -173,7 +191,15 @@ class Feature(Operand):
             raise ValueError("Only str features have categories")
         if self.categories is not None:
             object.__setattr__(self, "categories", _names(self.categories, "categories"))
-        object.__setattr__(self, "forms", _names(self.forms, "forms"))
+        if self.documents is not None:
+            from .documents import Documents
+            if not isinstance(self.documents, Documents) or self.forms is not None or self.db is not None:
+                raise ValueError("Supply a Documents collection instead of forms or db")
+            object.__setattr__(self, "db", self.documents.db)
+            object.__setattr__(self, "forms", ())
+        else:
+            forms = ("10-K", "10-Q") if self.forms is None else _names(self.forms, "forms")
+            object.__setattr__(self, "forms", forms)
         with RecordStore(":memory:") as store:
             store.define_feature(**self._spec())
 
@@ -184,10 +210,16 @@ class Feature(Operand):
     def _rows(self, end):
         return saved_rows(self.name, self.db, end, expected=self)
 
+    @property
+    def _document_type(self):
+        return self.documents.document_type if self.documents else None
+
     def _spec(self):
         kind = {bool: "boolean", int: "count", float: "number", str: "category", date: "date"}
         instructions = self.question
-        if self.forms != ("10-K", "10-Q") and isinstance(instructions, str) and instructions.strip():
+        if self.documents and isinstance(instructions, str) and instructions.strip():
+            instructions += "\n\nRead the latest document of type " + json.dumps(self._document_type) + "."
+        elif self.forms != ("10-K", "10-Q") and isinstance(instructions, str) and instructions.strip():
             instructions += "\n\nRead the latest matching filing (" + (", ".join(self.forms) or "all forms") + ")."
         return dict(key=self.name, instructions=instructions, type=kind[self.type], units=self.units,
                     min=self.min, max=self.max, categories=self.categories, author_id="stated-python")
@@ -205,21 +237,22 @@ class Feature(Operand):
         df.attrs["usage"] = usage
         return df
 
-    def preview(self, tickers=None, *, ciks=None, as_of=None):
+    def preview(self, tickers=None, *, ciks=None, subjects=None, as_of=None):
         """Read one cutoff with checked citations. Drafts leave no definitions or values behind."""
-        return self._frame(*self._preview(tickers, ciks, as_of, _preview))
+        return self._frame(*self._preview(tickers, ciks, as_of, _preview, subjects))
 
-    def _preview(self, tickers, ciks, as_of, project):
+    def _preview(self, tickers, ciks, as_of, project, subjects=None):
         _pandas()
         day = _day(as_of if as_of is not None else _today(), "as_of")
         if day > _today():
             raise ValueError("as_of must not be in the future")
-        path = _workspace(self.db)
+        path = _workspace(self.db, create=self.documents is None)
         with RecordStore(path, as_of=day, read_only=True) as store:
-            companies = _companies(store, tickers, ciks)
+            companies = _companies(store, tickers, ciks, subjects=subjects)
         with RecordStore(":memory:") as draft:
             definition = draft.define_feature(**self._spec())
-        search, harness = FilingSearch.configured(), ClaudeCode()
+        search = LocalSearch() if self.documents else FilingSearch.configured()
+        harness = ClaudeCode()
         rows, results = [], []
 
         def capture(store, definition, identity, excerpts, answer, author):
@@ -229,19 +262,20 @@ class Feature(Operand):
 
         for identity, info in companies.items():
             results.append(_single(path, [definition], identity, info["company"], day, harness,
-                                   definition.author_id, 20, self.forms, (), filing_search=search, preview=capture))
+                                   definition.author_id, 20, self.forms, (), filing_search=search, preview=capture,
+                                   document_type=self._document_type))
         return rows, FeatureRun((self.name,), tuple(results), 0).usage
 
-    def _plan(self, tickers, ciks, universe, start, end, frequency):
+    def _plan(self, tickers, ciks, universe, start, end, frequency, subjects=None):
         _pandas()
         start = _day(start, "start")
         end = _day(_today() if end is None else end, "end")
         if end > _today():
             raise ValueError("end must not be in the future")
         every, days = _schedule(start, end, frequency)
-        path = _workspace(self.db)
+        path = _workspace(self.db, create=self.documents is None)
         with RecordStore(path, as_of=end, read_only=True) as store:
-            companies, dates = _universe(store, tickers, ciks, universe, days)
+            companies, dates = _universe(store, tickers, ciks, universe, days, subjects)
             try:
                 definition = store.read_feature(self.name)
             except KeyError:
@@ -256,9 +290,10 @@ class Feature(Operand):
                         raise ValueError(f"{self.name} has a different schedule. Choose a new feature name.")
         return path, definition, companies, dates, every, days
 
-    def estimate(self, tickers=None, *, ciks=None, universe=None, start, end=None, frequency="quarterly", sample=None):
-        """Count remaining dates and distinct latest filings. A preview supplies observed reader cost."""
-        path, definition, companies, dates, _, days = self._plan(tickers, ciks, universe, start, end, frequency)
+    def estimate(self, tickers=None, *, ciks=None, subjects=None, universe=None, start, end=None,
+                 frequency="quarterly", sample=None):
+        """Count remaining dates and distinct latest documents. A preview supplies observed reader cost."""
+        path, definition, companies, dates, _, days = self._plan(tickers, ciks, universe, start, end, frequency, subjects)
         readings = pending = 0
         with RecordStore(path, as_of=days[-1], read_only=True) as store:
             for identity, selected in dates.items():
@@ -266,7 +301,7 @@ class Feature(Operand):
                 pending += len(missing)
                 if not missing:
                     continue
-                where, args = store._source_scope(identity, self.forms, ())
+                where, args = store._source_scope(identity, self.forms, (), self._document_type)
                 published = sorted(row[0] for row in store._db.execute(
                     f"""SELECT substr(json_extract(r.attributes, '$.published'), 1, 10) FROM records r
                         JOIN links a ON a.from_key = r.record_key WHERE {where}""", args) if row[0])
@@ -287,11 +322,11 @@ class Feature(Operand):
         return dict(companies=len(companies), scheduled=sum(map(len, dates.values())), pending=pending,
                     estimated_readings=readings, estimated_reader_usd=cost)
 
-    def run(self, tickers=None, *, ciks=None, universe=None, start, end=None, frequency="quarterly",
+    def run(self, tickers=None, *, ciks=None, subjects=None, universe=None, start, end=None, frequency="quarterly",
             workers=4, progress=True):
         """Resume missing cutoffs and return one row per selected issuer and date."""
         path, definition, companies, dates, days, usage = self._execute(
-            tickers, ciks, universe, start, end, frequency, workers, progress)
+            tickers, ciks, universe, start, end, frequency, workers, progress, subjects)
         with RecordStore(path, as_of=days[-1], read_only=True) as store:
             data = table(store, [definition.id], companies, start=days[0], end=days[-1], every="day",
                          subject_dates=dates)
@@ -304,10 +339,10 @@ class Feature(Operand):
         object.__setattr__(self, "_selection", (path, definition.id, dates))
         return frame
 
-    def _execute(self, tickers, ciks, universe, start, end, frequency, workers, progress):
+    def _execute(self, tickers, ciks, universe, start, end, frequency, workers, progress, subjects=None):
         if type(workers) is not int or not 1 <= workers <= 32:
             raise ValueError("workers must be an integer from 1 to 32")
-        path, definition, companies, dates, every, days = self._plan(tickers, ciks, universe, start, end, frequency)
+        path, definition, companies, dates, every, days = self._plan(tickers, ciks, universe, start, end, frequency, subjects)
         with RecordStore(path) as store:
             if not definition:
                 definition = store.define_feature(**self._spec())
@@ -331,7 +366,8 @@ class Feature(Operand):
 
         if total:
             run = run_features(path, [definition.id], companies, harness=ClaudeCode(), workers=workers,
-                               start=days[0], end=days[-1], forms=self.forms, subject_dates=dates, on_result=report)
+                               start=days[0], end=days[-1], forms=self.forms, subject_dates=dates, on_result=report,
+                               document_type=self._document_type)
         else:
             run = FeatureRun((self.name,), (), 0)
         if run.remaining:

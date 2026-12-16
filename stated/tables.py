@@ -13,7 +13,7 @@ from .store import RecordStore, _names
 
 _TYPES = {str: "string", float: "number", int: "integer", bool: "boolean", date: "date"}
 _DTYPES = {"string": "string", "number": "Float64", "integer": "Int64", "boolean": "boolean", "date": "string"}
-_RESERVED = {"company", "cik", "date", "as_of", "available", "period", "reading", "evidence", "source", "url"}
+_RESERVED = {"subject", "company", "cik", "date", "as_of", "available", "period", "reading", "evidence", "source", "url"}
 _MARK = "\n\nTable schema: "
 
 
@@ -115,7 +115,10 @@ def _expand(store, data, as_of, reading=None):
     source = store.read(citations[0]["source_id"]) if citations else None
     info = source.attributes if source else {}
     available = _source_time(info)
-    if source and (not available or available.date().isoformat() > as_of):
+    # A dated local document can establish a daily reading without supplying an intraday timestamp.
+    day = info.get("published")
+    dated = info.get("document_type") and _is_day(day) and day <= as_of and "retrieved_at" not in info
+    if source and not dated and (not available or available.date().isoformat() > as_of):
         raise ValueError("table evidence needs a publication timestamp by the cutoff")
     meta = dict(as_of=as_of, reading=reading, period=data.get("period"), available=available,
                 source=source.id if source else None, url=info.get("url"))
@@ -127,9 +130,9 @@ def _expand(store, data, as_of, reading=None):
 
 
 class TableFeature:
-    """Read one keyed table per filing. A missing table yields one row with a missing key."""
+    """Read one keyed table per document. A missing table yields one row with a missing key."""
 
-    def __init__(self, name, question, columns, *, key, forms=("10-K",), db=None):
+    def __init__(self, name, question, columns, *, key, forms=None, db=None, documents=None):
         from .api import Feature
 
         if not isinstance(question, str) or not question.strip() or _MARK in question:
@@ -148,7 +151,9 @@ class TableFeature:
         self.key = keys
         self._columns = {k: _column(v) for k, v in columns.items()}
         instructions = question.strip() + _MARK + json.dumps(dict(columns=self._columns, key=keys))
-        self._count = Feature(name, instructions, int, units="rows", forms=forms, db=db)
+        if forms is None and documents is None:
+            forms = ("10-K",)
+        self._count = Feature(name, instructions, int, units="rows", forms=forms, db=db, documents=documents)
 
     def _frame(self, rows, usage):
         from .api import _pandas
@@ -162,20 +167,20 @@ class TableFeature:
         df.attrs.update(usage=usage, feature=self._count.name)
         return df
 
-    def preview(self, tickers=None, *, ciks=None, as_of=None):
+    def preview(self, tickers=None, *, ciks=None, subjects=None, as_of=None):
         def project(store, definition, excerpts, answer):
             return _expand(store, _preview(store, definition, excerpts, answer), store.as_of)
 
-        rows, usage = self._count._preview(tickers, ciks, as_of, project)
+        rows, usage = self._count._preview(tickers, ciks, as_of, project, subjects)
         return self._frame(rows, usage)
 
     def estimate(self, *args, **kwargs):
         return self._count.estimate(*args, **kwargs)
 
-    def run(self, tickers=None, *, ciks=None, universe=None, start, end=None, frequency="quarterly",
+    def run(self, tickers=None, *, ciks=None, subjects=None, universe=None, start, end=None, frequency="quarterly",
             workers=4, progress=True):
         path, definition, companies, dates, days, usage = self._count._execute(
-            tickers, ciks, universe, start, end, frequency, workers, progress)
+            tickers, ciks, universe, start, end, frequency, workers, progress, subjects)
         rows = []
         with RecordStore(path, as_of=days[-1], read_only=True) as store:
             values = _values(store, definition.id)
