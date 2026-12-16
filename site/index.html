@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Extract point-in-time features from SEC filings in Python. Check the evidence, import your own data and derive new features with Stated.">
-<title>Stated · Point-in-time features from SEC filings</title>
+<meta name="description" content="Build point-in-time features from unstructured data in Python. Bring earnings calls, news and research notes or start with SEC filings. Trace each value to its source.">
+<title>Stated · Point-in-time features from unstructured data</title>
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -337,7 +337,20 @@ mark.on { background-size: 100% 100%; }
 @media (prefers-reduced-motion: reduce) {
   mark, .btn, .pit-doc, .pit-val, .panel, .tabs button { transition: none; }
 }
-/* Revenue example */
+/* Document examples */
+.calls-sheet .short-period { display: none; }
+.calls-sheet .source-note { font-size: .85rem; line-height: 1.6; color: var(--muted); margin: 0; }
+.calls-sheet .chart-title { margin-bottom: 0; }
+.calls-sheet td:last-child { color: var(--accent); }
+.calls-sheet .unknown td:last-child { color: var(--muted); }
+.calls-sheet td, .calls-sheet th { padding-block: 13px; }
+.calls-sheet table tbody tr:last-child > * { font-weight: 400; }
+@media (max-width: 520px) {
+  .calls-sheet td, .calls-sheet th { font-size: .77rem; }
+  .calls-sheet .fiscal { display: none; }
+  .calls-sheet .short-period { display: block; color: var(--muted); margin-top: 4px; }
+}
+
 .growth { margin-top: clamp(32px, 4vw, 60px); }
 .growth .sec-copy p:first-child { color: var(--fg); font-size: clamp(1.36rem, 2vw, 1.7rem); line-height: 1.35; letter-spacing: -.023em; }
 .worksheet { min-width: 0; font-size: .91rem; }
@@ -349,8 +362,8 @@ mark.on { background-size: 100% 100%; }
 .worksheet th, .worksheet td { text-align: right; font-weight: 400; padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .worksheet th:first-child { text-align: left; }
 .worksheet thead { color: var(--muted); }
-.worksheet thead a { text-underline-offset: 3px; text-decoration-color: var(--win-rule); }
-.worksheet thead a:hover { color: var(--accent); }
+.worksheet a { text-underline-offset: 3px; text-decoration-color: var(--win-rule); }
+.worksheet a:hover { color: var(--accent); }
 .worksheet td, .growth-bar b { font: 400 .84rem var(--mono); }
 .worksheet tbody tr:last-child > * { font-weight: 600; }
 .chart-title { margin-bottom: 12px; font-weight: 500; }
@@ -390,22 +403,48 @@ mark.on { background-size: 100% 100%; }
   </nav>
 
   <div class="hero-copy">
-    <h1>Point-in-time features from SEC filings.</h1>
-    <p class="lede">Ask the same question across companies and dates. Combine the answers with your own data in pandas. Trace each reading to the filing behind it.</p>
+    <h1>Point-in-time features from unstructured data.</h1>
+    <p class="lede">Turn earnings calls, news, research notes and filings into a pandas DataFrame. Trace each value to the text available on that date.</p>
     <div class="actions">
-      <a class="btn btn-light" href="#example">See an example</a>
-      <a class="btn btn-glass" href="https://github.com/Implied-Capital/Stated">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>
-        View on GitHub
-      </a>
+      <a class="btn btn-light" href="#calls">See an example</a>
+      <a class="btn btn-glass" href="data/#local">Bring your own data</a>
     </div>
   </div>
 </header>
 
 
+<section class="sec" id="calls" aria-labelledby="calls-question">
+  <div class="sec-inner">
+    <p class="label">Earnings calls · Derived feature</p>
+    <h2 id="calls-question">How wide was management’s guidance?</h2>
+    <div class="duo growth">
+      <div class="sec-copy">
+        <p>General Motors gave an adjusted earnings range of <b>$6 to $7</b> per share for FY2023. The $1 spread was <b>15.4%</b> of the $6.50 midpoint.</p>
+        <p>Start with your own transcripts in a DataFrame or CSV. Extract the low and high ends of each range, then divide the spread by the midpoint in Python.</p>
+        <p>Accenture gave a range without saying it was adjusted. That value stays unknown.</p>
+        <a class="more" href="https://github.com/Implied-Capital/Stated/blob/main/docs/examples/transcripts.md">Run the transcript example →</a>
+      </div>
+      <div class="worksheet calls-sheet">
+        <div class="chart-title">Full-year guidance <span>USD per share</span></div>
+        <table aria-label="Historical full-year adjusted earnings per share ranges and relative widths">
+          <thead><tr><th scope="col">Transcript</th><th scope="col" class="fiscal">Period</th><th scope="col">Adjusted EPS</th><th scope="col">Width</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="https://www.fool.com/earnings/call-transcripts/2023/01/31/general-motors-gm-q4-2022-earnings-call-transcript/">General Motors ↗</a><span class="short-period">FY2023</span></th><td class="fiscal">FY2023</td><td>$6.00–$7.00</td><td>15.4%</td></tr>
+            <tr><th scope="row"><a href="https://www.fool.com/earnings/call-transcripts/2026/11/03/pfizer-pfe-q3-2026-earnings-call-transcript/">Pfizer ↗</a><span class="short-period">FY2026</span></th><td class="fiscal">FY2026</td><td>$2.95–$3.05</td><td>3.3%</td></tr>
+            <tr><th scope="row"><a href="https://www.fool.com/earnings/call-transcripts/2019/08/27/hewlett-packard-enterprise-company-hpe-q3-2019-ear.aspx">HPE ↗</a><span class="short-period">FY2019</span></th><td class="fiscal">FY2019</td><td>$1.72–$1.76</td><td>2.3%</td></tr>
+            <tr><th scope="row"><a href="https://www.fool.com/earnings/call-transcripts/2020/02/28/the-aes-corporation-aes-q4-2019-earnings-call-tran.aspx">AES ↗</a><span class="short-period">FY2020</span></th><td class="fiscal">FY2020</td><td>$1.40–$1.48</td><td>5.6%</td></tr>
+            <tr class="unknown"><th scope="row"><a href="https://www.fool.com/earnings/call-transcripts/2021/09/23/accenture-plc-acn-q4-2021-earnings-call-transcript/">Accenture ↗</a><span class="short-period">FY2022</span></th><td class="fiscal">FY2022</td><td>Unspecified</td><td>—</td></tr>
+          </tbody>
+        </table>
+        <p class="source-note">Each company links to the original transcript. These calls took place at different points in the fiscal year.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="sec" id="example" aria-labelledby="growth-question">
   <div class="sec-inner">
-    <p class="label">Derived feature · FY2024 revenue growth</p>
+    <p class="label">SEC filings · FY2024 revenue growth</p>
     <h2 id="growth-question">Where did growth come from?</h2>
     <div class="duo growth">
       <div class="sec-copy">
@@ -444,8 +483,8 @@ mark.on { background-size: 100% 100%; }
     <div class="panels">
       <div class="panel duo" role="tabpanel" id="panel-data" aria-labelledby="tab-data">
         <div class="sec-copy">
-          <h3>Clean source text, ready for an LLM to read.</h3>
-          <p>The documents that move markets, converted to Markdown with their tables intact. Each one is stamped with the minute it became public, so a reader at any date sees only what was out by then.</p>
+          <h3>Choose the documents to read.</h3>
+          <p>Import your own text with the date it became available, or start with our SEC filings in Markdown. Each cutoff limits the documents a feature can read.</p>
           <a class="more" href="data/">See the datasets →</a>
         </div>
         <div class="card" role="img" aria-label="Illustrative: the start of an annual report as Markdown, with the time it was accepted and a segment table">
@@ -610,8 +649,8 @@ net sales in 2023 and 12% in 2022.</pre>
   <canvas id="wall2" aria-hidden="true"></canvas>
   <div class="veil"></div>
   <div class="hero-copy">
-    <h2 id="closing-title">Start with a filing you can check.</h2>
-    <p class="lede">Run three Python examples offline. Then try your own question with Claude Code.</p>
+    <h2 id="closing-title">Start with a question about your data.</h2>
+    <p class="lede">Try the examples offline, then read your own documents with Claude Code.</p>
     <div class="actions">
       <a class="btn btn-light" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
       <a class="btn btn-glass" href="https://github.com/Implied-Capital/Stated">View on GitHub</a>
