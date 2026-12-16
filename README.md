@@ -16,74 +16,19 @@ For example, how wide was management’s full-year earnings guidance? Extract th
 
 Use Python 3.12+ with SQLite 3.51.3+ and FTS5. If your Python ships an older SQLite, [use a uv-managed Python](CONTRIBUTING.md#develop-locally).
 
+**[Public PyPI’s `stated`](https://pypi.org/project/stated/) is a different project.** For now, install from GitHub with `pip install git+https://github.com/Implied-Capital/Stated.git`.
+
+With pip [pointed at this project’s wheels](CONTRIBUTING.md#test-the-core-install), the standard install includes the full feature API.
+
 ```bash
-python -m pip install "stated[features] @ git+https://github.com/Implied-Capital/Stated.git"
-stated examples transcripts
+pip install stated
 ```
-
-This imports excerpts from two Cisco earnings calls and computes guidance widths from eight other calls using numeric summaries. No sign-in, catalog download or model calls. Run `stated examples` for more calculations or `stated demo` to inspect a disclosure in the browser.
-
-## Bring your own text
-
-```python
-from stated import Documents, Feature
-from stated.examples import transcripts
-
-calls = Documents("earnings call", db="cisco-calls.sqlite")
-calls.add(transcripts())  # Replace with a DataFrame or "calls.csv"
-print(calls.search("orders", as_of="2025-03-31")[["title", "text"]])
-
-orders = Feature("order_growth", "What year-over-year change in product orders did management "
-                 "report? Return 5 for 5% growth, or null if missing.",
-                 float, units="percent", documents=calls)
-plan = dict(subjects=["Cisco"], start="2025-01-01", end="2025-06-30")
-print(orders.estimate(**plan))
-```
-
-Use one row per document with `subject`, `available` and `text`. You can also supply a `cik` instead of a subject ID, or a `path` instead of text. March sees only [Cisco’s February call](https://s21.q4cdn.com/812015656/files/doc_financials/2025/q2/Q2FY25-Prepared-Remarks-IR.pdf#page=8). The [May call](https://s21.q4cdn.com/812015656/files/doc_financials/2025/q3/Q3FY25-Prepared-Remarks.pdf#page=8) updates the June reading. [See import formats and timing](docs/python-api.md#bring-your-own-documents).
-
-Everything above runs locally. To extract values, sign in to [Claude Code](https://code.claude.com). The next block sends selected passages to Claude Haiku 5.5 using your account. Check your data permissions first. Charges can apply.
-
-```python
-sample = orders.preview(subjects=["Cisco"], as_of="2025-03-31")
-print(sample.evidence.iloc[0])
-print(orders.run(**plan)[["date", "order_growth"]])  # March +29, June +20
-```
-
-[Extract a table of guidance ranges](docs/examples/transcripts.md#extract-the-ranges) or [start with SEC filings](#extract-your-own-feature).
-
-## Derive a feature offline
-
-Which chip supplier grew sales outside Apple in FY2025?
-
-| Supplier | Total sales growth | Apple share, FY2024 → FY2025 | Estimated growth outside Apple |
-| --- | ---: | ---: | ---: |
-| [Cirrus Logic](https://www.sec.gov/Archives/edgar/data/772406/000077240625000014/crus-20250329.htm) | +6.0% | 87% → 89% | −10.3% |
-| [Skyworks](https://www.sec.gov/Archives/edgar/data/4127/000000412725000085/swks-20251003.htm) | −2.2% | 69% → 67% | +4.1% |
-
-Skyworks grew sales outside Apple even as total sales fell. Cirrus Logic saw the reverse. These estimates use rounded customer shares from the [four annual filings](stated/samples/suppliers.csv).
-
-Import annual sales and Apple’s share of each supplier's revenue. Each row has a company ID (SEC CIK), fiscal period and publication timestamp.
-
-```python
-from stated import Feature
-from stated.examples import suppliers
-
-data = suppliers()
-sales = Feature.from_table("sales", data)
-apple = Feature.from_table("apple_share", data)
-
-outside_apple = sales * (1 - apple)
-growth = outside_apple.yoy().compute("growth")
-results = data.merge(growth[["cik", "period", "growth"]], on=["cik", "period"])
-print(results.dropna(subset=["growth"])[["company", "period", "growth"]])
-```
-
-Stated matches each company and fiscal period before doing the math. The first year stays blank because there’s no comparison year. Use your own DataFrame or CSV in `Feature.from_table` to change the inputs.
 
 ## Extract your own feature
 
-To try the SEC filing catalog, sign in to Claude Code and set `OPENROUTER_API_KEY` for ranking passages. The first preview downloads the filing catalog (about 158 MB). Stated fetches filing text as needed and stores work locally. The search service logs queries, OpenRouter ranks passages, and Claude Haiku 5.5 reads the selected excerpts. [Preview and run can incur charges](docs/cli.md#read-one-filing).
+**How much of each supplier’s revenue came from Apple?** Preview the answer for Skyworks, then track both Skyworks and Cirrus Logic using the 10-Ks available at each quarter end.
+
+Sign in to [Claude Code](https://code.claude.com) and set `OPENROUTER_API_KEY`. The first preview downloads the SEC filing catalog (about 158 MB). The search service logs queries, OpenRouter ranks passages, and Claude Haiku 5.5 reads the selected excerpts. [Preview and run can incur charges](docs/cli.md#read-one-filing).
 
 ```python
 from stated import Feature
@@ -97,16 +42,16 @@ apple = Feature(
     type=float, units="fraction of net sales", min=0, max=1, forms=("10-K",),
 )
 
-plan = dict(tickers=["SWKS", "CRUS"], start="2025-01-01", end="2025-12-31")
-sample = apple.preview(tickers=plan["tickers"], as_of=plan["end"])
+sample = apple.preview(tickers=["SWKS"], as_of="2025-12-31")
 print(sample[["company", "apple_share", "explanation"]])
 for citation in sample.evidence.iloc[0]:
     print(citation["url"], citation["quote"])
 ```
 
-Check that the Skyworks passage covers indirect sales. Preview leaves the graph unchanged, so refine your question before starting a run.
+Check whether the Skyworks quote covers indirect sales. Preview saves no values, so you can refine the question before running it across dates.
 
 ```python
+plan = dict(tickers=["SWKS", "CRUS"], start="2025-01-01", end="2025-12-31")
 print(apple.estimate(**plan, sample=sample))
 df = apple.run(**plan)
 print(df.pivot(index="date", columns="company", values="apple_share"))
@@ -120,14 +65,47 @@ df.to_csv("apple_share.csv", index=False)
 | September 30 | 89% | 69% |
 | December 31 | 89% | 67% |
 
-Cirrus filed in May, so its reading changed in June. Skyworks filed in November, so its reading changed in December. Our saved run produced eight rows from four model calls. Rerun to resume or reload. Use a new name to change saved instructions.
+Cirrus filed in May, so its reading changed in June. Skyworks filed in November, so its reading changed in December. Our saved run produced eight rows from four model calls. The Skyworks preview is a separate call. Rerun to resume or reload. Use a new name to change saved instructions.
 
-Open `apple.review()` to inspect the readings and citations. Stop the viewer with Ctrl+C or [use it in a notebook](docs/python-api.md#review-saved-readings). To calculate growth with your own readings, reuse the offline `sales` input above and run `(sales * (1 - apple)).yoy().compute("growth")` with this new `apple` feature.
+Run `apple.review()` to inspect the readings and citations. Stop the viewer with Ctrl+C or [use it in a notebook](docs/python-api.md#review-saved-readings).
+
+## Bring your own text
+
+Try two Cisco earnings calls, then replace `transcripts()` with a DataFrame or CSV path. You can import, search and count the required readings locally.
+
+```python
+from stated import Documents, Feature
+from stated.examples import transcripts
+
+calls = Documents("earnings call", db="cisco-calls.sqlite")
+calls.add(transcripts())
+print(calls.search("orders", as_of="2025-03-31")[["title", "text"]])
+
+orders = Feature("order_growth", "What year-over-year change in product orders did management "
+                 "report? Return 5 for 5% growth, or null if missing.",
+                 float, units="percent", documents=calls)
+plan = dict(subjects=["Cisco"], start="2025-01-01", end="2025-06-30")
+print(orders.estimate(**plan))
+```
+
+Use one row per document with `subject`, `available` and `text`. You can also supply a `cik` instead of a subject ID, or a `path` instead of text. March sees only [Cisco’s February call](https://s21.q4cdn.com/812015656/files/doc_financials/2025/q2/Q2FY25-Prepared-Remarks-IR.pdf#page=8). The [May call](https://s21.q4cdn.com/812015656/files/doc_financials/2025/q3/Q3FY25-Prepared-Remarks.pdf#page=8) updates the June reading. [See import formats and timing](docs/python-api.md#bring-your-own-documents).
+
+To extract values, sign in to Claude Code. Preview and run send selected passages to Claude Haiku 5.5 and can incur charges. Check your data permissions first.
+
+```python
+sample = orders.preview(subjects=["Cisco"], as_of="2025-03-31")
+print(sample.evidence.iloc[0])
+print(orders.run(**plan)[["date", "order_growth"]])  # March +29, June +20
+```
 
 ## More examples
 
+Run `stated examples` to try the included data without a login, downloads or model calls. Use `stated demo` to inspect a disclosure in your browser.
+
 | Question | What to try | Data needed |
 | --- | --- | --- |
+| [Did sales outside Apple grow?](docs/examples/README.md#did-sales-outside-apple-grow) | Combine annual sales and Apple’s share of revenue to compare Skyworks and Cirrus Logic. | Included |
+| [How wide was earnings guidance?](docs/examples/transcripts.md) | Run `stated examples transcripts` for eight calls or [extract ranges from your own transcripts](docs/examples/transcripts.md#extract-the-ranges). | Included |
 | [Which markets drove sales growth?](docs/examples/README.md#where-did-sales-growth-come-from) | Separate China's contribution from the rest of the world. | Included |
 | [Did higher prices offset lower volume?](docs/examples/README.md#did-higher-prices-offset-lower-volume) | Compare price, volume, margins and inventory at Chemours. | Included |
 | [How do I handle a changing set of rows?](docs/python-api.md#extract-a-table-from-each-filing) | Extract a table with citations for each cell, then filter, sum, join or write a formula. | Live readings |

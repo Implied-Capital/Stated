@@ -17,7 +17,7 @@ node --check stated/ui/static/app.js
 work=$(mktemp -d)
 uv build --python 3.12 --out-dir "$work/dist"
 uv venv --managed-python --python 3.12 "$work/candidate"
-uv pip install --python "$work/candidate/bin/python" --no-deps "$work"/dist/*.whl
+uv pip install --python "$work/candidate/bin/python" "$work"/dist/*.whl
 (
   cd "$work"
   export HOME="$work" STATED_FETCH=0 STATED_SERVICE=0
@@ -48,7 +48,7 @@ Verify the previous artifacts against their saved hashes. Reinstall the previous
 
 ```bash
 uv venv --managed-python --python 3.12 "$work/rollback"
-uv pip install --python "$work/rollback/bin/python" --no-deps "$previous"
+uv pip install --python "$work/rollback/bin/python" "$previous"
 "$work/rollback/bin/stated" --db "$restored" doctor
 "$work/rollback/bin/stated" --db "$restored" --read-only layers
 ```

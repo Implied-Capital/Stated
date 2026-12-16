@@ -54,7 +54,7 @@ days in April or May 2025 to use all five FY2024 readings. The last
 cutoff is March 2025. Exposures carry forward until a later reading,
 including a missing one, replaces them.
 
-For your own universe, use the `features` extra and the DataFrame from
+For your own universe, use the DataFrame from
 [`Feature.run()`](python-api.md#estimate-and-run-a-feature) or
 [`compute()`](python-api.md#derive-features).
 Pass a local CSV path or a pandas DataFrame. Both functions run in memory

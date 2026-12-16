@@ -29,7 +29,7 @@ def _where_item(text):
 
 
 _QUICK_HELP = {
-    "examples": "Calculate features or try a factor offline with the features extra.",
+    "examples": "Calculate features or try a factor with the included data.",
     "demo": "Inspect a dated feature and its evidence offline.",
     "init": "Create a workspace. Use --catalog for the SEC filing catalog.",
     "list": "Find company IDs with --kind Entity.",

@@ -1,10 +1,8 @@
-from importlib.util import find_spec
 import unittest
 
 from stated import Feature
 
 
-@unittest.skipUnless(find_spec("pandas"), "install the features extra")
 class DerivedTests(unittest.TestCase):
     def table(self, *rows):
         import pandas as pd

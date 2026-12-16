@@ -32,7 +32,7 @@ cd "$work"
 wheel=(dist/*.whl)
 
 started=$SECONDS
-uv pip install --no-deps "${wheel[0]}"
+uv pip install "${wheel[0]}"
 uv pip check
 mkdir home
 export HOME="$PWD/home"
@@ -95,6 +95,9 @@ for asset in ("index.html", "app.js", "app.css"):
 for skill in ("answer", "feature-design", "model", "research", "state"):
     assert (SKILLS / f"stated-{skill}" / "SKILL.md").read_text(encoding="utf-8").strip(), skill
 PY
+
+# Exercise the Python quickstart before any optional dependencies are installed.
+python -m unittest discover -s tests -p test_offline.py -v
 
 uv pip install "${wheel[0]}[cli,index,evaluation,published,risk,factors]"
 uv pip check

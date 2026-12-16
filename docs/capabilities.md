@@ -16,9 +16,9 @@ and the full document base are separate.
 
 ## Start offline
 
-The first three examples work with the installed `features` extra from any
-folder. The remaining scripts require a checkout and the dependencies in
-each guide. All work offline.
+The first three examples work from any folder after installing Stated.
+The remaining scripts require a checkout and the dependencies in each guide.
+All work offline.
 
 | Replay | What to check |
 | --- | --- |

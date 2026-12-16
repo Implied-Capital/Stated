@@ -9,7 +9,7 @@ Use Python 3.12 or later with SQLite 3.51.3 or later and FTS5. The app uses plai
 ```bash
 uv venv --managed-python --python 3.12 .venv
 source .venv/bin/activate
-uv pip install -e '.[cli,features,index,evaluation,published,factors,risk]'
+uv pip install -e '.[cli,index,evaluation,published,factors,risk]'
 stated doctor
 python -m unittest discover -s tests -v
 node --check stated/ui/static/app.js
@@ -17,6 +17,22 @@ git diff --check
 ```
 
 Use `stated demo` to inspect the local app without signing into an agent or downloading a catalog. With Chrome and the optional Python package `playwright` installed, run `python tools/check-ui.py` to test browser navigation against a temporary demo. Use temporary databases and isolated home directories in tests. Use local HTTP fixtures for network behavior. Keep real credentials, personal workspaces, downloaded documents, financial data and generated indexes out of patches.
+
+## Test the core install
+
+From a clean checkout in a fresh virtual environment with pip, build the package and its dependencies into a temporary directory. Keep pip off public PyPI during installation because the name belongs to another project.
+
+```bash
+wheels=$(mktemp -d)
+pip wheel --wheel-dir "$wheels" .
+(
+  cd "$wheels"
+  export PIP_NO_INDEX=1 PIP_FIND_LINKS="$wheels"
+  pip install stated
+  pip check
+  stated examples transcripts
+)
+```
 
 ## Package checks
 

@@ -1,5 +1,4 @@
 from contextlib import redirect_stderr, redirect_stdout
-from importlib.util import find_spec
 from io import StringIO
 from pathlib import Path
 import re
@@ -10,7 +9,6 @@ from stated import geographic_exposure, revenue_quality
 from stated import examples
 
 
-@unittest.skipUnless(find_spec("pandas"), "install the features extra")
 class OfflineExamples(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("socket.socket.connect", side_effect=AssertionError("offline")))
@@ -100,14 +98,51 @@ class OfflineExamples(unittest.TestCase):
             self.assertIn("without a cutoff", errors.getvalue())
             self.assertIn("factors --returns", errors.getvalue())
 
-    def test_readme_examples_from_the_installed_package(self):
+    def test_readme_factor_example(self):
         guide = Path(__file__).resolve().parents[1] / "README.md"
-        sections = guide.read_text(encoding="utf-8").split("## ")
-        for name in ("Derive a feature offline", "Use a feature as a factor"):
-            section, = (s for s in sections if s.startswith(name))
-            code, = re.findall(r"```python\n(.*?)```", section, re.S)
-            with redirect_stdout(StringIO()):
-                exec(compile(code, str(guide), "exec"), {})
+        section = guide.read_text(encoding="utf-8").split("## Use a feature as a factor")[1].split("## ")[0]
+        code, = re.findall(r"```python\n(.*?)```", section, re.S)
+        with redirect_stdout(StringIO()):
+            exec(compile(code, str(guide), "exec"), {})
+
+    def test_readme_feature_from_preview_to_csv(self):
+        from contextlib import chdir
+        import json
+        from tempfile import TemporaryDirectory
+        from uuid import uuid4
+        import pandas as pd
+        from stated import LayerWriter, RecordStore
+
+        guide = Path(__file__).resolve().parents[1] / "README.md"
+        section = guide.read_text(encoding="utf-8").split("## Extract your own feature")[1].split("## ")[0]
+        preview, run = re.findall(r"```python\n(.*?)```", section, re.S)
+        with TemporaryDirectory() as folder, chdir(folder), patch.dict("os.environ", STATED_DB="research.sqlite"):
+            base = LayerWriter("research.sqlite", name="base", version="test", author_id="loader")
+            for company, rows in examples.suppliers().groupby("company"):
+                identity = str(uuid4())
+                ticker = {"Skyworks": "SWKS", "Cirrus Logic": "CRUS"}[company]
+                base.entity(identity, company, {"cik": rows.cik.iloc[0]})
+                for row in rows.itertuples():
+                    base.source(str(uuid4()), "Annual report", f"Apple share: {row.apple_share}", about=[identity],
+                                attributes={"form": "10-K", "tickers": [ticker], "url": row.url,
+                                            "published": row.available})
+            base.seal()
+            with RecordStore("research.sqlite") as store:
+                store.start_own_layer("fund")
+
+            def answer(prompt, **kwargs):
+                value = float(re.search(r"Apple share: ([0-9.]+)", prompt)[1])
+                return json.dumps({"value": value, "text": "Apple share", "passages": [1]})
+
+            scope = {}
+            with patch("stated.harness.ClaudeCode.answer_filing", side_effect=answer), \
+                    redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                exec(preview, scope)
+                self.assertEqual(scope["sample"].evidence.iloc[0][0]["quote"], "Apple share: 0.67")
+                exec(run, scope)
+            frame = pd.read_csv("apple_share.csv").pivot(index="date", columns="company", values="apple_share")
+            self.assertEqual(frame["Skyworks"].tolist(), [.69, .69, .69, .67])
+            self.assertEqual(frame["Cirrus Logic"].tolist(), [.87, .89, .89, .89])
 
     def test_transcript_example_and_bounds(self):
         from stated.cli import main

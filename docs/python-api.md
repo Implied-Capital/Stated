@@ -10,7 +10,7 @@
 
 ## Bring your own documents
 
-Install the `features` extra. Give each document a stable subject, the date
+Give each document a stable subject, the date
 it became available, and its text. This example uses two sentences from [Cisco’s prepared remarks](examples/transcripts.md#load-your-files).
 
 ```python
@@ -91,7 +91,7 @@ A date alone leaves precise availability missing.
 
 ## Preview a feature
 
-Install the `features` extra for pandas. Sign in to Claude Code and set
+Sign in to Claude Code and set
 `OPENROUTER_API_KEY` for long filings. The [filing guide](cli.md#read-one-filing)
 covers what the search service logs and which providers receive excerpts.
 

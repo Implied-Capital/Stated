@@ -24,10 +24,7 @@ if TYPE_CHECKING:
 
 
 def _pandas():
-    try:
-        import pandas as pd
-    except ImportError as error:
-        raise ImportError("Install Stated with the features extra or install pandas.") from error
+    import pandas as pd
     return pd
 
 
