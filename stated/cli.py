@@ -305,7 +305,7 @@ def _parser(*, full=False):
                                                       "time, cutoff, scope and question. Without it, none is kept.")
     indexed = command("index-vectors", "index_vectors", "Build the index a search of every document reads when "
                       "the database holds too many embeddings to compare one by one, or add to it the passages "
-                      "embedded since. Needs Faiss: pip install \"stated[index]\".")
+                      "embedded since. Needs Faiss: pip install \"stated-ai[index]\".")
     indexed.add_argument("--rebuild", action="store_true", help="Train the index again instead of adding to it.")
     indexed.add_argument("--train-vectors", type=int, metavar="N",
                          help="How many embeddings to train on (default: 50 a cluster). Fewer takes less memory.")

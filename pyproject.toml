@@ -3,7 +3,7 @@ requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "stated"
+name = "stated-ai"
 version = "0.1.0"
 license = "MIT"
 description = "Build point-in-time features from unstructured data in Python"

@@ -16,7 +16,7 @@ A published layer may come with its index already built, named in the layer's li
 downloads it, which saves building one over millions of passages. It fits any database started from that
 layer's first file, whose passages are numbered as the index numbers them.
 
-Building and reading the index need Faiss and NumPy: `pip install "stated[index]"`.
+Building and reading the index need Faiss and NumPy: `pip install "stated-ai[index]"`.
 """
 
 from contextlib import redirect_stdout
@@ -48,7 +48,7 @@ def _libraries():
         import faiss
         import numpy
     except ImportError:
-        raise ValueError('the vector index needs Faiss and NumPy: pip install "stated[index]"') from None
+        raise ValueError('the vector index needs Faiss and NumPy: pip install "stated-ai[index]"') from None
     return faiss, numpy
 
 

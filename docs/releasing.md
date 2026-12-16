@@ -6,6 +6,8 @@ Use a clean checkout of the intended commit. Record the commit, Python and linke
 
 Keep software versions, data versions and database formats separate. Name the compatible base version and catalog in the notes. Exercise both a fresh install and an upgrade with personal data on an isolated test fixture. Stop if an existing published file would become unreadable without a coordinated replacement.
 
+The distribution name is `stated-ai`. Expect `stated_ai` in the wheel and source archive filenames. The older `stated` builds share the same Python module and CLI, so use separate environments to test them. Keep the research database outside the virtual environment.
+
 ## Test the exact artifacts
 
 Run both [package checks](../CONTRIBUTING.md#package-checks). For a local candidate, use a new directory outside the checkout. These commands require uv, Node.js, a POSIX shell and a clean Git working tree.
@@ -39,6 +41,21 @@ Expect two relationships in the bundled example. Verify Apple against the annual
 - Check that examples reproduce from distributable inputs and that inputs, limitations and service costs are clear. Document any claims that the evidence cannot support.
 - Keep the previous wheel, full data files, release manifest and verified backups available. Record their hashes in a trusted location separate from the downloads.
 - Obtain explicit publication approval for the package, data and site separately. A merge under `site/` can deploy Pages. The commands above build locally only.
+
+## Publish the Python package
+
+Use PyPI Trusted Publishing for `stated-ai`. The publisher must specify
+`Implied-Capital/Stated`, workflow `publish-pypi.yml` and environment `pypi`.
+Restrict the GitHub environment to approved release tags. For the first
+release, configure a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
+under the PyPI account that should own the project.
+
+After publication approval, push a tag named `pypi-v<VERSION>` on the
+verified commit. The workflow checks the version and runs the package
+checks. A separate job can publish the tested archives using a short-lived
+identity. Check the release on PyPI, compare the two SHA-256 hashes with
+the build log, then run `pip install stated-ai` and `stated examples transcripts`
+in a fresh environment. Keep GitHub release drafts separate from this tag.
 
 ## Roll back
 
