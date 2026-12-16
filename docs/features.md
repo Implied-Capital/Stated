@@ -1,6 +1,14 @@
 # Building point-in-time features
 
-Stated can turn a research graph into features for systematic models: numbers, counts, yes/no answers and categories that describe a company, a market or anything else as of a date, built by agents reading what was knowable on that date. This guide explains the approach, how it maps onto the graph, how to write a feature, and what Stated does and does not do about lookahead bias.
+A feature describes one company or other subject at a point in time.
+Start with the [Python examples](examples/README.md) to try a formula
+without credentials, or [preview an extraction](python-api.md#preview-a-feature)
+on your own companies.
+
+The Python API saves filing runs in the local graph. Imports with
+`Feature.from_table` and expressions evaluated with `compute` stay in memory.
+The lower-level operations in this guide also let you store imported readings
+and formula outputs in the graph when other sessions need them.
 
 ## Describe, don't predict
 
@@ -188,7 +196,15 @@ Import releases in order, one observation per subject per availability day. A Ma
 
 ## Read a published release
 
-The [base](base-layer.md) includes organic revenue growth, its basis and business mix. To see what Stated holds, open Features or run:
+The [base](base-layer.md) includes organic revenue growth, its basis and
+business mix. The [peer comparison](python-api.md#compare-growth-by-business-mix)
+uses these readings without model calls.
+
+In a new directory, run `stated init --catalog` to create `research.sqlite`
+and download the catalog. Run Python in that directory too. To use an
+existing workspace instead, set `STATED_DB` to its path in both environments.
+For example, the default Python workspace outside a research folder is
+`$HOME/Stated/research.sqlite`. To update a catalog and inspect its features:
 
 ```bash
 stated pull
