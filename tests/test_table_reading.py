@@ -160,3 +160,16 @@ class TableTests(unittest.TestCase):
                 join_tables(left, right.assign(**change), on="region")
         with self.assertRaises(ValueError):
             join_tables(left, pd.concat([right, right]), on="region")
+
+    def test_reject_out_of_vocabulary_label_and_retry(self):
+        for invalid in ([], ["East", "East"], ["West", 0], [""]):
+            with self.assertRaises(ValueError):
+                TableFeature("directions", "Sales", {"region": invalid}, key="region")
+        feature = TableFeature("directions", "Sales", dict(region=["East", "West"], sales=float),
+                               key="region", db=self.path)
+        self.reader.side_effect = [self.reply().replace("East", "Eastern division"), self.reply()]
+        rows = feature.run(**(self.plan | dict(end="2024-03-31")))
+        self.assertEqual(self.reader.call_count, 2)
+        self.assertEqual(rows.region.tolist(), ["East", "West"])
+        east = feature.sum("sales", where={"region": "East"}).compute("east")
+        self.assertEqual(east.east.item(), 80)

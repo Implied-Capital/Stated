@@ -31,7 +31,23 @@ def schema(definition):
         return spec
 
 
+def _column(value):
+    if isinstance(value, type) and value in _TYPES:
+        return _TYPES[value]
+    if (isinstance(value, (list, tuple)) and value
+            and all(isinstance(label, str) and label.strip() == label and label for label in value)
+            and len(set(value)) == len(value)):
+        return list(value)
+    raise ValueError("Choose a scalar type or a list of distinct nonblank strings for each column")
+
+
+def _dtype(kind):
+    return "category" if isinstance(kind, list) else _DTYPES[kind]
+
+
 def _valid(kind, value):
+    if isinstance(kind, list):
+        return value in kind
     if kind == "string":
         return isinstance(value, str) and value.strip()
     if kind == "integer":
@@ -121,8 +137,8 @@ class TableFeature:
         if not isinstance(columns, dict) or not columns:
             raise ValueError("Supply columns mapping names to types")
         if any(not isinstance(k, str) or not re.fullmatch("[a-z][a-z0-9_]*", k) or k in _RESERVED
-               or not isinstance(v, type) or v not in _TYPES for k, v in columns.items()):
-            raise ValueError("Use non-reserved column names and str, float, int, bool or date types")
+               for k in columns):
+            raise ValueError("Use non-reserved lowercase column names")
         if not isinstance(key, (str, list, tuple)):
             raise ValueError("Choose a column or sequence of columns as the key")
         keys = _names(key, "key")
@@ -130,7 +146,7 @@ class TableFeature:
             raise ValueError("Choose one or more distinct columns as the table key")
         self.name = name
         self.key = keys
-        self._columns = {k: _TYPES[v] for k, v in columns.items()}
+        self._columns = {k: _column(v) for k, v in columns.items()}
         instructions = question.strip() + _MARK + json.dumps(dict(columns=self._columns, key=keys))
         self._count = Feature(name, instructions, int, units="rows", forms=forms, db=db)
 
@@ -140,7 +156,7 @@ class TableFeature:
         pd = _pandas()
         df = pd.DataFrame(rows)
         for col, kind in self._columns.items():
-            df[col] = pd.array([row.get(col) for row in rows], dtype=_DTYPES[kind])
+            df[col] = pd.array([row.get(col) for row in rows], dtype=_dtype(kind))
         for stamp in ("date", "as_of", "available"):
             df[stamp] = pd.to_datetime(df[stamp], utc=stamp == "available")
         df.attrs.update(usage=usage, feature=self._count.name)
@@ -223,7 +239,7 @@ class TableFeature:
                 if data.get("table"):
                     rows = _expand(store, data, day)
                     available = rows[0]["available"]
-                    frame = pd.DataFrame({k: pd.array([row[k] for row in rows], dtype=_DTYPES[t])
+                    frame = pd.DataFrame({k: pd.array([row[k] for row in rows], dtype=_dtype(t))
                                           for k, t in self._columns.items()})
                     value = function(frame)
                     if not pd.api.types.is_scalar(value):

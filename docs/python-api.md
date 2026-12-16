@@ -165,23 +165,35 @@ year. For example, a company can start reporting sales in a new country.
 from stated import TableFeature
 
 geo = TableFeature(
-    name="geo_sales",
+    name="area_sales",
     question=(
-        "Annual sales by geographic area, revenue by country.\n\n"
-        "Read the latest fiscal year's consolidated external sales. Use one "
-        "non-overlapping geographic table, including a row named Total for "
-        "the reported worldwide amount. Copy amounts in one common unit. "
-        "Keep the geographic labels as printed. Omit subtotals and asset data. "
-        "If the table or its total is absent, return no rows."
+        "Annual sales by geographic area, revenue by country, United States, "
+        "China, international.\n\n"
+        "Read the latest fiscal year's consolidated external sales from one "
+        "complete geographic table. Copy the finest non-overlapping areas, "
+        "retaining Other groups, using parent region prefixes for ambiguous "
+        "labels. Exclude subtotals, assets, product-only or segment-only sales "
+        "and adjusted measures. Include the reported worldwide total as Total "
+        "even if its row is unlabeled. If no such table or total appears, return "
+        "no rows.\n\nCopy each amount exactly as printed in one common unit. Cite "
+        "the passage containing that number. No percentages, calculations or "
+        "conversions. Keep combined areas intact, e.g. China including Hong Kong. "
+        "Use one basis for the entire table including Total. Use headquarters for "
+        "customer headquarters, billing for billing address, destination for "
+        "shipments, customer for customer location, origin for selling location, "
+        "or unspecified if unclear. Cite the stated attribution rule where given."
     ),
-    columns={"area": str, "sales": float},
+    columns={
+        "area": str, "sales": float,
+        "basis": ["headquarters", "billing", "destination", "customer", "origin", "unspecified"],
+    },
     key="area",
 )
 sample = geo.preview(["AMD"], as_of="2025-12-31")
 print(sample[["company", "period", "area", "sales"]])
 for passage in sample.evidence.iloc[0].get("sales", []):
     print(sample.url.iloc[0], passage["start_byte"], passage["quote"])
-plan = dict(tickers=["AMD", "MSFT"], start="2023-01-01", end="2025-12-31")
+plan = dict(tickers=["AMD", "MSFT", "NVDA"], start="2023-01-01", end="2025-12-31")
 print(geo.estimate(**plan, sample=sample))
 rows = geo.run(**plan)
 ```
@@ -189,6 +201,7 @@ rows = geo.run(**plan)
 - The key is one column or a list of columns, unique within the reading.
   Keys must be present. Other cells can be missing. Use `str` for free text,
   `float` for amounts, `int` for integers, `bool` or `datetime.date` for ISO dates.
+  A list of strings restricts a column to those exact labels.
 - The default form is 10-K. The same cutoffs, selectors, costs and resume
   rules as scalar features apply. Each new filing gets one request for the
   whole table and at most one validation retry. Changing the columns or key
@@ -252,6 +265,49 @@ drops missing keys, and sets `available` to the later public instant.
 Overlapping fields keep `_left` and `_right` suffixes, including evidence.
 The default is one-to-one. For different levels of detail, specify
 `validate="many_to_one"` or `"one_to_many"`.
+
+### Check geographic revenue exposure
+
+A product sales table can add up while omitting licensing revenue. Check
+the worldwide amount against consolidated sales from the same 10-K. This
+example uses a separate reading. If you already have consolidated sales,
+use `Feature.from_table("sales", data)` and skip `income.run`. Match the
+filing's publication timestamp, fiscal year, currency and printed units.
+
+```python
+from stated import Feature, geographic_exposure
+
+income = Feature(
+    "total_check",
+    "Latest full fiscal year consolidated revenue from the income statement "
+    "for this entire company. Copy exactly as printed in the source statement "
+    "units without converting. Include all revenue sources. No segment or product "
+    "subtotals. Label FYyyyy. If the total is unsupported, use null.",
+    float, units="as printed", forms=("10-K",),
+)
+income.run(**plan)
+totals = income.compute("sales")
+exposure = geographic_exposure(rows, totals, country="Singapore", home="United States")
+print(exposure[["company", "date", "status", "basis", "country_share",
+                "international_share", "international_change", "area_concentration"]])
+```
+
+- Shares are fractions. An area must appear separately. A combined China and
+  Hong Kong row leaves China's share missing. The international share is
+  one minus the home share. Its change is the difference from the previous
+  fiscal year on the same known basis. Multiply by 100 for percentage points.
+- Read `basis` alongside every result. [NVIDIA's FY2025 10-K](https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/nvda-20250126.htm)
+  puts Singapore at 18% of revenue by billing address and below 2% by shipment
+  destination. `area_concentration` sums squared shares across
+  the reported areas. Combining countries into regions increases this measure.
+- A status of `ok` means the areas add up and agree with consolidated sales
+  within 0.1% of the reported total. For cited readings, each amount must also
+  appear in its own passage. These checks can miss a wrong column or label.
+  Inspect `rows.evidence` using the current and prior reading IDs.
+- Other statuses leave the measures blank. Look for absent data (`missing`,
+  `incomplete`), inconsistent labels (`basis`, `overlap`), a missing match
+  (`unverified`), an unsupported amount (`citation`), a different consolidated
+  total (`scope`) or a sum that fails to reconcile (`gap`).
 
 ## What drove revenue growth?
 
