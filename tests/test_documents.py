@@ -1,5 +1,4 @@
 import gzip
-from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -8,7 +7,6 @@ from unittest.mock import patch
 from stated import Documents, RecordStore
 
 
-@unittest.skipUnless(find_spec("pandas"), "install the features extra")
 class LocalDocuments(unittest.TestCase):
     def setUp(self):
         import pandas as pd

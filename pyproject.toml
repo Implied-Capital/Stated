@@ -9,6 +9,7 @@ license = "MIT"
 description = "Build point-in-time features from unstructured data in Python"
 readme = "README.md"
 requires-python = ">=3.12"
+dependencies = ["pandas>=2.2,<4"]
 
 [project.urls]
 Repository = "https://github.com/Implied-Capital/Stated"
@@ -25,10 +26,9 @@ include = ["stated*"]
 stated = ["schema.sql", "skyworks.json", "base.json", "samples/*.csv", "samples/*.json", "ui/schema.sql", "ui/static/*", "skills/*/SKILL.md"]
 
 [project.optional-dependencies]
-features = ["pandas>=2.2,<4"]
 cli = ["tiktoken>=0.12,<1", "pypdf>=5,<7"]
 evaluation = ["scipy>=1.14,<2", "tiktoken>=0.12,<1"]
 index = ["faiss-cpu>=1.9,<2", "numpy>=1.26,<3"]
 published = ["pyarrow>=19"]
-risk = ["numpy>=1.26,<3", "scipy>=1.14,<2", "pandas>=2.2,<4"]
+risk = ["numpy>=1.26,<3", "scipy>=1.14,<2"]
 factors = ["numpy>=1.26,<3"]

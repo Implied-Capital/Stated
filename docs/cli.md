@@ -2,7 +2,7 @@
 
 Use `stated --help` for the feature workflow, `stated --help-all` for every command and `stated COMMAND --help` for its options.
 
-With the [features extra](../README.md#install), run `stated examples` for
+Run `stated examples` for
 [four derived features](examples/README.md), `stated examples transcripts`
 for [a local import and guidance ranges](examples/transcripts.md), or `stated examples factors`
 for [a fit using simulated returns](factors.md#try-a-factor-with-real-exposures).

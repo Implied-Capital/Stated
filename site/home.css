@@ -60,7 +60,7 @@ label:has(:checked)::after { content: "→"; position: absolute; right: 10px; }
 .source { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; background: var(--wash); padding: clamp(22px, 2.5vw, 38px); }
 .meta { font-size: .92rem; font-weight: 500; gap: 10px; }
 #published { margin-left: auto; font: .8rem var(--mono); color: var(--muted); }
-blockquote { font: 400 clamp(1.3rem, 2vw, 1.75rem)/1.42 Georgia, serif; letter-spacing: -.016em; }
+blockquote { text-wrap: balance; font: 400 clamp(1.3rem, 2vw, 1.75rem)/1.42 Georgia, serif; letter-spacing: -.016em; }
 mark { color: inherit; background: var(--highlight); }
 #reason, .note { color: var(--muted); font-size: .91rem; text-wrap: pretty; }
 .note { margin-top: 18px; font-size: .85rem; }

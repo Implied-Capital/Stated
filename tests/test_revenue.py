@@ -1,4 +1,3 @@
-from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -6,7 +5,6 @@ import unittest
 from stated import align_returns, revenue_quality
 
 
-@unittest.skipUnless(find_spec("pandas"), "install the features extra")
 class RevenueTests(unittest.TestCase):
     def reports(self, *cases):
         import pandas as pd

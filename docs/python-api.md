@@ -10,17 +10,17 @@
 
 ## Bring your own documents
 
-Install the `features` extra. Give each document a stable subject, the date
-it became available, and its text. This example uses two invented excerpts.
+Give each document a stable subject, the date
+it became available, and its text. This example uses two sentences from [Cisco’s prepared remarks](examples/transcripts.md#load-your-files).
 
 ```python
 import pandas as pd
 from stated import Documents
 
-calls = Documents("earnings call", db="calls.sqlite")
+calls = Documents("earnings call", db="product-orders.sqlite")
 data = pd.DataFrame([
-    {"subject": "north", "available": "2025-02-12", "text": "Orders rose 8% year over year."},
-    {"subject": "north", "available": "2025-05-07", "text": "Orders fell 3% year over year."},
+    {"subject": "Cisco", "available": "2025-02-12", "text": "Q2 product orders were up 29% year-over-year."},
+    {"subject": "Cisco", "available": "2025-05-14", "text": "Q3 product orders were up 20% year-over-year."},
 ])
 print(calls.add(data))
 print(calls.search("orders", as_of="2025-03-31")[["title", "text"]])
@@ -60,11 +60,11 @@ from stated import Feature
 
 orders = Feature(
     "order_growth",
-    "What year-over-year change in orders did management report? "
-    "Use signed percentages, 8 for up 8%. Return null if missing.",
+    "What year-over-year change in product orders did management report? "
+    "Use signed percentages, 5 for 5% growth. Return null if missing.",
     float, units="percent", documents=calls,
 )
-plan = dict(subjects=["north"], start="2025-01-01", end="2025-06-30")
+plan = dict(subjects=["Cisco"], start="2025-01-01", end="2025-06-30")
 print(orders.estimate(**plan))  # Two readings, no model calls so far
 ```
 
@@ -76,10 +76,10 @@ and Relevant Segment Extraction on your machine. Include terms that actually
 appear in the text. Search can miss a passage, and a model can misinterpret it.
 
 ```python
-sample = orders.preview(subjects=["north"], as_of="2025-03-31")
+sample = orders.preview(subjects=["Cisco"], as_of="2025-03-31")
 print(sample[["order_growth", "evidence"]])
 readings = orders.run(**plan)
-print(readings[["subject", "date", "order_growth"]])  # March +8, June −3
+print(readings[["subject", "date", "order_growth"]])  # March +29, June +20
 ```
 
 Import the history before running. Completed dates are reused even if you
@@ -91,7 +91,7 @@ A date alone leaves precise availability missing.
 
 ## Preview a feature
 
-Install the `features` extra for pandas. Sign in to Claude Code and set
+Sign in to Claude Code and set
 `OPENROUTER_API_KEY` for long filings. The [filing guide](cli.md#read-one-filing)
 covers what the search service logs and which providers receive excerpts.
 

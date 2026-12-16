@@ -1,5 +1,4 @@
 from datetime import date
-from importlib.util import find_spec
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +8,6 @@ from unittest.mock import patch
 from stated import RecordStore, TableFeature
 
 
-@unittest.skipUnless(find_spec("pandas"), "install the features extra")
 class TableTests(unittest.TestCase):
     def setUp(self):
         self.path = Path(self.enterContext(TemporaryDirectory())) / "research.sqlite"

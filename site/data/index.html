@@ -202,7 +202,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <div>
         <span class="feature-key">Python · offline</span>
         <h2>Search as of a date.</h2>
-        <p class="feature-says">Try two invented earnings calls. Only the February call is visible at the end of March. Change the cutoff to June 30 to see both.</p>
+        <p class="feature-says">Search excerpts from Cisco’s Q2 and Q3 FY2025 earnings calls. Only the February call is visible at the end of March. Change the cutoff to June 30 to see both.</p>
         <p class="feature-says">Replace the sample with a CSV or DataFrame. Give each row a subject, the date the text became available and the text itself or a file path.</p>
         <div class="feature-get">
           <a class="btn btn-light" href="https://github.com/Implied-Capital/Stated#bring-your-own-text">Extract a feature</a>
@@ -212,7 +212,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <pre class="wrap" aria-label="Python example using the features extra">from stated import Documents
 from stated.examples import transcripts
 
-calls = Documents("earnings call", db="calls.sqlite")
+calls = Documents("earnings call", db="cisco-calls.sqlite")
 calls.add(transcripts())
 
 hits = calls.search("orders", as_of=<mark>"2025-03-31"</mark>)

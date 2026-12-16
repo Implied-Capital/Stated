@@ -38,8 +38,8 @@
   <section id="calls" aria-labelledby="question">
     <div class="heading">
       <div>
-        <p class="eyebrow">Example &nbsp;/&nbsp; Earnings calls</p>
-        <h2 id="question">How did orders change year over year?</h2>
+        <p class="eyebrow">Cisco Systems &nbsp;/&nbsp; Earnings calls</p>
+        <h2 id="question">How did product orders change year over year?</h2>
       </div>
       <div class="views" aria-label="Example view" role="group">
         <button aria-pressed="true" aria-controls="result">DataFrame</button>
@@ -51,34 +51,37 @@
         <fieldset>
           <legend>Select a month-end to inspect the evidence</legend>
           <div class="columns" aria-hidden="true"><span>date</span><span>subject</span><span>order_growth</span></div>
-          <label><input type="radio" name="cutoff" value="0"><time>2025-01-31</time><span>north</span><b>—</b></label>
-          <label><input type="radio" name="cutoff" value="1"><time>2025-02-28</time><span>north</span><b>+8%</b></label>
-          <label><input type="radio" name="cutoff" value="1" checked><time>2025-03-31</time><span>north</span><b>+8%</b></label>
-          <label><input type="radio" name="cutoff" value="1"><time>2025-04-30</time><span>north</span><b>+8%</b></label>
-          <label><input type="radio" name="cutoff" value="2"><time>2025-05-31</time><span>north</span><b>−3%</b></label>
-          <label><input type="radio" name="cutoff" value="2"><time>2025-06-30</time><span>north</span><b>−3%</b></label>
+          <label><input type="radio" name="cutoff" value="0"><time>2025-01-31</time><span>Cisco</span><b>—</b></label>
+          <label><input type="radio" name="cutoff" value="1"><time>2025-02-28</time><span>Cisco</span><b>+29%</b></label>
+          <label><input type="radio" name="cutoff" value="1" checked><time>2025-03-31</time><span>Cisco</span><b>+29%</b></label>
+          <label><input type="radio" name="cutoff" value="1"><time>2025-04-30</time><span>Cisco</span><b>+29%</b></label>
+          <label><input type="radio" name="cutoff" value="2"><time>2025-05-31</time><span>Cisco</span><b>+20%</b></label>
+          <label><input type="radio" name="cutoff" value="2"><time>2025-06-30</time><span>Cisco</span><b>+20%</b></label>
         </fieldset>
         <div class="source" aria-live="polite" aria-atomic="true">
           <div class="meta">
             <svg aria-hidden="true" width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 1h8l4 4v12H2zM10 1v4h4M5 9h6M5 12h4"/></svg>
-            <span id="document">North · FY2024 Q4</span>
+            <span id="document">
+              <span hidden>Cisco</span>
+              <a href="https://s21.q4cdn.com/812015656/files/doc_financials/2025/q2/Q2FY25-Prepared-Remarks-IR.pdf#page=8">Cisco · Q2 FY2025 ↗</a>
+              <a href="https://s21.q4cdn.com/812015656/files/doc_financials/2025/q3/Q3FY25-Prepared-Remarks.pdf#page=8" hidden>Cisco · Q3 FY2025 ↗</a>
+            </span>
             <span id="published">Feb 12, 2025</span>
           </div>
-          <blockquote hidden>No call was available by this date.</blockquote>
-          <blockquote>CFO: <mark>Orders rose 8% year over year.</mark> We expect FY2025 adjusted EPS of $4.00 to $4.40.</blockquote>
-          <blockquote hidden>CFO: <mark>Orders fell 3% year over year.</mark> Our updated FY2025 adjusted EPS range is $4.10 to $4.30.</blockquote>
-          <p id="reason">On March 31, the latest call was February 12. The next call wasn’t available until May 7.</p>
+          <blockquote hidden>Neither call was available yet.</blockquote>
+          <blockquote>“Q2 product orders were <mark>up 29% year-over-year.</mark>”</blockquote>
+          <blockquote hidden>“Q3 product orders were <mark>up 20% year-over-year.</mark>”</blockquote>
+          <p id="reason">On March 31, the latest call was February 12. The next call wasn’t available until May 14.</p>
         </div>
       </div>
-      <p class="note">Select a row to inspect the evidence. The two sample calls are fictional.</p>
+      <p class="note">Select a row to inspect the evidence.</p>
     </div>
     <div id="python" hidden>
       <div class="guide">
-        <h3>Load two earnings calls.</h3>
-        <p>Each document has a subject, the time it became available and its text. Replace <code>transcripts()</code> with <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md#bring-your-own-documents">your own DataFrame or CSV path</a>.</p>
+        <h3>Load Cisco’s earnings calls.</h3>
+        <p>Each excerpt includes the company, call date and a link to Cisco’s prepared remarks. Replace <code>transcripts()</code> with <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md#bring-your-own-documents">your own DataFrame or CSV path</a>.</p>
         <h3>Ask once per month.</h3>
         <p>Stated uses the latest call available at each month-end. It reads each call once and reuses the value until a new call arrives.</p>
-        <p>Live extraction sends selected passages to Claude Code using your account. Check your data permissions first. Charges may apply.</p>
         <a href="#start">Install Stated ↓</a>
       </div>
       <div>
@@ -87,19 +90,20 @@
 <strong>from</strong> stated.examples <strong>import</strong> transcripts
 
 calls = Documents(
-    "earnings call", db="orders.sqlite"
+    "earnings call", db="cisco-orders.sqlite"
 )
 calls.add(transcripts())
 
 orders = Feature(
     "order_growth",
-    "How did orders change year over year? "
-    "Return 8 for up 8%, or null if missing.",
+    "How did product orders change year "
+    "over year? Return 5 for 5% growth, "
+    "or null if missing.",
     float, units="percent", documents=calls,
 )
 
 df = orders.run(
-    subjects=["north"], frequency="monthly",
+    subjects=["Cisco"], frequency="monthly",
     start="2025-01-01", end="2025-06-30",
 )
 cols = ["date", "subject", "order_growth"]

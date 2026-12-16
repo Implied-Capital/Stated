@@ -1,5 +1,4 @@
 from contextlib import redirect_stdout
-from importlib.util import find_spec
 import io
 import json
 from pathlib import Path
@@ -170,7 +169,6 @@ class SetTests(unittest.TestCase):
         self.assertEqual(len(self.at("2023-12-31").member_table("business_mix").rows), 2)
         self.assertEqual(len(later.member_table("business_mix", start="2024-01-01").rows), 1)
 
-    @unittest.skipUnless(find_spec("pandas"), "install the features extra")
     def test_concentration_preserves_the_last_member_release(self):
         with RecordStore(self.path) as db:
             report = db.ingest_source(description="Item 1", document_text="All revenue from generation.",
@@ -185,7 +183,6 @@ class SetTests(unittest.TestCase):
         member, = df.inputs.iloc[0][0]["members"]
         self.assertEqual(member["citations"][0]["source_id"], report.id)
 
-    @unittest.skipUnless(find_spec("pandas"), "install the features extra")
     def test_concentration_tracks_standing_shares_and_rejects_partial_allocations(self):
         import pandas as pd
 
@@ -209,7 +206,6 @@ class SetTests(unittest.TestCase):
         self.assertAlmostEqual((1 / concentration).compute("effective").effective.iloc[-1], 1 / .52)
         self.assertAlmostEqual((2 * mix).sum().compute("total").total.iloc[0], 2)
 
-    @unittest.skipUnless(find_spec("pandas"), "install the features extra")
     def test_share_axis_and_missing_members(self):
         self.write(self.at("2022-03-01"), self.mix, "business_mix", None, [])
         mix = Feature.shares("business_mix", db=self.path)

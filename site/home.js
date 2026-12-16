@@ -18,12 +18,12 @@ function inspect() {
   const day = date.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
   const call = Number(selected.value);
   document.querySelectorAll("blockquote").forEach((quote, i) => quote.hidden = i !== call);
-  document.querySelector("#document").textContent = ["North", "North · FY2024 Q4", "North · FY2025 Q1"][call];
-  document.querySelector("#published").textContent = ["Jan 31, 2025", "Feb 12, 2025", "May 7, 2025"][call];
+  document.querySelectorAll("#document > *").forEach((title, i) => title.hidden = i !== call);
+  document.querySelector("#published").textContent = ["Jan 31, 2025", "Feb 12, 2025", "May 14, 2025"][call];
   document.querySelector("#reason").textContent = [
-    "The first call arrives in February. January’s reading stays missing.",
-    "On " + day + ", the latest call was February 12. The next call wasn’t available until May 7.",
-    "The May 7 call reported a decline. It replaces February’s figure for the " + day + " reading."
+    "The sample starts with Cisco’s February 12 call, so January’s reading stays blank.",
+    "On " + day + ", the latest call was February 12. The next call wasn’t available until May 14.",
+    "By " + day + ", Cisco had reported Q3 results. The May 14 call replaces February’s figure."
   ][call];
 }
 cutoffs.addEventListener("change", inspect);

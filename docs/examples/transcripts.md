@@ -10,9 +10,9 @@ different at $2 and $20 per share. Divide the spread by the midpoint.
 stated examples transcripts
 ```
 
-This imports two short invented calls into a temporary database, then
+This imports excerpts from two Cisco earnings calls into a temporary database, then
 calculates relative widths from [numeric summaries of eight real calls](../../stated/samples/guidance.csv).
-Each summary links to the source. The package contains no licensed transcript text.
+Each summary links to the source. The package omits the full transcripts.
 
 ```python
 from stated.examples import guidance, relative_width
@@ -39,30 +39,34 @@ and review the underlying measures before interpreting differences.
 
 ## Load your files
 
-You can run the rest of this example with the invented excerpts. Assign
-a fictional CIK to exercise the same period joins as real companies.
+Cisco published prepared remarks for its [February 12](https://s21.q4cdn.com/812015656/files/doc_financials/2025/q2/Q2FY25-Prepared-Remarks-IR.pdf)
+and [May 14](https://s21.q4cdn.com/812015656/files/doc_financials/2025/q3/Q3FY25-Prepared-Remarks.pdf) earnings calls in 2025.
+Both report product order growth on page 8. Full-year non-GAAP EPS guidance
+appears on pages 9 and 10 respectively. The sample marks omissions with
+`[…]` and uses the public call dates at daily precision. Use Cisco’s SEC
+CIK for period joins.
 
 ```python
 from stated import Documents
 from stated.examples import transcripts
 
 calls = Documents("earnings call", db="research-calls.sqlite")
-frame = transcripts().drop(columns="subject").assign(cik=7, company="North")
+frame = transcripts().drop(columns="subject").assign(cik=858877)
 print(calls.add(frame))
-print(calls.search("EPS guidance", as_of="2025-03-31")[["title", "text"]])
+print(calls.search("earnings per share", as_of="2025-03-31")[["title", "text"]])
 ```
 
-To use real calls, replace `frame` with a DataFrame or use
+To use your own calls, replace `frame` with a DataFrame or use
 `calls.add("calls.csv")` in a fresh database. Put a CSV like this alongside
 UTF-8 files you have permission to process.
 
 ```csv
 cik,company,available,path
-0000000007,North,2025-02-12T22:15:00Z,calls/north-fy24-q4.txt
-0000000007,North,2025-05-07T21:00:00Z,calls/north-fy25-q1.md.gz
+0000858877,Cisco Systems,2025-02-12,calls/csco-fy25-q2.txt
+0000858877,Cisco Systems,2025-05-14,calls/csco-fy25-q3.md.gz
 ```
 
-The sample filenames and CIK are invented. Use the time the transcript
+Replace these paths with your filenames. Use the time the transcript
 became available to your process. An earnings release can precede both
 the call and the transcript. Add `publisher`, `title` and `url` when known.
 
@@ -89,7 +93,7 @@ guidance = TableFeature(
     key="basis", documents=calls,
 )
 
-sample = guidance.preview(ciks=[7], as_of="2025-03-31")
+sample = guidance.preview(ciks=[858877], as_of="2025-03-31")
 print(sample[["period", "basis", "low", "high", "evidence"]])
 ```
 
@@ -100,15 +104,15 @@ the feature and use the same calculation as the offline example.
 ```python
 from stated.examples import relative_width
 
-plan = dict(ciks=[7], start="2025-01-01", end="2025-06-30")
+plan = dict(ciks=[858877], start="2025-01-01", end="2025-06-30")
 print(guidance.estimate(**plan, sample=sample))
 ranges = guidance.run(**plan)
 width = guidance.reduce(relative_width).compute("relative_width")
 print(width[["company", "date", "period", "relative_width"]])
 ```
 
-In the invented calls the midpoint stays at $4.20, while the width falls
-from 9.5% in March to 4.8% in June. Change the CIKs and dates for your files.
+Cisco’s FY2025 midpoint rises from $3.71 to $3.78, while the relative width
+falls from 1.6% in March to 0.5% in June. Change the CIKs and dates for your files.
 
 A schedule reads the latest matching document
 at each cutoff. Use daily cutoffs or [dated membership](../python-api.md#estimate-and-run-a-feature)

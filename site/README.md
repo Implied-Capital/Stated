@@ -2,7 +2,7 @@
 
 Open `index.html` directly or run `python -m http.server --directory site` from the repository root. The homepage uses `home.css`, `home.js` and the outlined wordmark in `logo.svg`. Geist and Geist Mono load from Google Fonts. The illustration is drawn locally on a canvas. There is no build step. `.github/workflows/pages.yml` publishes this folder to GitHub Pages whenever it changes on `main`.
 
-The homepage uses two fictional calls from `stated.examples.transcripts()`. Check the excerpts and their availability with `stated examples transcripts` offline. The Python tab contains a live extraction using Claude Code. In a fresh folder it should produce six month-end rows for North, missing in January, +8% from February through April and −3% in May and June. The website itself never starts a model session.
+The homepage uses two excerpts from Cisco’s FY2025 earnings calls in `stated.examples.transcripts()`. Check the excerpts and their availability with `stated examples transcripts` offline. The Python tab contains a live extraction using Claude Code. In a fresh folder it should produce six month-end rows for Cisco, missing in January, +29% from February through April and +20% in May and June. The source links open page 8 of each quarter’s prepared remarks. The website itself never starts a model session.
 
 [The sales example](features/index.html#example) on the Features page uses FY2023 and FY2024 reports from the five companies with destination-based disclosures in [the geographic sample](../stated/samples/geography.json). The amounts on the page are in USD millions. If the data changes, check every selector option against `stated examples` and the linked filings. The signed bars share a scale of ±25 percentage points.
 

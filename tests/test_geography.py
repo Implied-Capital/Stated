@@ -1,10 +1,8 @@
-from importlib.util import find_spec
 import unittest
 
 from stated import geographic_exposure
 
 
-@unittest.skipUnless(find_spec("pandas"), "install the features extra")
 class GeographyTests(unittest.TestCase):
     @staticmethod
     def data(year=2023, us=50, basis="billing"):

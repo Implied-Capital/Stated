@@ -1,4 +1,3 @@
-from importlib.util import find_spec
 import json
 from pathlib import Path
 import re
@@ -49,7 +48,6 @@ class AmountTests(unittest.TestCase):
         self.assertFalse(_support({"rq_sales": (514, (1,))}, texts))
 
 
-@unittest.skipUnless(find_spec("pandas"), "install the features extra")
 class AnnualReadingTests(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()

@@ -1,4 +1,3 @@
-from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -13,7 +12,6 @@ class MedianTests(unittest.TestCase):
         self.assertEqual(_median([(7, .3), (3, .1), (3, .2)]), 5)
 
 
-@unittest.skipUnless(find_spec("pandas"), "install the features extra")
 class PeerTests(unittest.TestCase):
     def setUp(self):
         folder = TemporaryDirectory()

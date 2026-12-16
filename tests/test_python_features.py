@@ -1,4 +1,3 @@
-from importlib.util import find_spec
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +8,6 @@ from uuid import uuid4
 from stated import Feature, LayerWriter, RecordStore, align_returns
 
 
-@unittest.skipUnless(find_spec("pandas"), "install the features extra")
 class PythonFeatureTests(unittest.TestCase):
     def setUp(self):
         folder = TemporaryDirectory()
