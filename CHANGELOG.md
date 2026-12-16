@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## [0.1.0](https://pypi.org/project/stated-ai/0.1.0/) (2026-12-16)
 
 - Renamed the Python distribution to `stated-ai`. Python imports and the `stated` command stay the same. Use a fresh environment if you installed an earlier build under the name `stated`.
 

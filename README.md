@@ -20,8 +20,6 @@ Use Python 3.12+ with SQLite 3.51.3+ and FTS5. If your Python ships an older SQL
 pip install stated-ai
 ```
 
-If the release is not yet available on PyPI, install from GitHub with `pip install git+https://github.com/Implied-Capital/Stated.git`.
-
 ## Extract your own feature
 
 **How much of each supplier’s revenue came from Apple?** Preview the answer for Skyworks, then track both Skyworks and Cirrus Logic using the 10-Ks available at each quarter end.
