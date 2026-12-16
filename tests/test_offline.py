@@ -1,0 +1,51 @@
+from contextlib import redirect_stdout
+from importlib.util import find_spec
+from io import StringIO
+from pathlib import Path
+import re
+import unittest
+from unittest.mock import patch
+
+from stated import geographic_exposure, revenue_quality
+from stated import examples
+
+
+@unittest.skipUnless(find_spec("pandas"), "install the features extra")
+class OfflineExamples(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("socket.socket.connect", side_effect=AssertionError("offline")))
+        self.enterContext(patch("subprocess.Popen", side_effect=AssertionError("no model calls")))
+
+    def test_installed_examples(self):
+        output = StringIO()
+        with redirect_stdout(output):
+            examples.main()
+        for text in ("Cirrus Logic FY2025  -10.3%", "Skyworks FY2025  +4.1%", "price +19.0 pts",
+                     "volume -5.0 pts", "Applied Materials", "+10.8 pts", "-8.3 pts"):
+            self.assertIn(text, output.getvalue())
+
+    def test_sources_and_units(self):
+        rows, totals = examples.geography()
+        for data in [examples.suppliers(), examples.drivers(), rows]:
+            self.assertTrue(data.url.str.startswith("https://www.sec.gov/Archives/edgar/data/").all())
+            self.assertTrue(data.cik.str.fullmatch("[0-9]{10}").all())
+        self.assertTrue(revenue_quality(examples.drivers()).sales_growth.notna().all())
+        self.assertEqual(rows.url.nunique(), 19)
+        result = geographic_exposure(rows, totals, country="China")
+        self.assertTrue(result.status.eq("ok").all())
+        self.assertEqual(result.country_contribution.count(), 10)
+        self.assertTrue(result.loc[result.basis == "billing", "country_share"].isna().all())
+        row = result.query('company == "Applied Materials" and period == "FY2024"').iloc[0]
+        self.assertAlmostEqual(row.country_contribution, (10117 - 7247) / 26517)
+        self.assertAlmostEqual(row.rest_of_world_contribution, (17059 - 19270) / 26517)
+        self.assertAlmostEqual(row.sales_growth, 27176 / 26517 - 1)
+        self.assertNotEqual(row.url, row.prior_url)
+
+    def test_published_walkthrough(self):
+        guide = Path(__file__).resolve().parents[1] / "docs/examples/README.md"
+        blocks = re.findall(r"```python\n(.*?)```", guide.read_text(encoding="utf-8"), re.S)
+        self.assertGreaterEqual(len(blocks), 4)
+        with redirect_stdout(StringIO()):
+            namespace = {}
+            for code in blocks:
+                exec(compile(code, str(guide), "exec"), namespace)
