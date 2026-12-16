@@ -31,7 +31,15 @@
   }
   window.RiskParts = { bar: riskBar };
 
-  Array.prototype.forEach.call(document.querySelectorAll(".rm"), start);
+  Array.prototype.forEach.call(document.querySelectorAll(".rm"), function (root) {
+    if (!root.hasAttribute("data-lazy") || !window.IntersectionObserver) return start(root);
+    var observer = new IntersectionObserver(function (entries) {
+      if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
+      observer.disconnect();
+      start(root);
+    }, { rootMargin: "600px 0px" });
+    observer.observe(root);
+  });
 
   function start(root) {
     var src = root.getAttribute("data-src") || "risk-map/", rows = +root.getAttribute("data-rows") || 10, lists = root.getAttribute("data-lists") !== "off";
