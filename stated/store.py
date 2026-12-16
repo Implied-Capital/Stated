@@ -19,7 +19,21 @@ from .chunking import split_ranges
 
 
 _SCHEMA_VERSION = 24
-MIN_SQLITE = (3, 51, 3)
+MIN_SQLITE = (3, 45, 0)  # The oldest release the tests run on. The schema needs 3.44 for concat().
+
+
+def sqlite_problem() -> str | None:
+    """Why this Python's SQLite cannot hold a store, or None. The build that comes with macOS keeps a closed
+    database's write-ahead log beside it and cannot open a downloaded layer read-only."""
+    if sqlite3.sqlite_version_info < MIN_SQLITE:
+        return f"SQLite 3.45+ is required. This Python links SQLite {sqlite3.sqlite_version}."
+    db = sqlite3.connect(":memory:")
+    try:
+        if db.execute("SELECT sqlite_source_id()").fetchone()[0].endswith("apl"):
+            return "This Python links the SQLite built into macOS, which Stated does not support."
+    finally:
+        db.close()
+    return None
 EXACT_VECTORS = 25_000  # How many embeddings a search of everything compares one by one; more need an index.
 
 
@@ -328,8 +342,8 @@ class RecordStore:
         if type(read_only) is not bool:
             raise ValueError("read_only must be a boolean")
         self.as_of, self.read_only = as_of, read_only
-        if sqlite3.sqlite_version_info < MIN_SQLITE:
-            raise RuntimeError("SQLite 3.51.3+ is required for the WAL-reset fix")
+        if problem := sqlite_problem():
+            raise RuntimeError(f"{problem} Install Stated with a Python from uv, Homebrew or python.org.")
         self._path = None if str(path) == ":memory:" else Path(path).resolve()
         if read_only and not (self._path and self._path.is_file()):  # Connecting would create the file.
             raise ValueError(f"a read-only store needs a database that exists: {path}")

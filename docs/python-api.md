@@ -666,7 +666,7 @@ The lower-level examples below build on the same `research.sqlite` database.
 
 ## Try the record store
 
-From this checkout, use Python 3.12+ linked against SQLite 3.51.3+ with FTS5 enabled (including the [WAL-reset fix](https://sqlite.org/wal.html#walresetbug)). The library has no required third-party runtime dependencies.
+From this checkout, use Python 3.12+ linked against SQLite 3.45+ with FTS5 enabled. SQLite 3.51.3 and later also carry the fix for a rare [WAL-reset bug](https://sqlite.org/wal.html). The library has no required third-party runtime dependencies.
 
 ```python
 from stated import RecordStore

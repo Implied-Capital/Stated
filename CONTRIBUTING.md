@@ -4,7 +4,7 @@ Start with the [README](README.md) and [project conventions](AGENTS.md). For a b
 
 ## Develop locally
 
-Use Python 3.12 or later with SQLite 3.51.3 or later and FTS5. The app uses plain JavaScript. From the repository root with uv and Node.js installed, run these commands.
+Use Python 3.12 or later with SQLite 3.45 or later and FTS5. The app uses plain JavaScript. From the repository root with uv and Node.js installed, run these commands.
 
 ```bash
 uv venv --managed-python --python 3.12 .venv
