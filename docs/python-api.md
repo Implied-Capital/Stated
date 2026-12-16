@@ -165,7 +165,7 @@ year. For example, a company can start reporting sales in a new country.
 from stated import TableFeature
 
 geo = TableFeature(
-    name="area_sales",
+    name="geographic_revenue",
     question=(
         "Annual sales by geographic area, revenue by country, United States, "
         "China, international.\n\n"
@@ -181,10 +181,12 @@ geo = TableFeature(
         "Use one basis for the entire table including Total. Use headquarters for "
         "customer headquarters, billing for billing address, destination for "
         "shipments, customer for customer location, origin for selling location, "
-        "or unspecified if unclear. Cite the stated attribution rule where given."
+        "or unspecified if unclear. Cite the stated attribution rule where given. "
+        "For unit give the same currency and scale on every row, e.g. USD millions "
+        "or USD thousands. If uncertain, leave unit null."
     ),
     columns={
-        "area": str, "sales": float,
+        "area": str, "sales": float, "unit": str,
         "basis": ["headquarters", "billing", "destination", "customer", "origin", "unspecified"],
     },
     key="area",
@@ -308,6 +310,35 @@ print(exposure[["company", "date", "status", "basis", "country_share",
   `incomplete`), inconsistent labels (`basis`, `overlap`), a missing match
   (`unverified`), an unsupported amount (`citation`), a different consolidated
   total (`scope`) or a sum that fails to reconcile (`gap`).
+
+### Where did growth come from?
+
+A region can lose share while its sales rise. To see what moved the total,
+divide each region’s sales change by last year's **worldwide** sales. The
+two contributions add up to company growth. Multiply by 100 for points.
+
+```python
+parts = ["home_contribution", "international_contribution", "sales_growth"]
+changes = exposure[["company", "period", *parts]].dropna().copy()
+changes[parts] *= 100
+print(changes.round(2).to_string(index=False))
+```
+
+Use `country_contribution` and `rest_of_world_contribution` for the same
+calculation around the requested country. Each split needs the relevant
+country reported separately in both years. `growth_status` explains why
+a comparison failed. Check the current table (`unavailable`), previous fiscal
+year (`missing_prior`), attribution rule (`basis`) and currency and scale
+(`unit`). Without a unit, comparable
+shares and changes in share still work. Compare the two original filings
+using `url` and `prior_url`. Restatements, acquisitions and exchange rates
+can all affect the difference.
+
+For [factor analysis](factors.md#bring-your-own-returns), pass the whole
+`exposure` table with `feature="international_share"` or
+`feature="international_contribution"`. Keep the missing rows so a failed
+check clears an earlier exposure. Restrict the comparison to companies
+using a common attribution rule.
 
 ## What drove revenue growth?
 

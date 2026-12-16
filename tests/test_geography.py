@@ -93,3 +93,62 @@ class GeographyTests(unittest.TestCase):
         result = geographic_exposure(rows, checks, country="United States")
         self.assertEqual(result.country_share.item(), 0)
         self.assertEqual(result.international_share.item(), 1)
+
+    def test_growth_separates_dollar_changes_from_changes_in_share(self):
+        import pandas as pd
+        from stated import align_returns
+
+        first, total = self.data(us=50)
+        last, check = self.data(2024, us=60)
+        last.sales *= 2
+        check.sales *= 2
+        rows = pd.concat([last.assign(url="new"), first.assign(url="old")]).assign(unit="USD millions")
+        result = geographic_exposure(rows, pd.concat([check, total]), country="China")
+        self.assertEqual(result.growth_status.tolist(), ["missing_prior", "ok"])
+        new = result.iloc[1]
+        self.assertAlmostEqual(new.international_change, -.1)
+        self.assertAlmostEqual(new.international_contribution, .3)
+        self.assertAlmostEqual(new.home_contribution, .7)
+        self.assertEqual(new.sales_growth, 1)
+        self.assertEqual(new.prior_url, "old")
+        self.assertEqual(new.international_contribution_available, new.available)
+        self.assertTrue(pd.isna(result.international_contribution_available.iloc[0]))
+        market = pd.DataFrame(dict(date=["2025-04-01", "2025-04-02"], start_date=["2025-03-31", "2025-04-01"],
+                                   cik=7, **{"return": [.01, .02]}))
+        aligned = align_returns(result, market, feature="international_contribution")
+        self.assertTrue(pd.isna(aligned.exposure.iloc[0]))
+        self.assertAlmostEqual(aligned.exposure.iloc[1], .3)
+
+    def test_missing_or_changed_units_prevent_growth_but_not_share_changes(self):
+        import pandas as pd
+
+        first, total = self.data()
+        last, check = self.data(2024, us=0)
+        for unit in [None, "USD thousands", "EUR millions", ""]:
+            rows = pd.concat([first.assign(unit="USD millions"), last.assign(unit=unit)])
+            frame = geographic_exposure(rows, pd.concat([total, check]), country="US")
+            self.assertEqual(frame.growth_status.iloc[-1], "unit")
+            self.assertEqual(frame.international_change.iloc[-1], .5)
+            self.assertTrue(frame.sales_growth.isna().all())
+        rows = first.assign(unit=["USD", "EUR", "USD", "USD"])
+        self.assertEqual(geographic_exposure(rows, total, country="US").status.item(), "unit")
+
+    def test_country_growth_does_not_need_home_country_and_stops_on_unknown(self):
+        import pandas as pd
+
+        first, t1 = self.data()
+        last, t2 = self.data(2024)
+        last.sales *= 1.2
+        t2.sales *= 1.2
+        rows = pd.concat([first, last]).replace({"U.S. (1)": "North America"}).assign(unit="USD millions")
+        totals = pd.concat([t1, t2])
+        output = geographic_exposure(rows, totals, country="China (including Hong Kong)")
+        self.assertTrue(output.home_contribution.isna().all())
+        self.assertAlmostEqual(output.country_contribution.iloc[-1], .05)
+        self.assertAlmostEqual(output.rest_of_world_contribution.iloc[-1], .15)
+        self.assertTrue(geographic_exposure(rows, totals, country="China").country_contribution.isna().all())
+        rows.loc[rows.period == "FY2024", "basis"] = "origin"
+        result = geographic_exposure(rows, totals, country="China (including Hong Kong)")
+        self.assertTrue(result.country_contribution.isna().all())
+        self.assertTrue(result.country_change.isna().all())
+        self.assertEqual(result.growth_status.iloc[-1], "basis")
