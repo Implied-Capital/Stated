@@ -27,7 +27,7 @@ jobs:
       - run: bash tools/check-package.sh ${{ matrix.python }}
 
   system-python:
-    # Ubuntu's own Python links an older SQLite than the store accepts, so Stated must use the build it installs.
+    # The runner's python3 links an older SQLite than the store accepts, so Stated must use the build it installs.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
