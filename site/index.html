@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stated · Point-in-time features from unstructured data</title>
-<meta name="description" content="Build point-in-time features in Python from earnings calls, filings and research notes. Inspect the evidence behind each value in your DataFrame.">
+<meta name="description" content="Describe a feature as a question and get its point-in-time history from any text, with the evidence behind each value.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,120 +17,101 @@
 <header>
   <a href="./"><img width="106" height="24" src="logo.svg" alt="Stated"></a>
   <nav aria-label="Main">
-    <a href="https://github.com/Implied-Capital/Stated/tree/main/docs/examples">Examples</a>
     <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md">Docs</a>
-    <a href="https://github.com/Implied-Capital/Stated">GitHub <span aria-hidden="true">↗</span></a>
+    <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
+    <a class="button" href="#start">Get started</a>
   </nav>
 </header>
 <main>
   <section class="intro">
     <div>
-      <h1>Point-in-time features<br> from unstructured data.</h1>
-      <p>Ask one question across companies and dates. Get a pandas DataFrame with each value linked to the earnings call, filing or research note available at the time.</p>
-      <div class="actions">
-        <a class="button" href="#start">Get started <span aria-hidden="true">↓</span></a>
-        <a href="data/#local">Bring your own data <span aria-hidden="true">↗</span></a>
-      </div>
+      <h1>Describe a feature.<br> Get its history.</h1>
+      <p>Turn earnings calls, filings and your own research into <span>point-in-time</span> features for systematic investing.</p>
     </div>
-    <canvas width="1120" height="740" aria-hidden="true"></canvas>
+    <canvas width="1120" height="740" role="img" aria-label="Reported destocking for 64 companies by quarter, 2021 to 2025. Few companies report it before late 2022, the most in 2023, and fewer by 2025."></canvas>
+    <a class="explore" href="#examples">See how it works <span aria-hidden="true">↓</span></a>
   </section>
 
-  <section id="calls" aria-labelledby="question">
-    <div class="heading">
-      <div>
-        <p class="eyebrow">Cisco Systems &nbsp;/&nbsp; Earnings calls</p>
-        <h2 id="question">How did product orders change year over year?</h2>
-      </div>
-      <div class="views" aria-label="Example view" role="group">
-        <button aria-pressed="true" aria-controls="result">DataFrame</button>
-        <button aria-pressed="false" aria-controls="python">Python</button>
+  <section id="examples" aria-labelledby="how">
+    <h2 id="how">How it works.</h2>
+    <div class="step">
+      <h3><span>1</span>Describe the feature as a question.</h3>
+      <div class="window" id="idea">
+        <div class="toolbar"><code>reported_destocking</code></div>
+        <p>Does management attribute weaker orders, sales, shipments, volumes or demand to customers or distributors working down their inventories?</p>
       </div>
     </div>
-    <div id="result">
-      <div class="inspect">
-        <fieldset>
-          <legend>Select a month-end to inspect the evidence</legend>
-          <div class="columns" aria-hidden="true"><span>date</span><span>subject</span><span>order_growth</span></div>
-          <label><input type="radio" name="cutoff" value="0"><time>2025-01-31</time><span>Cisco</span><b>—</b></label>
-          <label><input type="radio" name="cutoff" value="1"><time>2025-02-28</time><span>Cisco</span><b>+29%</b></label>
-          <label><input type="radio" name="cutoff" value="1" checked><time>2025-03-31</time><span>Cisco</span><b>+29%</b></label>
-          <label><input type="radio" name="cutoff" value="1"><time>2025-04-30</time><span>Cisco</span><b>+29%</b></label>
-          <label><input type="radio" name="cutoff" value="2"><time>2025-05-31</time><span>Cisco</span><b>+20%</b></label>
-          <label><input type="radio" name="cutoff" value="2"><time>2025-06-30</time><span>Cisco</span><b>+20%</b></label>
-        </fieldset>
-        <div class="source" aria-live="polite" aria-atomic="true">
-          <div class="meta">
-            <svg aria-hidden="true" width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 1h8l4 4v12H2zM10 1v4h4M5 9h6M5 12h4"/></svg>
-            <span id="document">
-              <span hidden>Cisco</span>
-              <a href="https://s21.q4cdn.com/812015656/files/doc_financials/2025/q2/Q2FY25-Prepared-Remarks-IR.pdf#page=8">Cisco · Q2 FY2025 ↗</a>
-              <a href="https://s21.q4cdn.com/812015656/files/doc_financials/2025/q3/Q3FY25-Prepared-Remarks.pdf#page=8" hidden>Cisco · Q3 FY2025 ↗</a>
-            </span>
-            <span id="published">Feb 12, 2025</span>
-          </div>
-          <blockquote hidden>Neither call was available yet.</blockquote>
-          <blockquote>“Q2 product orders were <mark>up 29% year-over-year.</mark>”</blockquote>
-          <blockquote hidden>“Q3 product orders were <mark>up 20% year-over-year.</mark>”</blockquote>
-          <p id="reason">On March 31, the latest call was February 12. The next call wasn’t available until May 14.</p>
-        </div>
-      </div>
-      <p class="note">Select a row to inspect the evidence.</p>
+    <div class="step">
+      <h3><span>2</span>Specify the universe and time window.</h3>
+      <dl class="window scope">
+        <div><dt>Companies</dt><dd>Russell 1000</dd><dd>members on each date, or a list of tickers</dd></div>
+        <div><dt>Date range</dt><dd>2016-01-01 to 2025-12-31</dd></div>
+        <div><dt>Frequency</dt><dd>quarterly</dd><dd>or monthly, weekly, daily</dd></div>
+        <div><dt>Documents</dt><dd>10-K, 10-Q</dd><dd>or any dated text you load</dd></div>
+      </dl>
     </div>
-    <div id="python" hidden>
-      <div class="guide">
-        <h3>Load Cisco’s earnings calls.</h3>
-        <p>Each excerpt includes the company, call date and a link to Cisco’s prepared remarks. Replace <code>transcripts()</code> with <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md#bring-your-own-documents">your own DataFrame or CSV path</a>.</p>
-        <h3>Ask once per month.</h3>
-        <p>Stated uses the latest call available at each month-end. It reads each call once and reuses the value until a new call arrives.</p>
-        <a href="#start">Install Stated ↓</a>
+    <div class="step">
+      <h3><span>3</span>Stated answers it for each company on each date.</h3>
+      <div class="window results">
+        <table aria-label="Sample of reported destocking by company and quarter">
+          <thead><tr><th>As of</th><th>Company</th><th>reported_destocking</th></tr></thead>
+          <tbody></tbody>
+          <tfoot><tr><td>…</td><td>…</td><td>…</td></tr></tfoot>
+        </table>
+        <aside id="reading" aria-live="polite" aria-atomic="true">
+          <blockquote id="quote"></blockquote>
+          <p id="explain"></p>
+          <div class="meta"><a id="report"></a><span id="filed"></span></div>
+        </aside>
       </div>
-      <div>
-        <div class="toolbar">orders.py <button data-copy="script">Copy</button></div>
-      <pre id="script"><code><strong>from</strong> stated <strong>import</strong> Documents, Feature
-<strong>from</strong> stated.examples <strong>import</strong> transcripts
-
-calls = Documents(
-    "earnings call", db="cisco-orders.sqlite"
-)
-calls.add(transcripts())
-
-orders = Feature(
-    "order_growth",
-    "How did product orders change year "
-    "over year? Return 5 for 5% growth, "
-    "or null if missing.",
-    float, units="percent", documents=calls,
-)
-
-df = orders.run(
-    subjects=["Cisco"], frequency="monthly",
-    start="2025-01-01", end="2025-06-30",
-)
-cols = ["date", "subject", "order_growth"]
-print(df[cols])</code></pre>
-      </div>
+      <p class="note">It reads the latest document published by then. Select a row to see the evidence.</p>
     </div>
   </section>
 
   <section id="start" aria-labelledby="setup">
     <div class="guide">
-      <p class="eyebrow">Python &nbsp;/&nbsp; Open source</p>
-      <h2 id="setup">Get started.</h2>
-      <p>These commands install Stated and search the two calls offline. To extract order growth, sign in to Claude Code and run the <a id="show-python" href="#calls">Python example ↑</a>.</p>
+      <h2 id="setup">The same example in code.</h2>
+      <p>Run the destocking question on the Russell 1000 for ten years. Get a DataFrame with one row per company per quarter.</p>
+      <div class="window">
+        <div class="toolbar">Terminal <button data-copy="shell">Copy</button></div>
+        <pre id="shell"><code>pip install stated-ai</code></pre>
+      </div>
+      <p>It works on any text. <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md#bring-your-own-documents">Load a DataFrame or CSV</a> of dated documents.</p>
+      <nav aria-label="Resources for getting started">
+        <a href="https://github.com/Implied-Capital/Stated#install">Requirements ↗</a>
+        <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md">API guide ↗</a>
+      </nav>
     </div>
-    <div class="code">
-      <div class="toolbar">Terminal <button data-copy="shell">Copy</button></div>
-      <pre id="shell"><code>python -m pip install "stated[features] @ git+https://github.com/Implied-Capital/Stated.git"
-stated examples transcripts</code></pre>
-      <p class="note"><a href="https://github.com/Implied-Capital/Stated#install">Requirements ↗</a> &nbsp; Python 3.12+ · SQLite 3.51.3+ with FTS5</p>
+    <div class="window">
+      <div class="toolbar">destocking.py <button data-copy="script">Copy</button></div>
+      <pre id="script"><code><strong>import</strong> pandas <strong>as</strong> pd
+<strong>from</strong> stated <strong>import</strong> Feature
+
+destocking = Feature(
+    name="reported_destocking",
+    question=(
+        "Does management attribute weaker orders, sales, shipments, "
+        "volumes or demand to customers or distributors working "
+        "down their inventories?"
+    ),
+    type=str, categories=("yes", "other"),
+)
+
+members = pd.read_csv("russell_1000.csv")
+df = destocking.run(
+    universe=members,
+    start="2016-01-01", end="2025-12-31",
+)
+print(df[["date", "company", "reported_destocking"]])</code></pre>
     </div>
   </section>
 </main>
-<footer id="parts">
+<footer>
   <a href="./"><img width="85" height="20" src="logo.svg" alt="Stated"></a>
   <nav aria-label="Resources">
-    <a href="data/">Data</a><a href="search/">Search</a><a href="features/">Features</a><a href="factors/">Factors</a><a href="risk-model/">Risk model</a>
-    <a href="task-design-lookahead-bias.pdf">Lookahead paper ↗</a>
+    <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md">Docs</a>
+    <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
+    <a href="task-design-lookahead-bias.pdf">Lookahead paper</a>
   </nav>
 </footer>
 </body>
