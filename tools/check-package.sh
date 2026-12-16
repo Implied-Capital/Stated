@@ -24,8 +24,8 @@ with tarfile.open(archive) as source:
     assert not any(".sqlite" in f or ".context" in f or f.endswith(".parquet") for f in files)
     source.extractall(work / "source", filter="data")
 root = work / "source" / prefix
-for folder in ("tests", "docs"):
-    (root / folder).rename(work / folder)
+for entry in ("tests", "docs", "README.md"):
+    (root / entry).rename(work / entry)
 assert not (work / "stated").exists()
 PYTHON
 cd "$work"

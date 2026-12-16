@@ -2,6 +2,10 @@
 
 ## 0.1.0 (unreleased)
 
+- Added Python previews, estimates, resumable feature runs and a local evidence viewer. Read individual values or tables with citations for each cell.
+- Added period-aligned arithmetic over saved readings and local data, including year-over-year growth, concentration, reconciled revenue drivers, geographic contributions and business-mix comparisons.
+- Added in-memory alignment and factor estimates for user-supplied returns. The installed [offline examples](docs/examples/README.md) include SEC figures and a separate demonstration with simulated returns.
+
 - Changed the risk schedule's defaults after a test-period comparison: it reads dates from prior results and company websites when supplied, and no longer adjusts for the absence of an expected notice unless `silence=True`. The specification reports the comparison.
 - Fixed the risk schedule choosing between two equally common notice sources in an order that varied from one process to the next, which made forecasts that use notice silence differ slightly between runs.
 - Added the historical SEC form and pending-target selection rules to the risk extra. Daily acquisition readings use those rules and record the triggering form for announcements.

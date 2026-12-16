@@ -2,6 +2,10 @@
 
 [Back to Stated](../README.md)
 
+[Offline examples](examples/README.md) · [Preview](#preview-a-feature) · [Run](#estimate-and-run-a-feature) · [Derive](#derive-features) · [Tables](#extract-a-table-from-each-filing) · [Geography](#where-did-growth-come-from) · [Pricing and volume](#what-drove-revenue-growth) · [Peers](#compare-growth-by-business-mix) · [Factors](factors.md)
+
+### Lower-level APIs
+
 [Records](#try-the-record-store) · [Links](#connect-existing-records) · [Sources](#ingest-source-text) · [Citations](#cite-evidence) · [Contribute](#contribute-several-records-at-once) · [CCH](#add-document-context) · [Reranking](#rerank-document-evidence) · [RSE](#retrieve-evidence) · [Record types](#what-the-graph-remembers)
 
 ## Preview a feature
@@ -488,6 +492,14 @@ business has no breakdown, so `segment_status` is `partial`.
 
 ## Compare growth by business mix
 
+At the November 30, 2026 cutoff, [WESCO](https://www.sec.gov/Archives/edgar/data/929008/000092900826000029/wcc-3q2026earnings.htm)
+reported 16.6% organic growth. Its distribution peers grew 12.2%. Weighting
+both distribution and networking peers by WESCO’s [estimated business mix](https://www.sec.gov/Archives/edgar/data/929008/000092900826000008/wcc-20251231.htm)
+raised the benchmark to 22.9%. The gap changed from +4.4 to −6.3 percentage
+points. Seven of eight networking peers used unadjusted growth, so inspect
+the basis of comparison. In our catalog snapshot, 381 of 1,041 issuers had
+a comparison. The most common exclusion was too few peers.
+
 `mix_adjusted_growth` reads the [published features](features.md#read-a-published-release)
 `organic_revenue_growth` and `business_mix` and the local filing catalog.
 Supply one UTC cutoff or several ISO dates to reuse the same data. It defaults
@@ -499,7 +511,7 @@ from stated import mix_adjusted_growth
 df = mix_adjusted_growth(["2026-08-31", "2026-11-30"])
 print(df.groupby(["date", "status"]).size())
 row = df.loc[df.status == "ok"].iloc[0]
-print(row.company, 100 * row.excess_growth, "percentage points above peers")
+print(row.company, 100 * row.excess_growth, "percentage point gap to peers")
 for line in row.lines:
     print(line["line"], line["share"], line["growth"], len(line["peers"]))
 ```

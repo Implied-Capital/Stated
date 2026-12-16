@@ -2,7 +2,7 @@
 
 Start with [installation](../README.md#install) and `stated doctor`. A checkout
 includes the scripts and tests used below. The installed package includes the
-local app, skills and Skyworks demo. Real trading inputs, agent credentials
+local app, skills, Skyworks demo and [Python examples](examples/README.md). Real trading inputs, agent credentials
 and the full document base are separate.
 
 | Part | Available in the checkout | What you supply | Limits |
@@ -11,16 +11,19 @@ and the full document base are separate.
 | [Search](base-layer.md) | Find dated passages, verify source bytes, run a local service and [measure retrieved table coverage](examples/search/README.md) | Hosted access or local files and the relevant models for local retrieval | The hosted service logs searches. Additional scoring can send passages to configured providers. |
 | [Ask](python-api.md#ask-a-question) | Ask a question locally with a read-only harness or replay a checked response | Your signed-in harness for live answers | Checks quoted text and values. Interpretation and model hindsight need scrutiny. |
 | [Features](features.md) | Define, schedule, run, derive, review and export. Read the base’s published values and relationships. | Dated sources, a harness for live agent readings, optional PyArrow for Parquet | Current graph contents are filtered by date. Historical edits are not reconstructed. |
-| [Factors](factors.md) | Estimate daily exposure returns, inspect controls, shuffled and split samples, save a local trial | NumPy, membership, tradability, calendar, returns and controls or residual returns | No vendor feeds. Independent rereading requires additional readings. |
+| [Factors](factors.md) | Estimate daily exposure returns, inspect controls, shuffled and split samples, save a local trial | A local returns table for the pandas API. Add a calendar, membership and tradability for the full trial. | No vendor feeds. Independent rereading requires additional readings. |
 | [Risk](risk-statistics.md) | Forecast one and 21 sessions, inspect pairs and attribution, compare saved models | NumPy, SciPy, pandas and dated market inputs. Optional business mix, earnings, options and deals. | No evidence here of outperformance in actual markets. The model estimates risk only. |
 
 ## Start offline
 
-All four replays run after installation without a model, external account
-or network access. Run each script in a fresh directory as shown in its guide.
+The first three examples work with the installed `features` extra from any
+folder. The remaining scripts require a checkout and the dependencies in
+each guide. All work offline.
 
 | Replay | What to check |
 | --- | --- |
+| [Derived features](examples/README.md) (`stated examples`) | Recompute customer, pricing and geographic contributions from linked SEC figures. |
+| [Factor returns](factors.md#try-a-factor-with-real-exposures) (`stated examples factors`) | Five of six issuers have comparable China sales shares. The two invented return moves reverse. |
 | Skyworks (`stated demo`) | Open `customer_concentration`, select Skyworks and expand Apple under **Members standing** to verify the 67% share against the filing. |
 | [Stop and resume](examples/feature-run/) | Three companies and 27 scheduled dates. The replay leaves five readings and 22 confirmations. A further run requests no work. |
 | [Historical panel and Ask](examples/feature-run/advanced.py) | The nine-date panel covers 19 of 23 eligible rows. The April 2025 answer cites 10 hours per employee. Later data changes the value to 12. The graph file stays unchanged. |

@@ -99,3 +99,12 @@ class OfflineExamples(unittest.TestCase):
                 self.assertEqual(main(["examples", "factors", "--returns", str(db)]), 1)
             self.assertIn("without a cutoff", errors.getvalue())
             self.assertIn("factors --returns", errors.getvalue())
+
+    def test_readme_examples_from_the_installed_package(self):
+        guide = Path(__file__).resolve().parents[1] / "README.md"
+        sections = guide.read_text(encoding="utf-8").split("## ")
+        for name in ("Derive a feature offline", "Use a feature as a factor"):
+            section, = (s for s in sections if s.startswith(name))
+            code, = re.findall(r"```python\n(.*?)```", section, re.S)
+            with redirect_stdout(StringIO()):
+                exec(compile(code, str(guide), "exec"), {})
