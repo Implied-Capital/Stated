@@ -1,10 +1,10 @@
 # Stated
 
-**Build point-in-time features from unstructured data in Python.** Ask the same question across companies and dates. Bring earnings calls, news or research notes, or start with our SEC filings dataset. Get a pandas DataFrame and trace each reading to the source.
+**Build point-in-time features from unstructured data.** Ask a question across companies and dates. Bring earnings calls, news or research notes, or start with our SEC filings dataset. Get a pandas DataFrame and trace each reading to the source. 
 
 For example, "How wide was management’s full-year earnings guidance? Extract the low and high from a call, then divide the spread by the midpoint."
 
-## Install
+## Installation and requirements
 
 Use Python 3.12+ with SQLite 3.51.3+ and FTS5. If your Python ships an older SQLite, [use a uv-managed Python](https://github.com/Implied-Capital/Stated/blob/main/CONTRIBUTING.md#develop-locally).
 
@@ -12,7 +12,9 @@ Use Python 3.12+ with SQLite 3.51.3+ and FTS5. If your Python ships an older SQL
 pip install stated-ai
 ```
 
-## Extract your own feature
+You'll need Claude Code and an OpenRouter API key in order to create your own features with Stated. All LLM calls go through Claude Code (Haiku 5.5 by default). OpenRouter is used for the Cohere reranker that is used in the retrieval pipeline.
+
+## Create a feature
 
 **How much of each supplier’s revenue came from Apple?** Preview the answer for Skyworks, then track both Skyworks and Cirrus Logic using the 10-Ks available at each quarter end.
 
@@ -59,6 +61,8 @@ Run `apple.review()` to inspect the readings and citations. Stop the viewer with
 
 ## Bring your own text
 
+The previous example uses Stated's included SEC filings dataset. You can also bring your own documents.
+
 Try two Cisco earnings calls, then replace `transcripts()` with a DataFrame or CSV path. You can import, search and count the required readings locally.
 
 ```python
@@ -77,8 +81,6 @@ print(orders.estimate(**plan))
 ```
 
 Use one row per document with `subject`, `available` and `text`. You can also supply a `cik` instead of a subject ID, or a `path` instead of text. March sees only [Cisco’s February call](https://s21.q4cdn.com/812015656/files/doc_financials/2025/q2/Q2FY25-Prepared-Remarks-IR.pdf#page=8). The [May call](https://s21.q4cdn.com/812015656/files/doc_financials/2025/q3/Q3FY25-Prepared-Remarks.pdf#page=8) updates the June reading. [See import formats and timing](https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md#bring-your-own-documents).
-
-To extract values, sign in to Claude Code. Preview and run send selected passages to Claude Haiku 5.5 and can incur charges. Check your data permissions first.
 
 ```python
 sample = orders.preview(subjects=["Cisco"], as_of="2025-03-31")
