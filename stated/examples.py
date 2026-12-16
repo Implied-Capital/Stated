@@ -1,4 +1,4 @@
-"""Small, reproducible examples from annual filings. Run with python -m stated.examples."""
+"""Small, reproducible examples from local documents and tables. Run with python -m stated.examples."""
 
 import argparse
 import json
@@ -11,6 +11,54 @@ from .revenue import revenue_quality
 
 
 _SAMPLES = Path(__file__).with_name("samples")
+
+
+def transcripts():
+    """Invented call excerpts for testing imports without licensed text."""
+    return _pandas().DataFrame([
+        dict(subject="north", title="North · FY2024 Q4", available="2025-02-12T22:15:00Z",
+             text="CFO: Orders rose 8% year over year. We expect FY2025 adjusted EPS of $4.00 to $4.40."),
+        dict(subject="north", title="North · FY2025 Q1", available="2025-05-07T21:00:00Z",
+             text="CFO: Orders fell 3% year over year. Our updated FY2025 adjusted EPS range is $4.10 to $4.30."),
+    ])
+
+
+def guidance():
+    """Numeric summaries of eight real earnings calls, with links to the transcripts."""
+    return _pandas().read_csv(_SAMPLES / "guidance.csv", dtype={"cik": str})
+
+
+def relative_width(rows):
+    """Width divided by midpoint for one positive adjusted EPS range, otherwise unknown."""
+    adjusted = rows.loc[rows.basis == "adjusted"]
+    if len(adjusted) != 1 or adjusted[["low", "high"]].isna().to_numpy().any():
+        return None
+    low, high = adjusted.iloc[0][["low", "high"]]
+    if low <= 0 or high < low:
+        return None
+    return (high - low) / ((high + low) / 2)
+
+
+def _calls():
+    from tempfile import TemporaryDirectory
+    from .documents import Documents
+
+    print("Two invented earnings calls · offline import and keyword search")
+    with TemporaryDirectory() as folder:
+        calls = Documents("earnings call", db=Path(folder) / "demo.sqlite")
+        calls.add(transcripts())
+        for day in ("2025-03-31", "2025-06-30"):
+            hits = calls.search("orders", as_of=day).sort_values("available")
+            print(f"  {day}  {len(hits)} visible  {hits.iloc[-1].text}")
+    print()
+
+
+def _widths():
+    print("Real calls · how wide was adjusted EPS guidance relative to its midpoint?")
+    for (company, period), rows in guidance().groupby(["company", "period"], sort=False):
+        width = relative_width(rows)
+        label = f"{width:.1%}" if width is not None else "unknown (basis unspecified)"
+        print(f"  {company:16}  {period}  {label}")
 
 
 def suppliers():
@@ -70,7 +118,7 @@ def _factors(path):
 
 
 def add_arguments(parser):
-    parser.add_argument("example", choices=["features", "factors"], nargs="?", default="features")
+    parser.add_argument("example", choices=["features", "transcripts", "factors"], nargs="?", default="features")
     parser.add_argument("--returns", type=Path, help="local returns CSV for the factors example")
 
 
@@ -80,7 +128,11 @@ def run(example, returns=None):
     if returns is not None:
         raise ValueError("Use factors --returns FILE to try your returns.")
     _pandas()
-    print("How fast did sales outside Apple grow? (estimated)")
+    if example == "transcripts":
+        _calls()
+        return _widths()
+    _widths()
+    print("\nHow fast did sales outside Apple grow? (estimated)")
     for row in _supplier_growth().dropna(subset=["growth"]).itertuples():
         print(f"  {row.company} {row.period}  {row.growth:+.1%}")
 
@@ -97,11 +149,11 @@ def run(example, returns=None):
         print(f"  {row.company:18}  China {100 * row.country_contribution:+5.1f} pts"
               f"  elsewhere {100 * row.rest_of_world_contribution:+5.1f} pts  total {row.sales_growth:+6.1%}")
     print("  NVIDIA reports billings and groups China with Hong Kong, so it is excluded.")
-    print("\nThe input tables in stated.examples include SEC filing links in the url column.")
+    print("\nThe input tables in stated.examples include source links in the url column.")
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Reproduce the Stated filing examples offline.")
+    parser = argparse.ArgumentParser(description="Reproduce the Stated examples offline.")
     add_arguments(parser)
     args = parser.parse_args(argv)
     try:

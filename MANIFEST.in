@@ -4,6 +4,7 @@ include tests/disclosure_sample.json
 
 # Explicit paths keep local research outputs out of the source release.
 include docs/examples/README.md
+include docs/examples/transcripts.md
 include docs/examples/feature-run/README.md
 include docs/examples/feature-run/example.py
 include docs/examples/feature-run/advanced.py

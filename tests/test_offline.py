@@ -108,3 +108,45 @@ class OfflineExamples(unittest.TestCase):
             code, = re.findall(r"```python\n(.*?)```", section, re.S)
             with redirect_stdout(StringIO()):
                 exec(compile(code, str(guide), "exec"), {})
+
+    def test_transcript_example_and_bounds(self):
+        from stated.cli import main
+
+        with redirect_stdout(StringIO()) as output:
+            self.assertEqual(main(["examples", "transcripts"]), 0)
+        for text in ("1 visible", "2 visible", "General Motors", "15.4%", "unknown"):
+            self.assertIn(text, output.getvalue())
+        calls = examples.guidance()
+        self.assertEqual(calls.url.nunique(), 8)
+        self.assertTrue(calls.url.str.startswith("https://www.fool.com/").all())
+        hpe = calls[calls.company == "HPE"]
+        self.assertAlmostEqual(examples.relative_width(hpe), .04 / 1.74)
+        for frame in (calls, hpe.assign(low=None), hpe.assign(low=3), hpe.assign(low=-1),
+                      calls[calls.company == "Accenture"]):
+            self.assertIsNone(examples.relative_width(frame))
+
+    def test_document_guides_are_executable(self):
+        from contextlib import chdir
+        from tempfile import TemporaryDirectory
+
+        root = Path(__file__).resolve().parents[1]
+        scope = {}
+        with TemporaryDirectory() as folder, chdir(folder), redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            readme = (root / "README.md").read_text(encoding="utf-8").split("## Bring your own text")[1].split("## ")[0]
+            setup, live = re.findall(r"```python\n(.*?)```", readme, re.S)
+            exec(setup, scope)
+            up = '{"value":8,"text":"Orders rose.","passages":[1]}'
+            down = '{"value":-3,"text":"Orders fell.","passages":[1]}'
+            with patch("stated.harness.ClaudeCode.answer_filing", side_effect=[up, up, down]):
+                exec(live, scope)
+            guide = (root / "docs/examples/transcripts.md").read_text(encoding="utf-8")
+            offline, load, preview, run = re.findall(r"```python\n(.*?)```", guide, re.S)
+            exec(offline, scope)
+            exec(load, scope)
+            result = '{"period":"FY2025","rows":[{"basis":["adjusted",[1]],"low":[4,[1]],"high":[4.4,[1]]}]}'
+            update = result.replace("[4,", "[4.1,").replace("[4.4,", "[4.3,")
+            with patch("stated.harness.ClaudeCode.answer_filing", side_effect=[result, result, update]):
+                exec(preview, scope)
+                exec(run, scope)
+            self.assertAlmostEqual(scope["width"].relative_width.iloc[0], .4 / 4.2)
+            self.assertAlmostEqual(scope["width"].relative_width.iloc[1], .2 / 4.2)

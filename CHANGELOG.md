@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Added local document imports, keyword search and cited features on your own text. Try the [earnings call example](docs/examples/transcripts.md) with `stated examples transcripts`.
 - Added Python previews, estimates, resumable feature runs and a local evidence viewer. Read individual values or tables with citations for each cell.
 - Added period-aligned arithmetic over saved readings and local data, including year-over-year growth, concentration, reconciled revenue drivers, geographic contributions and business-mix comparisons.
 - Added in-memory alignment and factor estimates for user-supplied returns. The installed [offline examples](docs/examples/README.md) include SEC figures and a separate demonstration with simulated returns.

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "stated"
 version = "0.1.0"
 license = "MIT"
-description = "A local point-in-time map of companies, filings and dated features for systematic research"
+description = "Build point-in-time features from unstructured data in Python"
 readme = "README.md"
 requires-python = ">=3.12"
 

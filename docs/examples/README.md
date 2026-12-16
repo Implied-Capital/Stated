@@ -1,9 +1,15 @@
-# Work with real filings offline
+# Work with documents offline
 
 After [installing Stated](../../README.md#install), run `stated examples`.
 It reads small tables included in the package. The inputs are numerical
-summaries of annual SEC filings, with a link to the source of each report.
+summaries of earnings calls and annual SEC filings, with a link to the source of each report.
 You can change the formulas without any downloads, credentials or model calls.
+
+## How wide was earnings guidance?
+
+Run `stated examples transcripts` for a local document import and eight real
+earnings call summaries. [Bring your own transcripts](transcripts.md) to
+extract guidance ranges with citations and compute their relative width.
 
 ## Where did sales growth come from?
 
