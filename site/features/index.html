@@ -168,6 +168,40 @@ td:last-child, th:last-child { padding-right: 0; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 8px 28px; }
 .footer-links a { text-decoration: none; }
 .footer-links a:hover { color: var(--fg); }
+
+/* Contributions to sales growth */
+.growth { display: grid; gap: 40px 72px; align-items: center; margin-top: clamp(32px, 4vw, 60px); --down-ink: #94500f; }
+@media (prefers-color-scheme: dark) { .growth { --down-ink: #f2b47e; } }
+@media (min-width: 960px) { .growth { grid-template-columns: 1fr 1.1fr; } }
+.growth .sec-copy { display: grid; gap: 18px; }
+.growth p { margin: 0; }
+.growth b, #growth-question { font-weight: 500; }
+.growth .sec-copy p:first-child { color: var(--fg); font-size: clamp(1.36rem, 2vw, 1.7rem); line-height: 1.35; letter-spacing: -.023em; }
+.worksheet { min-width: 0; font-size: .91rem; }
+.ledger-top, .chart-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ledger-top select { font: inherit; font-weight: 500; border: 1px solid var(--win-rule); background: var(--win); color: var(--fg); padding: 9px; border-radius: 5px; cursor: pointer; }
+.ledger-top select:focus-visible { outline: 2px solid var(--accent); }
+.ledger-top span, .chart-title span { font-size: .8rem; color: var(--muted); }
+.worksheet table { width: 100%; margin: 16px 0 24px; border-collapse: collapse; font-size: .88rem; }
+.worksheet th, .worksheet td { text-align: right; font-weight: 400; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.worksheet th:first-child { text-align: left; }
+.worksheet thead { color: var(--muted); }
+.worksheet a { text-underline-offset: 3px; text-decoration-color: var(--win-rule); }
+.worksheet a:hover { color: var(--accent); }
+.worksheet td, .growth-bar b { font: 400 .84rem var(--mono); }
+.worksheet tbody tr:last-child > * { font-weight: 600; }
+.chart-title { margin-bottom: 12px; font-weight: 500; }
+.growth-bar { display: grid; grid-template-columns: 6rem 1fr 4rem; align-items: center; height: 30px; }
+.growth-bar b { text-align: right; }
+.growth-bar i { height: 100%; position: relative; }
+.growth-bar i::before { content: ""; position: absolute; inset: 0 auto 0 50%; border-left: 1px solid var(--win-rule); }
+.growth-bar i::after { content: ""; position: absolute; height: 11px; top: 9px; left: var(--start); width: var(--size); background: var(--accent); }
+.growth-bar.loss i::after { background: var(--down-ink); }
+.growth-bar:last-child i::after { background: var(--fg); }
+@media (max-width: 500px) {
+  .growth { padding-inline: 6px; }
+  .worksheet table, .worksheet td { font-size: .76rem; }
+}
 </style>
 </head>
 <body>
@@ -473,6 +507,31 @@ print(row["evidence"][0]["quote"])</pre>
   </div>
 </section>
 
+<section class="part" id="example" aria-labelledby="growth-question">
+  <p class="label">Derived feature · FY2024 revenue growth</p>
+  <h2 class="statement" id="growth-question">Where did growth come from?</h2>
+  <div class="growth">
+    <div class="sec-copy">
+      <p id="explanation" aria-live="polite">Applied Materials grew sales by <b>2.5%</b>. Sales in China contributed <b>+10.8 points</b>, enough to offset a decline elsewhere.</p>
+      <p>Extract sales by destination from two annual filings. Import worldwide sales to check the totals. Divide each region’s change by last year’s worldwide sales.</p>
+      <p>Try the same calculation on five companies. Select a fiscal year to open its 10-K.</p>
+      <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/examples/README.md#where-did-sales-growth-come-from">Run this example in Python →</a>
+    </div>
+    <div class="worksheet">
+      <div class="ledger-top">
+        <select id="issuer" aria-label="Compare sales for a company"><option>Applied Materials</option><option>KLA</option><option>Amphenol</option><option>FormFactor</option><option>Advanced Energy</option></select>
+        <span id="through"></span>
+      </div>
+      <table aria-label="Revenue in millions of dollars">
+        <thead><tr><th scope="col">USD millions</th><th scope="col"><a id="prior">FY2023 ↗</a></th><th scope="col"><a id="current">FY2024 ↗</a></th></tr></thead>
+        <tbody id="sales-rows"></tbody>
+      </table>
+      <div class="chart-title">Contribution to sales growth <span>percentage points</span></div>
+      <div id="contributions"></div>
+    </div>
+  </div>
+</section>
+
 <section class="part own">
   <p class="label">Not here yet</p>
   <p class="statement">If the feature you need is not on this page, define it. Stated is open source and runs on the AI agents you already use.</p>
@@ -496,5 +555,42 @@ print(row["evidence"][0]["quote"])</pre>
   </nav>
   <span>Feature data · CC BY 4.0</span>
 </footer>
+<script>
+  // The two filing years use the same printed units within each issuer.
+  (function geography() {
+    var reports = {
+      "Applied Materials": {"prior": {"total": 26517.0, "china": 7247.0, "url": "https://www.sec.gov/Archives/edgar/data/6951/000000695123000041/amat-20231029.htm"}, "current": {"total": 27176.0, "china": 10117.0, "url": "https://www.sec.gov/Archives/edgar/data/6951/000000695124000044/amat-20241027.htm"}, "date": "2024-12-31", "summary": "Applied Materials grew sales by <b>2.5%</b>. China contributed <b>+10.8 points</b>, enough to offset a decline elsewhere."},
+      "KLA": {"prior": {"total": 10496.056, "china": 2867.443, "url": "https://www.sec.gov/Archives/edgar/data/319201/000031920123000031/klac-20230630.htm"}, "current": {"total": 9812.247, "china": 4196.727, "url": "https://www.sec.gov/Archives/edgar/data/319201/000031920124000021/klac-20240630.htm"}, "date": "2024-09-30", "summary": "KLA’s sales fell <b>6.5%</b>. A gain of <b>12.7 points</b> from China offset only part of the drop elsewhere."},
+      "Amphenol": {"prior": {"total": 12554.7, "china": 2884.0, "url": "https://www.sec.gov/Archives/edgar/data/820313/000155837024000866/aph-20231231x10k.htm"}, "current": {"total": 15222.7, "china": 3399.9, "url": "https://www.sec.gov/Archives/edgar/data/820313/000155837025000714/aph-20241231x10k.htm"}, "date": "2025-03-31", "summary": "Amphenol’s sales rose <b>21.3%</b>. China contributed <b>+4.1 points</b>. Most of the increase came from other markets."},
+      "FormFactor": {"prior": {"total": 663.102, "china": 91.736, "url": "https://www.sec.gov/Archives/edgar/data/1039399/000103939924000007/form-20231230.htm"}, "current": {"total": 763.599, "china": 102.982, "url": "https://www.sec.gov/Archives/edgar/data/1039399/000103939925000023/form-20241228.htm"}, "date": "2025-03-31", "summary": "FormFactor grew sales by <b>15.2%</b>. China contributed <b>+1.7 points</b> even as its share of sales fell."},
+      "Advanced Energy": {"prior": {"total": 1655.81, "china": 165.94, "url": "https://www.sec.gov/Archives/edgar/data/927003/000092700324000003/aeis-20231231x10k.htm"}, "current": {"total": 1482.042, "china": 109.883, "url": "https://www.sec.gov/Archives/edgar/data/927003/000155837025001038/aeis-20241231x10k.htm"}, "date": "2025-03-31", "summary": "Advanced Energy’s sales fell <b>10.5%</b>. China accounted for <b>3.4 points</b> of that decline."}
+    };
+    var select = document.getElementById("issuer");
+    var format = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
+    function signed(points) {
+      return (points < 0 ? "−" : "+") + Math.abs(points).toFixed(1);
+    }
+    function render() {
+      var row = reports[select.value], a = row.prior, b = row.current;
+      document.getElementById("through").textContent = "As of " + row.date;
+      document.getElementById("prior").href = a.url;
+      document.getElementById("current").href = b.url;
+      var values = [["China", a.china, b.china], ["Elsewhere", a.total - a.china, b.total - b.china], ["Worldwide", a.total, b.total]];
+      var contributions = values.map(function (v) { return 100 * (v[2] - v[1]) / a.total; });
+      document.getElementById("sales-rows").innerHTML = values.map(function (v) {
+        return '<tr><th scope="row">' + v[0] + '</th><td>' + format.format(v[1]) + '</td><td>' + format.format(v[2]) + '</td></tr>';
+      }).join("");
+      // Fixed ±25 point scale across the five issuers for a consistent comparison.
+      document.getElementById("contributions").innerHTML = contributions.map(function (points, index) {
+        var bar = "--start:" + (50 + 2 * Math.min(points, 0)) + "%;--size:" + 2 * Math.abs(points) + "%";
+        return '<div class="growth-bar' + (points < 0 ? ' loss' : '') + '">' + values[index][0] +
+          '<i aria-hidden="true" style="' + bar + '"></i><b>' + signed(points) + '</b></div>';
+      }).join("");
+      document.getElementById("explanation").innerHTML = row.summary;
+    }
+    select.addEventListener("change", render);
+    render();
+  })();
+</script>
 </body>
 </html>

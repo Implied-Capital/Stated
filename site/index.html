@@ -2,956 +2,132 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Build point-in-time features from unstructured data in Python. Bring earnings calls, news and research notes or start with SEC filings. Trace each value to its source.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stated · Point-in-time features from unstructured data</title>
-<link rel="icon" href="favicon.ico" sizes="32x32">
+<meta name="description" content="Build point-in-time features in Python from earnings calls, filings and research notes. Inspect the evidence behind each value in your DataFrame.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
-<style>
-html, body { margin: 0; }
-[hidden] { display: none !important; }
-/* Layout: quiet and premium. An inset, rounded hero panel whose "photograph" is a slow wall of disclosure text,
-   phrases lighting up as they are read; a floating glass nav; then an interactive example and a panel
-   with a tab for each part.
-   One sans at regular weight carries everything; mono only for values. Colour is nearly absent. */
-:root {
-  --bg: #FFFFFF;
-  --fg: #0A0A0C;
-  --muted: #66676D;
-  --faint: #9A9BA1;
-  --rule: #E9EAEE;
-  --band: #F4F4F6;
-  --win: #FFFFFF;
-  --win-rule: #E6E7EB;
-  --win-bar: #FAFAFB;
-  --hl: #ECE5FF;
-  --hl-strong: #DACBFF;
-  --accent: #6D3DF2;
-  --up-bg: #EDE6FF; --up-ink: #5427D8;
-  --down-bg: #FCEBD9; --down-ink: #94500F;
-  --flat-bg: #F0F1F3; --flat-ink: #4B4E56;
-  --media: #F2F3F6;
-  --media-ink: #0A0A0C;
-  --media-muted: #50535B;
-  --veil-0: rgba(242, 243, 246, 0.97);
-  --veil-1: rgba(242, 243, 246, 0.84);
-  --veil-2: rgba(242, 243, 246, 0);
-  --wall-ink: #0A0A0C;
-  --wall-base: 0.075;
-  --wall-lit: 0.72;
-  --wall-hl: #DCCFFF;
-  --wall-hl-a: 1;
-  --nav-bg: rgba(255, 255, 255, 0.72);
-  --nav-ink: #0A0A0C;
-  --nav-rule: rgba(10, 10, 12, 0.07);
-  --btn-bg: #0A0A0C;
-  --btn-ink: #FFFFFF;
-  --btn-hover: #26282E;
-  --btn2-bg: rgba(255, 255, 255, 0.75);
-  --btn2-ink: #0A0A0C;
-  --btn2-rule: rgba(10, 10, 12, 0.1);
-  --btn2-hover: #FFFFFF;
-  --sans: "Geist", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0A0A0C; --fg: #F2F2F4; --muted: #9C9DA4; --faint: #6E6F76; --rule: #1E1F24;
-    --band: #111216; --win: #17181D; --win-rule: #26272E; --win-bar: #1B1C22;
-    --hl: rgba(160, 130, 255, 0.2); --hl-strong: rgba(160, 130, 255, 0.38); --accent: #A98BFF; --up-bg: rgba(160, 130, 255, 0.18); --up-ink: #CDBBFF; --down-bg: rgba(240, 150, 70, 0.16); --down-ink: #F2B47E; --flat-bg: rgba(255, 255, 255, 0.06); --flat-ink: #B5B8BF;
-    --media: #0B0F16; --media-ink: #F5F7FA; --media-muted: rgba(245, 247, 250, 0.78);
-    --veil-0: rgba(11, 15, 22, 0.96); --veil-1: rgba(11, 15, 22, 0.8); --veil-2: rgba(11, 15, 22, 0);
-    --wall-ink: #E8ECF4; --wall-base: 0.11; --wall-lit: 0.6; --wall-hl: #C4B2FF; --wall-hl-a: 0.14;
-    --nav-bg: rgba(255, 255, 255, 0.07); --nav-ink: #F5F7FA; --nav-rule: rgba(255, 255, 255, 0.1);
-    --btn-bg: #FFFFFF; --btn-ink: #0A0A0C; --btn-hover: #E9ECF2;
-    --btn2-bg: rgba(255, 255, 255, 0.1); --btn2-ink: #F5F7FA; --btn2-rule: rgba(255, 255, 255, 0.14); --btn2-hover: rgba(255, 255, 255, 0.16);
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0A0A0C; --fg: #F2F2F4; --muted: #9C9DA4; --faint: #6E6F76; --rule: #1E1F24;
-  --band: #111216; --win: #17181D; --win-rule: #26272E; --win-bar: #1B1C22;
-  --hl: rgba(160, 130, 255, 0.2); --hl-strong: rgba(160, 130, 255, 0.38); --accent: #A98BFF; --up-bg: rgba(160, 130, 255, 0.18); --up-ink: #CDBBFF; --down-bg: rgba(240, 150, 70, 0.16); --down-ink: #F2B47E; --flat-bg: rgba(255, 255, 255, 0.06); --flat-ink: #B5B8BF;
-  --media: #0B0F16; --media-ink: #F5F7FA; --media-muted: rgba(245, 247, 250, 0.78);
-    --veil-0: rgba(11, 15, 22, 0.96); --veil-1: rgba(11, 15, 22, 0.8); --veil-2: rgba(11, 15, 22, 0);
-    --wall-ink: #E8ECF4; --wall-base: 0.11; --wall-lit: 0.6; --wall-hl: #C4B2FF; --wall-hl-a: 0.14;
-    --nav-bg: rgba(255, 255, 255, 0.07); --nav-ink: #F5F7FA; --nav-rule: rgba(255, 255, 255, 0.1);
-    --btn-bg: #FFFFFF; --btn-ink: #0A0A0C; --btn-hover: #E9ECF2;
-    --btn2-bg: rgba(255, 255, 255, 0.1); --btn2-ink: #F5F7FA; --btn2-rule: rgba(255, 255, 255, 0.14); --btn2-hover: rgba(255, 255, 255, 0.16);
-  color-scheme: dark;
-}
-
-body {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: var(--sans);
-  font-size: 16px;
-  line-height: 1.5;
-  padding-left: max(12px, env(safe-area-inset-left, 0px));
-  padding-right: max(12px, env(safe-area-inset-right, 0px));
-  padding-block: 12px 0;
-  -webkit-font-smoothing: antialiased;
-}
-a { color: inherit; }
-a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
-
-/* ---------- Hero panel ---------- */
-.hero {
-  position: relative; overflow: hidden; isolation: isolate;
-  border-radius: 24px; background: var(--media); color: var(--media-ink);
-  min-height: 560px; height: min(84vh, 820px);
-  display: grid; place-items: center; text-align: center;
-}
-#wall, #wall2 { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
-.veil {
-  position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(40% 42% at 50% 54%, var(--veil-0) 0%, var(--veil-1) 55%, var(--veil-2) 100%);
-}
-
-.nav {
-  position: absolute; top: 14px; left: 14px; right: 14px; z-index: 3;
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  height: 56px; padding: 0 8px 0 18px; border-radius: 999px;
-  background: var(--nav-bg); color: var(--nav-ink);
-  box-shadow: inset 0 0 0 1px var(--nav-rule);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
-  text-align: left;
-}
-.brand { display: inline-flex; align-items: center; text-decoration: none; }
-.logo {
-  display: block; height: 22px; aspect-ratio: 525 / 120; background-color: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 525 120%22%3E%3Cpath fill=%22%230A0A0C%22 d=%22M0 1H37A21 21 0 0 1 58 22V88A21 21 0 0 1 37 109H0Z M124 1H87A21 21 0 0 0 66 22V88A21 21 0 0 0 87 109H124Z M208.2 99.9Q198.1 99.9 190.6 96.3Q183.2 92.6 178.8 86.0Q174.4 79.3 173.7 70.6L173.7 70.6L187.0 69.7Q188.2 78.7 193.6 83.5Q199.0 88.2 208.4 88.2L208.4 88.2Q216.8 88.2 221.3 85.1Q225.8 82.0 225.8 76.0L225.8 76.0Q225.8 72.1 224.0 69.4Q222.2 66.8 217.3 64.4Q212.5 62.1 203.3 59.8L203.3 59.8Q192.9 57.3 186.9 54.2Q180.9 51.2 178.2 46.8Q175.5 42.5 175.5 35.7L175.5 35.7Q175.5 28.4 179.0 22.9Q182.6 17.3 189.3 14.2Q196.0 11.1 205.0 11.1L205.0 11.1Q219.1 11.1 227.5 18.7Q236.0 26.3 237.4 38.7L237.4 38.7L224.2 39.5Q223.1 31.8 218.2 27.3Q213.2 22.8 204.7 22.8L204.7 22.8Q197.4 22.8 193.1 26.2Q188.8 29.6 188.8 35.3L188.8 35.3Q188.8 39.1 190.5 41.4Q192.3 43.8 196.6 45.6Q201 47.4 209.5 49.4L209.5 49.4Q225.5 53.1 232.3 59.3Q239.1 65.6 239.1 75.3L239.1 75.3Q239.1 82.8 235.2 88.4Q231.3 93.9 224.3 96.9Q217.3 99.9 208.2 99.9L208.2 99.9Z M272.5 98Q263.4 98 259.1 93.9Q254.8 89.7 254.8 80.8L254.8 80.8L254.8 44.7L245.1 44.7L245.1 34.3L254.8 34.3L254.8 19.3L267.4 19.3L267.4 34.3L284.3 34.3L284.3 44.7L267.4 44.7L267.4 79.8Q267.4 84.1 269.3 85.8Q271.2 87.6 275.2 87.6L275.2 87.6L284.3 87.6L284.3 98L272.5 98Z M313.1 99.4Q303 99.4 297.1 94.8Q291.3 90.2 291.3 82.1L291.3 82.1Q291.3 73.9 296.2 69.3Q301.1 64.6 311.6 62.6L311.6 62.6L333.5 58.4Q333.5 43.6 319.9 43.6L319.9 43.6Q308.0 43.6 305.5 54.3L305.5 54.3L292.3 53.5Q294.1 43.9 301.4 38.4Q308.6 32.9 319.9 32.9L319.9 32.9Q332.7 32.9 339.5 39.8Q346.2 46.6 346.2 59.1L346.2 59.1L346.2 83.9Q346.2 86.1 347.1 87.0Q347.9 87.9 349.7 87.9L349.7 87.9L352.0 87.9L352.0 98Q350.8 98.4 347.3 98.4L347.3 98.4Q341.7 98.4 338.6 96.0Q335.4 93.6 334.6 88.2L334.6 88.2Q332.2 93.2 326.3 96.3Q320.5 99.4 313.1 99.4L313.1 99.4ZM315.2 89.4Q323.6 89.4 328.6 84.6Q333.5 79.8 333.5 72.0L333.5 72.0L333.5 68.0L315.0 71.5Q309.3 72.6 306.9 74.9Q304.4 77.2 304.4 80.9L304.4 80.9Q304.4 85.0 307.3 87.2Q310.1 89.4 315.2 89.4L315.2 89.4Z M381.3 98Q372.2 98 367.9 93.9Q363.6 89.7 363.6 80.8L363.6 80.8L363.6 44.7L353.9 44.7L353.9 34.3L363.6 34.3L363.6 19.3L376.3 19.3L376.3 34.3L393.1 34.3L393.1 44.7L376.3 44.7L376.3 79.8Q376.3 84.1 378.1 85.8Q380.0 87.6 384.0 87.6L384.0 87.6L393.1 87.6L393.1 98L381.3 98Z M428.6 99.4Q419.5 99.4 412.7 95.3Q405.8 91.2 402.1 83.6Q398.4 76.1 398.4 66.2L398.4 66.2Q398.4 56.2 402.1 48.7Q405.7 41.1 412.5 37.0Q419.2 32.9 428.2 32.9L428.2 32.9Q437.0 32.9 443.5 36.9Q450.1 40.9 453.8 48.5Q457.4 56.1 457.4 66.6L457.4 66.6L457.4 69.9L411.7 69.9Q412.2 79.1 416.6 83.8Q421.0 88.5 428.7 88.5L428.7 88.5Q434.2 88.5 438.0 86.0Q441.8 83.4 443.3 78.8L443.3 78.8L456.5 79.7Q454.0 88.7 446.5 94.0Q439 99.4 428.6 99.4L428.6 99.4ZM443.9 60.3Q443.4 52.0 439.2 47.8Q435.0 43.6 428.2 43.6L428.2 43.6Q421.4 43.6 417.1 48.0Q412.8 52.3 411.7 60.3L411.7 60.3L443.9 60.3Z M491.6 99.4Q483.4 99.4 477.4 95.4Q471.3 91.3 468.1 83.8Q464.9 76.3 464.9 66.2L464.9 66.2Q464.9 56.1 468.1 48.6Q471.3 41.0 477.4 36.9Q483.4 32.9 491.6 32.9L491.6 32.9Q498.1 32.9 503.3 35.6Q508.4 38.4 511.0 43.3L511.0 43.3L511.0 13L523.6 13L523.6 98L511.9 98L511.5 88.4Q508.9 93.6 503.6 96.5Q498.3 99.4 491.6 99.4L491.6 99.4ZM494.9 88.4Q502.6 88.4 506.8 82.6Q511.0 76.7 511.0 66.2L511.0 66.2Q511.0 55.5 506.8 49.7Q502.6 43.9 494.9 43.9L494.9 43.9Q487.1 43.9 482.6 49.8Q478.0 55.7 478.0 66.2L478.0 66.2Q478.0 76.3 482.6 82.4Q487.2 88.4 494.9 88.4L494.9 88.4Z%22/%3E%3C/svg%3E") center / contain no-repeat;
-          mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 525 120%22%3E%3Cpath fill=%22%230A0A0C%22 d=%22M0 1H37A21 21 0 0 1 58 22V88A21 21 0 0 1 37 109H0Z M124 1H87A21 21 0 0 0 66 22V88A21 21 0 0 0 87 109H124Z M208.2 99.9Q198.1 99.9 190.6 96.3Q183.2 92.6 178.8 86.0Q174.4 79.3 173.7 70.6L173.7 70.6L187.0 69.7Q188.2 78.7 193.6 83.5Q199.0 88.2 208.4 88.2L208.4 88.2Q216.8 88.2 221.3 85.1Q225.8 82.0 225.8 76.0L225.8 76.0Q225.8 72.1 224.0 69.4Q222.2 66.8 217.3 64.4Q212.5 62.1 203.3 59.8L203.3 59.8Q192.9 57.3 186.9 54.2Q180.9 51.2 178.2 46.8Q175.5 42.5 175.5 35.7L175.5 35.7Q175.5 28.4 179.0 22.9Q182.6 17.3 189.3 14.2Q196.0 11.1 205.0 11.1L205.0 11.1Q219.1 11.1 227.5 18.7Q236.0 26.3 237.4 38.7L237.4 38.7L224.2 39.5Q223.1 31.8 218.2 27.3Q213.2 22.8 204.7 22.8L204.7 22.8Q197.4 22.8 193.1 26.2Q188.8 29.6 188.8 35.3L188.8 35.3Q188.8 39.1 190.5 41.4Q192.3 43.8 196.6 45.6Q201 47.4 209.5 49.4L209.5 49.4Q225.5 53.1 232.3 59.3Q239.1 65.6 239.1 75.3L239.1 75.3Q239.1 82.8 235.2 88.4Q231.3 93.9 224.3 96.9Q217.3 99.9 208.2 99.9L208.2 99.9Z M272.5 98Q263.4 98 259.1 93.9Q254.8 89.7 254.8 80.8L254.8 80.8L254.8 44.7L245.1 44.7L245.1 34.3L254.8 34.3L254.8 19.3L267.4 19.3L267.4 34.3L284.3 34.3L284.3 44.7L267.4 44.7L267.4 79.8Q267.4 84.1 269.3 85.8Q271.2 87.6 275.2 87.6L275.2 87.6L284.3 87.6L284.3 98L272.5 98Z M313.1 99.4Q303 99.4 297.1 94.8Q291.3 90.2 291.3 82.1L291.3 82.1Q291.3 73.9 296.2 69.3Q301.1 64.6 311.6 62.6L311.6 62.6L333.5 58.4Q333.5 43.6 319.9 43.6L319.9 43.6Q308.0 43.6 305.5 54.3L305.5 54.3L292.3 53.5Q294.1 43.9 301.4 38.4Q308.6 32.9 319.9 32.9L319.9 32.9Q332.7 32.9 339.5 39.8Q346.2 46.6 346.2 59.1L346.2 59.1L346.2 83.9Q346.2 86.1 347.1 87.0Q347.9 87.9 349.7 87.9L349.7 87.9L352.0 87.9L352.0 98Q350.8 98.4 347.3 98.4L347.3 98.4Q341.7 98.4 338.6 96.0Q335.4 93.6 334.6 88.2L334.6 88.2Q332.2 93.2 326.3 96.3Q320.5 99.4 313.1 99.4L313.1 99.4ZM315.2 89.4Q323.6 89.4 328.6 84.6Q333.5 79.8 333.5 72.0L333.5 72.0L333.5 68.0L315.0 71.5Q309.3 72.6 306.9 74.9Q304.4 77.2 304.4 80.9L304.4 80.9Q304.4 85.0 307.3 87.2Q310.1 89.4 315.2 89.4L315.2 89.4Z M381.3 98Q372.2 98 367.9 93.9Q363.6 89.7 363.6 80.8L363.6 80.8L363.6 44.7L353.9 44.7L353.9 34.3L363.6 34.3L363.6 19.3L376.3 19.3L376.3 34.3L393.1 34.3L393.1 44.7L376.3 44.7L376.3 79.8Q376.3 84.1 378.1 85.8Q380.0 87.6 384.0 87.6L384.0 87.6L393.1 87.6L393.1 98L381.3 98Z M428.6 99.4Q419.5 99.4 412.7 95.3Q405.8 91.2 402.1 83.6Q398.4 76.1 398.4 66.2L398.4 66.2Q398.4 56.2 402.1 48.7Q405.7 41.1 412.5 37.0Q419.2 32.9 428.2 32.9L428.2 32.9Q437.0 32.9 443.5 36.9Q450.1 40.9 453.8 48.5Q457.4 56.1 457.4 66.6L457.4 66.6L457.4 69.9L411.7 69.9Q412.2 79.1 416.6 83.8Q421.0 88.5 428.7 88.5L428.7 88.5Q434.2 88.5 438.0 86.0Q441.8 83.4 443.3 78.8L443.3 78.8L456.5 79.7Q454.0 88.7 446.5 94.0Q439 99.4 428.6 99.4L428.6 99.4ZM443.9 60.3Q443.4 52.0 439.2 47.8Q435.0 43.6 428.2 43.6L428.2 43.6Q421.4 43.6 417.1 48.0Q412.8 52.3 411.7 60.3L411.7 60.3L443.9 60.3Z M491.6 99.4Q483.4 99.4 477.4 95.4Q471.3 91.3 468.1 83.8Q464.9 76.3 464.9 66.2L464.9 66.2Q464.9 56.1 468.1 48.6Q471.3 41.0 477.4 36.9Q483.4 32.9 491.6 32.9L491.6 32.9Q498.1 32.9 503.3 35.6Q508.4 38.4 511.0 43.3L511.0 43.3L511.0 13L523.6 13L523.6 98L511.9 98L511.5 88.4Q508.9 93.6 503.6 96.5Q498.3 99.4 491.6 99.4L491.6 99.4ZM494.9 88.4Q502.6 88.4 506.8 82.6Q511.0 76.7 511.0 66.2L511.0 66.2Q511.0 55.5 506.8 49.7Q502.6 43.9 494.9 43.9L494.9 43.9Q487.1 43.9 482.6 49.8Q478.0 55.7 478.0 66.2L478.0 66.2Q478.0 76.3 482.6 82.4Q487.2 88.4 494.9 88.4L494.9 88.4Z%22/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.nav-mid { display: flex; gap: 32px; font-size: 0.875rem; }
-.nav-mid a, .nav-end a.plain { text-decoration: none; opacity: 0.8; }
-.nav-mid a:hover, .nav-end a.plain:hover { opacity: 1; }
-.nav-end { display: flex; align-items: center; gap: 20px; font-size: 0.875rem; }
-.pill { text-decoration: none; background: var(--btn-bg); color: var(--btn-ink); padding: 9px 16px; border-radius: 999px; font-weight: 500; }
-@media (max-width: 760px) { .nav-mid, .nav-end a.plain { display: none; } }
-
-.hero-copy { display: grid; justify-items: center; gap: 22px; padding: 96px 20px 48px; max-width: 920px; }
-h1 {
-  margin: 0; font-weight: 400;
-  font-size: clamp(2.6rem, 5.6vw, 4.9rem);
-  line-height: 1.03; letter-spacing: -0.035em;
-  text-wrap: balance;
-}
-.lede { margin: 0; max-width: 36rem; text-wrap: balance; font-size: clamp(1.05rem, 1.35vw, 1.2rem); line-height: 1.6; color: var(--media-muted); }
-.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; }
-.btn {
-  display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
-  font-size: 1.0625rem; font-weight: 500; line-height: 1; padding: 17px 34px; border-radius: 16px;
-  transition: background-color 160ms ease, transform 160ms ease;
-}
-.btn:active { transform: translateY(1px); }
-.btn-light { background: var(--btn-bg); color: var(--btn-ink); }
-.btn-light:hover { background: var(--btn-hover); }
-.btn-glass { background: var(--btn2-bg); color: var(--btn2-ink); box-shadow: inset 0 0 0 1px var(--btn2-rule); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-.btn-glass:hover { background: var(--btn2-hover); }
-.btn svg { width: 18px; height: 18px; fill: currentColor; }
-
-/* ---------- Closing panel and footer ---------- */
-.closing { height: auto; min-height: 480px; }
-.closing .hero-copy { padding: 88px 20px; }
-.closing h2 { margin: 0; font-weight: 400; font-size: clamp(2.3rem, 4.8vw, 4.25rem); line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
-.footer { max-width: 1160px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 28px clamp(4px, 3vw, 40px) 36px; font-size: 0.875rem; color: var(--muted); }
-.footer .brand { color: var(--fg); }
-.footer .logo { height: 18px; }
-.footer-links { display: flex; flex-wrap: wrap; gap: 8px 28px; }
-.footer-links a { text-decoration: none; }
-.footer-links a:hover { color: var(--fg); }
-
-.label { margin: 0 0 clamp(36px, 5vw, 56px); text-align: center; font-size: 0.875rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint); }
-
-mark {
-  color: inherit;
-  background-image: linear-gradient(var(--hl), var(--hl));
-  background-color: transparent; background-repeat: no-repeat; background-position: 0 0; background-size: 0% 100%;
-  border-radius: 4px; padding: 0.06em 0.12em; margin: 0 -0.12em;
-  -webkit-box-decoration-break: clone; box-decoration-break: clone;
-  transition: background-size 620ms cubic-bezier(.6,.05,.3,1);
-}
-mark.on { background-size: 100% 100%; }
-
-/* ---------- The opening statement of the map section ---------- */
-.statement {
-  margin: 0; max-width: 24em;
-  font-size: clamp(1.75rem, 3.3vw, 3rem); font-weight: 400; line-height: 1.24; letter-spacing: -0.028em;
-  text-wrap: pretty;
-}
-.statement mark { padding-block: 0; border-radius: 6px; }
-.statement .quiet { color: var(--faint); }
-
-/* ---------- The map, the parts, factors and the risk model: light sections between the panels ---------- */
-.sec { padding: clamp(72px, 9vw, 136px) clamp(4px, 3vw, 40px); border-top: 1px solid var(--rule); }
-.sec-inner { max-width: 1160px; margin: 0 auto; }
-.sec .label { text-align: left; margin-bottom: clamp(20px, 2.4vw, 28px); }
-.sec h2 { margin: 0; font-size: clamp(2.2rem, 4.4vw, 3.75rem); font-weight: 400; line-height: 1.04; letter-spacing: -0.04em; text-wrap: balance; }
-.duo { display: grid; gap: 40px 72px; align-items: center; }
-@media (min-width: 960px) { .duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); } }
-.map-duo { margin-top: clamp(48px, 6vw, 80px); }
-.points { display: grid; gap: clamp(36px, 4vw, 52px); }
-.point h3 { margin: 0 0 12px; color: var(--accent); font-size: clamp(1.75rem, 2.7vw, 2.35rem); font-weight: 400; line-height: 1.1; letter-spacing: -0.035em; text-wrap: balance; }
-.point p { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; max-width: 31rem; }
-.sec-copy { display: grid; gap: 18px; }
-.sec-copy p { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; max-width: 31rem; }
-.sec-copy b { color: var(--fg); font-weight: 500; }
-
-.card { border-radius: 18px; background: var(--win); box-shadow: inset 0 0 0 1px var(--win-rule), 0 24px 60px -40px rgba(10, 10, 12, 0.25); overflow: hidden; }
-.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 20px; background: var(--win-bar); border-bottom: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
-.card-head span { white-space: nowrap; }
-.card-head b { font-weight: 500; color: var(--fg); margin-right: 8px; }
-.asof { padding: 3px 10px; border-radius: 999px; background: var(--accent); color: var(--bg); font: 500 12px var(--mono); white-space: nowrap; }
-.tm-top { display: grid; gap: 20px 64px; align-items: end; margin-bottom: clamp(36px, 4.5vw, 56px); }
-@media (min-width: 900px) { .tm-top { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
-.tm-top p { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; max-width: 31rem; }
-.card-foot { padding: 12px 20px; border-top: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
-
-.rec { list-style: none; margin: 0; padding: 4px 20px; }
-.rec li { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 4px 16px; padding: 14px 0; border-bottom: 1px solid var(--win-rule); }
-.rec li:last-child { border-bottom: 0; }
-.rec .k { font: 12px/1.7 var(--mono); color: var(--faint); }
-.rec .v { font-size: 0.9375rem; line-height: 1.45; }
-.rec .v b { font-weight: 500; }
-.rec .src { grid-column: 2; font: 11.5px var(--mono); color: var(--faint); }
-.map-duo .card-head, .rec .k, .rec .src { color: var(--muted); }
-.rec .src a { text-underline-offset: 3px; }
-@media (max-width: 580px) {
-  .rec li { display: block; }
-  .rec .k, .rec .src { display: block; }
-  .rec .src { margin-top: 6px; line-height: 1.55; }
-}
-
-.tabs { display: flex; gap: 4px 36px; overflow-x: auto; margin-top: clamp(36px, 4.5vw, 56px); border-bottom: 1px solid var(--rule); }
-.tabs button { appearance: none; border: 0; background: none; cursor: pointer; padding: 0 0 16px; margin-bottom: -1px; border-bottom: 1px solid transparent; white-space: nowrap; font: 400 clamp(1.15rem, 1.6vw, 1.4rem) var(--sans); letter-spacing: -0.02em; color: var(--faint); transition: color 200ms ease, border-color 200ms ease; }
-.tabs button:hover { color: var(--muted); }
-.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--fg); }
-.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
-.panels { display: grid; margin-top: clamp(36px, 4.5vw, 56px); }
-.panel { grid-area: 1 / 1; visibility: hidden; opacity: 0; transform: translateY(8px); transition: opacity 300ms ease, transform 400ms cubic-bezier(.2,.7,.2,1), visibility 0s 300ms; }
-.panel.on { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
-.panel h3 { margin: 0 0 6px; font-size: clamp(1.75rem, 2.8vw, 2.5rem); font-weight: 400; line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance; }
-.more { justify-self: start; margin-top: 6px; text-decoration: none; font-weight: 500; border-bottom: 1px solid var(--rule); padding-bottom: 2px; transition: border-color 160ms ease; }
-.more:hover { border-bottom-color: var(--fg); }
-@media (max-width: 959px) { .panel { display: none; } .panel.on { display: grid; } }
-
-.doc { margin: 0; padding: 18px 20px 20px; overflow-x: auto; font: 12.5px/1.6 var(--mono); color: var(--muted); }
-.doc b { font-weight: 500; color: var(--fg); }
-.hits { list-style: none; margin: 0; padding: 4px 20px; }
-.hits li { padding: 14px 0; border-bottom: 1px solid var(--win-rule); }
-.hits li:last-child { border-bottom: 0; }
-.hits .src { font: 11.5px var(--mono); color: var(--faint); }
-.hits .src b { font-weight: 500; color: var(--fg); }
-.hits p { margin: 6px 0 0; font-size: 0.9375rem; line-height: 1.5; }
-.hits mark { padding-block: 0; }
-.tbl { overflow-x: auto; }
-.tbl table { width: 100%; border-collapse: collapse; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
-.tbl th, .tbl td { padding: 11px 14px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--win-rule); }
-.tbl th:first-child, .tbl td:first-child { padding-left: 20px; }
-.tbl th { font-weight: 500; color: var(--muted); }
-.tbl .n { text-align: right; }
-.tbl tbody tr:last-child td { border-bottom: 0; }
-.tbl mark { padding: 2px 4px; margin: 0 -4px; border-radius: 3px; background: var(--hl); color: inherit; }
-
-.reading-card .card-foot { font-size: .78rem; color: var(--muted); }
-@media (max-width: 540px) {
-  .reading-card .tbl table { font-size: .74rem; }
-  .reading-card .tbl :is(th, td) { padding-inline: 6px; }
-  .reading-card .tbl :is(th, td):first-child { padding-left: 10px; }
-  .reading-card .tbl :is(th, td):last-child { padding-right: 10px; }
-}
-.split { list-style: none; margin: 0; padding: 6px 20px; }
-.split li { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 4em; gap: 2px 14px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--win-rule); }
-.split li:last-child { border-bottom: 0; }
-.split .k { font-size: 0.9375rem; }
-.split .bar { position: relative; height: 8px; }
-.split .bar::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; border-left: 1px solid var(--win-rule); }
-.split .bar i { position: absolute; top: 0; bottom: 0; right: 50%; width: calc(var(--w) * 50%); border-radius: 4px 0 0 4px; background: var(--down-ink); opacity: 0.75; }
-.split .bar i.up { right: auto; left: 50%; border-radius: 0 4px 4px 0; background: var(--accent); }
-.split .n { text-align: right; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; }
-.split .why { grid-column: 2 / -1; font: 11.5px var(--mono); color: var(--faint); }
-.split li.none .k { color: var(--accent); }
-
-/* ---------- Backtests, on their own below the story ---------- */
-.scale { padding: clamp(72px, 9vw, 136px) clamp(4px, 3vw, 40px) clamp(56px, 7vw, 96px); border-top: 1px solid var(--rule); }
-.scale-inner { max-width: 1160px; margin: 0 auto; }
-.scale .label { text-align: left; margin-bottom: clamp(20px, 2.4vw, 28px); }
-/* ---------- Backtests: the as-of date moves along one bank's filings; anything published later stays out of focus ---------- */
-.pit-head { display: grid; gap: 28px 72px; margin-bottom: clamp(56px, 7vw, 96px); }
-@media (min-width: 960px) { .pit-head { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; } }
-.pit-head .label { grid-column: 1 / -1; margin: 0; text-align: left; }
-.pit-head h2 { margin: 0; font-size: clamp(3rem, 7vw, 6.25rem); font-weight: 400; line-height: 0.96; letter-spacing: -0.05em; }
-.pit-copy { display: grid; gap: 18px; }
-.pit-copy p { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.6; max-width: 31rem; }
-.pit-copy b { color: var(--fg); font-weight: 500; }
-.pit-title { display: grid; gap: clamp(28px, 3.4vw, 44px); justify-items: start; }
-.pit-cta span { font: 400 12px var(--mono); opacity: 0.6; }
-
-.pit { position: relative; padding-top: 112px; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; outline: none; }
-.pit:focus-visible { box-shadow: 0 0 0 2px var(--accent); border-radius: 12px; }
-.pit-subject { position: absolute; top: 0; left: 0; display: flex; gap: 10px; align-items: baseline; font-size: 0.8125rem; color: var(--faint); }
-.pit-subject b { font: 500 13px var(--mono); color: var(--fg); }
-.pit-axis { position: absolute; left: 0; right: 0; top: 86px; border-top: 1px dashed var(--faint); opacity: 0.6; }
-.pit-past { position: absolute; left: 0; top: 85px; height: 2px; width: var(--cut, 0); background: var(--fg); }
-.pit-tick { position: absolute; top: 62px; left: var(--cut, 0); height: 30px; border-left: 1.5px solid var(--accent); }
-.pit-now { position: absolute; top: 86px; left: var(--cut, 0); width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--bg); }
-.pit-pill { position: absolute; top: 36px; left: 0; padding: 3px 10px; border-radius: 999px; background: var(--accent); color: var(--bg); font: 500 12px var(--mono); white-space: nowrap; }
-.pit-later { position: absolute; top: 66px; left: calc(var(--cut, 0) + 14px); font-size: 0.75rem; color: var(--faint); white-space: nowrap; }
-.pit-docs { list-style: none; margin: 0 0 0 56px; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.pit-doc { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding-right: 28px; transition: filter 500ms ease, opacity 500ms ease; }
-.pit-doc::before { content: ""; position: absolute; left: 0; top: -26px; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--fg); }
-.pit-src { font: 12px var(--mono); color: var(--faint); }
-.pit-src b { font-weight: 500; color: var(--fg); }
-.pit-doc p { margin: 12px 0 20px; font-size: 1.0625rem; line-height: 1.5; letter-spacing: -0.01em; }
-.pit-doc mark { padding-block: 0; }
-.pit-val { margin-top: auto; padding: 4px 10px; border-radius: 999px; font: 500 12px var(--mono); transition: box-shadow 300ms ease; }
-.pit-val.up { background: var(--up-bg); color: var(--up-ink); }
-.pit-val.down { background: var(--down-bg); color: var(--down-ink); }
-.pit-val.flat { background: var(--flat-bg); color: var(--flat-ink); }
-.pit-doc.now .pit-val { box-shadow: 0 0 0 2px var(--accent); }
-.pit-doc.later { filter: blur(6px); opacity: 0.45; }
-.pit-doc.later::before { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--faint); }
-@media (max-width: 719px) {
-  .pit { padding: 76px 0 0 32px; cursor: ns-resize; touch-action: pan-x pan-y; }
-  .pit-axis { left: 8px; right: auto; top: 76px; bottom: 0; border-top: 0; border-left: 1px dashed var(--faint); }
-  .pit-past { left: 7.5px; top: 76px; width: 2px; height: calc(var(--cut, 76px) - 76px); }
-  .pit-tick, .pit-later { display: none; }
-  .pit-now { left: 8px; top: var(--cut, 76px); }
-  .pit-pill { top: 30px; left: 32px; }
-  .pit-docs { margin: 0; grid-template-columns: 1fr; gap: 32px; }
-  .pit-doc { padding-right: 0; }
-  .pit-doc::before { left: -24px; top: 9px; }
-  .pit-doc p { margin: 8px 0 14px; }
-}
-
-@media (max-width: 600px) {
-  .hero { border-radius: 18px; height: auto; min-height: 640px; }
-  .veil { background: radial-gradient(90% 50% at 50% 50%, var(--veil-0) 0%, var(--veil-1) 60%, var(--veil-2) 100%); }
-  .btn { padding: 16px 26px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  mark, .btn, .pit-doc, .pit-val, .panel, .tabs button { transition: none; }
-}
-/* Document examples */
-.calls-sheet .short-period { display: none; }
-.calls-sheet .source-note { font-size: .85rem; line-height: 1.6; color: var(--muted); margin: 0; }
-.calls-sheet .chart-title { margin-bottom: 0; }
-.calls-sheet td:last-child { color: var(--accent); }
-.calls-sheet .unknown td:last-child { color: var(--muted); }
-.calls-sheet td, .calls-sheet th { padding-block: 13px; }
-.calls-sheet table tbody tr:last-child > * { font-weight: 400; }
-@media (max-width: 520px) {
-  .calls-sheet td, .calls-sheet th { font-size: .77rem; }
-  .calls-sheet .fiscal { display: none; }
-  .calls-sheet .short-period { display: block; color: var(--muted); margin-top: 4px; }
-}
-
-.growth { margin-top: clamp(32px, 4vw, 60px); }
-.growth .sec-copy p:first-child { color: var(--fg); font-size: clamp(1.36rem, 2vw, 1.7rem); line-height: 1.35; letter-spacing: -.023em; }
-.worksheet { min-width: 0; font-size: .91rem; }
-.ledger-top, .chart-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.ledger-top select { font: inherit; font-weight: 500; border: 1px solid var(--win-rule); background: var(--win); color: var(--fg); padding: 9px; border-radius: 5px; cursor: pointer; }
-.ledger-top select:focus-visible { outline: 2px solid var(--accent); }
-.ledger-top span, .chart-title span { font-size: .8rem; color: var(--muted); }
-.worksheet table { width: 100%; margin: 16px 0 24px; border-collapse: collapse; font-size: .88rem; }
-.worksheet th, .worksheet td { text-align: right; font-weight: 400; padding: 10px 0; border-bottom: 1px solid var(--rule); }
-.worksheet th:first-child { text-align: left; }
-.worksheet thead { color: var(--muted); }
-.worksheet a { text-underline-offset: 3px; text-decoration-color: var(--win-rule); }
-.worksheet a:hover { color: var(--accent); }
-.worksheet td, .growth-bar b { font: 400 .84rem var(--mono); }
-.worksheet tbody tr:last-child > * { font-weight: 600; }
-.chart-title { margin-bottom: 12px; font-weight: 500; }
-.growth-bar { display: grid; grid-template-columns: 6rem 1fr 4rem; align-items: center; height: 30px; }
-.growth-bar b { text-align: right; }
-.growth-bar i { height: 100%; position: relative; }
-.growth-bar i::before { content: ""; position: absolute; inset: 0 auto 0 50%; border-left: 1px solid var(--win-rule); }
-.growth-bar i::after { content: ""; position: absolute; height: 11px; top: 9px; left: var(--start); width: var(--size); background: var(--accent); }
-.growth-bar.loss i::after { background: var(--down-ink); }
-.growth-bar:last-child i::after { background: var(--fg); }
-@media (max-width: 500px) {
-  .growth { padding-inline: 6px; }
-  .worksheet table, .worksheet td { font-size: .76rem; }
-}
-
-</style>
-<link rel="stylesheet" href="risk-map.css">
+<link rel="stylesheet" href="home.css">
+<script defer src="home.js"></script>
 </head>
 <body>
-<header class="hero">
-  <canvas id="wall" aria-hidden="true"></canvas>
-  <div class="veil"></div>
-
-  <nav class="nav">
-    <a class="brand" href="https://github.com/Implied-Capital/Stated" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
-    <div class="nav-mid">
-      <a href="data/">Data</a>
-      <a href="search/">Search</a>
-      <a href="features/">Features</a>
-      <a href="factors/">Factors</a>
-      <a href="risk-model/">Risk model</a>
-    </div>
-    <div class="nav-end">
-      <a class="plain" href="https://github.com/Implied-Capital/Stated">GitHub</a>
-      <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
-    </div>
-  </nav>
-
-  <div class="hero-copy">
-    <h1>Point-in-time features from unstructured data.</h1>
-    <p class="lede">Turn earnings calls, news, research notes and filings into a pandas DataFrame. Trace each value to the text available on that date.</p>
-    <div class="actions">
-      <a class="btn btn-light" href="#calls">See an example</a>
-      <a class="btn btn-glass" href="data/#local">Bring your own data</a>
-    </div>
-  </div>
-</header>
-
-
-<section class="sec" id="calls" aria-labelledby="calls-question">
-  <div class="sec-inner">
-    <p class="label">Earnings calls · Derived feature</p>
-    <h2 id="calls-question">How wide was management’s guidance?</h2>
-    <div class="duo growth">
-      <div class="sec-copy">
-        <p>General Motors gave an adjusted earnings range of <b>$6 to $7</b> per share for FY2023. The $1 spread was <b>15.4%</b> of the $6.50 midpoint.</p>
-        <p>Start with your own transcripts in a DataFrame or CSV. Extract the low and high ends of each range, then divide the spread by the midpoint in Python.</p>
-        <p>Accenture gave a range without saying it was adjusted. That value stays unknown.</p>
-        <a class="more" href="https://github.com/Implied-Capital/Stated/blob/main/docs/examples/transcripts.md">Run the transcript example →</a>
-      </div>
-      <div class="worksheet calls-sheet">
-        <div class="chart-title">Full-year guidance <span>USD per share</span></div>
-        <table aria-label="Historical full-year adjusted earnings per share ranges and relative widths">
-          <thead><tr><th scope="col">Transcript</th><th scope="col" class="fiscal">Period</th><th scope="col">Adjusted EPS</th><th scope="col">Width</th></tr></thead>
-          <tbody>
-            <tr><th scope="row"><a href="https://www.fool.com/earnings/call-transcripts/2023/01/31/general-motors-gm-q4-2022-earnings-call-transcript/">General Motors ↗</a><span class="short-period">FY2023</span></th><td class="fiscal">FY2023</td><td>$6.00–$7.00</td><td>15.4%</td></tr>
-            <tr><th scope="row"><a href="https://www.fool.com/earnings/call-transcripts/2026/11/03/pfizer-pfe-q3-2026-earnings-call-transcript/">Pfizer ↗</a><span class="short-period">FY2026</span></th><td class="fiscal">FY2026</td><td>$2.95–$3.05</td><td>3.3%</td></tr>
-            <tr><th scope="row"><a href="https://www.fool.com/earnings/call-transcripts/2019/08/27/hewlett-packard-enterprise-company-hpe-q3-2019-ear.aspx">HPE ↗</a><span class="short-period">FY2019</span></th><td class="fiscal">FY2019</td><td>$1.72–$1.76</td><td>2.3%</td></tr>
-            <tr><th scope="row"><a href="https://www.fool.com/earnings/call-transcripts/2020/02/28/the-aes-corporation-aes-q4-2019-earnings-call-tran.aspx">AES ↗</a><span class="short-period">FY2020</span></th><td class="fiscal">FY2020</td><td>$1.40–$1.48</td><td>5.6%</td></tr>
-            <tr class="unknown"><th scope="row"><a href="https://www.fool.com/earnings/call-transcripts/2021/09/23/accenture-plc-acn-q4-2021-earnings-call-transcript/">Accenture ↗</a><span class="short-period">FY2022</span></th><td class="fiscal">FY2022</td><td>Unspecified</td><td>—</td></tr>
-          </tbody>
-        </table>
-        <p class="source-note">Each company links to the original transcript. These calls took place at different points in the fiscal year.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="sec" id="example" aria-labelledby="growth-question">
-  <div class="sec-inner">
-    <p class="label">SEC filings · FY2024 revenue growth</p>
-    <h2 id="growth-question">Where did growth come from?</h2>
-    <div class="duo growth">
-      <div class="sec-copy">
-        <p id="explanation" aria-live="polite">Applied Materials grew sales by <b>2.5%</b>. Sales in China contributed <b>+10.8 points</b>, enough to offset a decline elsewhere.</p>
-        <p>Extract sales by destination from two annual filings. Import worldwide sales to check the totals. Divide each region’s change by last year’s worldwide sales.</p>
-        <p>Try the same calculation on five companies. Select a fiscal year to open its 10-K.</p>
-        <a class="more" href="https://github.com/Implied-Capital/Stated/blob/main/docs/examples/README.md#where-did-sales-growth-come-from">Run this example in Python →</a>
-      </div>
-      <div class="worksheet">
-        <div class="ledger-top">
-          <select id="issuer" aria-label="Compare sales for a company"><option>Applied Materials</option><option>KLA</option><option>Amphenol</option><option>FormFactor</option><option>Advanced Energy</option></select>
-          <span id="through"></span>
-        </div>
-        <table aria-label="Revenue in millions of dollars">
-          <thead><tr><th scope="col">USD millions</th><th scope="col"><a id="prior">FY2023 ↗</a></th><th scope="col"><a id="current">FY2024 ↗</a></th></tr></thead>
-          <tbody id="sales-rows"></tbody>
-        </table>
-        <div class="chart-title">Contribution to sales growth <span>percentage points</span></div>
-        <div id="contributions"></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="sec" id="parts" aria-labelledby="parts-label">
-  <div class="sec-inner">
-    <p class="label" id="parts-label">More ways to use Stated · Illustrative examples</p>
-    <h2>Start with the part you need.</h2>
-    <div class="tabs" role="tablist" aria-labelledby="parts-label">
-      <button type="button" role="tab" id="tab-data" aria-controls="panel-data" aria-selected="false" tabindex="-1">Data</button>
-      <button type="button" role="tab" id="tab-search" aria-controls="panel-search" aria-selected="false" tabindex="-1">Search</button>
-      <button type="button" role="tab" id="tab-features" aria-controls="panel-features" aria-selected="true">Features</button>
-      <button type="button" role="tab" id="tab-factors" aria-controls="panel-factors" aria-selected="false" tabindex="-1">Factors</button>
-      <button type="button" role="tab" id="tab-risk" aria-controls="panel-risk" aria-selected="false" tabindex="-1">Risk model</button>
-    </div>
-    <div class="panels">
-      <div class="panel duo" role="tabpanel" id="panel-data" aria-labelledby="tab-data">
-        <div class="sec-copy">
-          <h3>Choose the documents to read.</h3>
-          <p>Import your own text with the date it became available, or start with our SEC filings in Markdown. Each cutoff limits the documents a feature can read.</p>
-          <a class="more" href="data/">See the datasets →</a>
-        </div>
-        <div class="card" role="img" aria-label="Illustrative: the start of an annual report as Markdown, with the time it was accepted and a segment table">
-          <div class="card-head"><span><b>OSTV</b>10-K · accepted 2024-02-22 16:31 ET</span><span>Markdown</span></div>
-<pre class="doc"><b>## Note 14. Segment information</b>
-
-Net sales by reportable segment, in millions:
-
-| Segment          |    2023 |    2022 |
-|------------------|---------|---------|
-| Industrial pumps | 1,339.8 | 1,212.4 |
-| Flow controls    |   716.1 |   688.0 |
-| Field services   |   254.1 |   231.9 |
-| <b>Total</b>            | <b>2,310.0</b> | <b>2,132.3</b> |
-
-One customer accounted for 14% of consolidated
-net sales in 2023 and 12% in 2022.</pre>
-        </div>
-      </div>
-      <div class="panel duo" role="tabpanel" id="panel-search" aria-labelledby="tab-search">
-        <div class="sec-copy">
-          <h3>The passages that answer a question, as of any date.</h3>
-          <p>Search in plain language across filings or within one company. Open a result at its exact location. The hosted service logs search questions.</p>
-          <a class="more" href="search/">Try the open API →</a>
-        </div>
-        <div class="card" role="img" aria-label="Illustrative: a search for customers above ten percent of revenue as of 2024-08-06, returning three passages from three companies' filings">
-          <div class="card-head"><span>customers above ten percent of revenue</span><span class="asof">As of 2024-08-06</span></div>
-          <ol class="hits">
-            <li><span class="src"><b>OSTV</b> · 10-K · Feb 22, 2024</span><p><mark class="on">One customer accounted for 14%</mark> of consolidated net sales in 2023 and 12% in 2022.</p></li>
-            <li><span class="src"><b>PLHM</b> · 10-K · Mar 1, 2024</span><p>Sales to our two largest distributors <mark class="on">represented 23% and 11%</mark> of net sales.</p></li>
-            <li><span class="src"><b>MRDF</b> · 10-Q · May 9, 2024</span><p><mark class="on">No single customer exceeded 10%</mark> of revenue in the period.</p></li>
-          </ol>
-        </div>
-      </div>
-      <div class="panel duo on" role="tabpanel" id="panel-features" aria-labelledby="tab-features">
-        <div class="sec-copy">
-          <h3>What share of sales came from Apple?</h3>
-          <p>Ask the same question at each quarter end using the latest 10-K. Cirrus Logic filed in May, so its reading changed in June. Skyworks filed in November, so its reading changed in December.</p>
-          <a class="more" href="https://github.com/Implied-Capital/Stated#extract-your-own-feature">Define this feature in Python →</a>
-        </div>
-        <div class="card reading-card">
-          <div class="card-head"><span><b>Apple’s share of sales</b></span><span>Annual filings</span></div>
-          <div class="tbl"><table>
-            <thead><tr><th>As of</th><th class="n">Cirrus Logic</th><th class="n">Skyworks</th></tr></thead>
-            <tbody>
-              <tr><td>2025-03-31</td><td class="n">87%</td><td class="n">69%</td></tr>
-              <tr><td>2025-06-30</td><td class="n"><mark class="on">89%</mark></td><td class="n">69%</td></tr>
-              <tr><td>2025-09-30</td><td class="n">89%</td><td class="n">69%</td></tr>
-              <tr><td>2025-12-31</td><td class="n">89%</td><td class="n"><mark class="on">67%</mark></td></tr>
-            </tbody>
-          </table></div>
-          <div class="card-foot">Includes direct and indirect sales to Apple</div>
-        </div>
-      </div>
-      <div class="panel duo" role="tabpanel" id="panel-factors" aria-labelledby="tab-factors">
-        <div class="sec-copy">
-          <h3>Does a shared exposure explain a move?</h3>
-          <p>Use the share of sales in China as the exposure. We reverse each stock’s simulated return on day two. The average factor return is zero, yet exposure explains 89.1% of the variation across stocks on each day.</p>
-          <a class="more" href="factors/">How factors work →</a>
-        </div>
-        <div class="card reading-card">
-          <div class="card-head"><span><b>China sales exposure</b></span><span>Simulated returns</span></div>
-          <div class="tbl"><table>
-            <thead><tr><th>Session</th><th class="n">Factor return</th><th class="n"><abbr title="Share of variance explained">R²</abbr></th></tr></thead>
-            <tbody>
-              <tr><td>May 13, 2025</td><td class="n">−0.80%</td><td class="n">89.1%</td></tr>
-              <tr><td>May 14, 2025</td><td class="n">+0.80%</td><td class="n">89.1%</td></tr>
-            </tbody>
-          </table></div>
-          <div class="card-foot">Five companies · per standard deviation of exposure</div>
-        </div>
-      </div>
-      <div class="panel duo" role="tabpanel" id="panel-risk" aria-labelledby="tab-risk">
-        <div class="sec-copy">
-          <h3>Risk model</h3>
-          <p>Forecast how much stocks may move and which ones may move together. The example breaks down one day’s return using invented numbers.</p>
-          <a class="more" href="risk-model/">How the model works →</a>
-        </div>
-        <div class="card" role="img" aria-label="Illustrative: one stock's return on one day, minus 4.2 percent, split into market, industry, style, peers, own and statistical pieces that add up to the return">
-      <div class="card-head"><span><b>OSTV</b>2024-08-06 · return −4.2%</span><span>Illustrative</span></div>
-      <ul class="split">
-        <li><span class="k">Market</span><span class="bar"><i style="--w:.3"></i></span><span class="n">−0.6</span></li>
-        <li><span class="k">Industry</span><span class="bar"><i style="--w:.45"></i></span><span class="n">−0.9</span><span class="why">Industrial machinery</span></li>
-        <li><span class="k">Style</span><span class="bar"><i class="up" style="--w:.1"></i></span><span class="n">+0.2</span></li>
-        <li><span class="k">Peers</span><span class="bar"><i style="--w:.7"></i></span><span class="n">−1.4</span><span class="why">Halden Energy, 14% of revenue, cut its capital budget</span></li>
-        <li><span class="k">Own</span><span class="bar"><i style="--w:.65"></i></span><span class="n">−1.3</span><span class="why">Results day: forecast variance 6× a normal day</span></li>
-        <li class="none"><span class="k">Statistical</span><span class="bar"><i style="--w:.1"></i></span><span class="n">−0.2</span><span class="why">Not explained by anything above</span></li>
-      </ul>
-      <div class="card-foot">Six pieces, each with the variance forecast the evening before. They add up to the return.</div>
-    </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="sec" id="map" aria-labelledby="map-label">
-  <div class="sec-inner">
-    <p class="label" id="map-label">Follow the evidence</p>
-    <p class="statement">A filing can tell you <mark>who a company sells to</mark>, <mark>what it depends on</mark> and <mark>what just changed</mark>. <span class="quiet">Stated turns those descriptions into values and relationships you can inspect as of a date.</span></p>
-    <div class="duo map-duo">
-      <div class="points">
-        <div class="point"><h3>Explore the Skyworks example</h3><p>Open the offline demo with <code>stated demo</code>. Follow a customer or a pending deal back to its filing.</p></div>
-        <div class="point"><h3>Read at a cutoff</h3><p>The demo shows selected disclosures. Compare July 9, 2026 with October 27, 2025, before the deal was announced.</p></div>
-        <div class="point"><h3>Check the estimates</h3><p>The stored risk model assigned 75% of sales to wireless chips and 25% to analog and power chips. The <a href="features/#business-mix">published feature</a> assigned 100% to wireless. The 10-K describes the products without giving either split.</p></div>
-      </div>
-      <div class="card" role="group" aria-label="Skyworks Solutions disclosures visible by July 9, 2026">
-      <div class="card-head"><span><b>SWKS</b>Skyworks Solutions</span><span class="asof">As of 2026-07-09</span></div>
-      <ul class="rec">
-        <li><span class="k">Sells</span>
-          <div class="v">Analog and mixed-signal semiconductors</div>
-          <span class="src"><a href="https://www.sec.gov/Archives/edgar/data/4127/000000412725000085/swks-20251003.htm">10-K · Nov 7, 2025 · Item 1</a></span></li>
-        <li><span class="k">Customer</span><span class="v"><b>Apple</b>, 67% of FY2025 net revenue including indirect sales</span><span class="src"><a href="https://www.sec.gov/Archives/edgar/data/4127/000000412725000085/swks-20251003.htm">10-K · Nov 7, 2025</a> · “in the aggregate accounted for 67%”</span></li>
-        <li><span class="k">Deal</span><span class="v">Proposed acquisition of <b>Qorvo</b> for $32.50 in cash and 0.960 Skyworks shares per eligible Qorvo share, subject to exceptions and withholding</span><span class="src">8-K · <a href="https://www.sec.gov/Archives/edgar/data/4127/000110465925102806/tm2529220d2_8k.htm">Terms, Oct 28, 2025</a> · <a href="https://www.sec.gov/Archives/edgar/data/4127/000110465926073096/tm2613769d1_8k.htm">Still proposed, Jun 12, 2026</a></span></li>
-      </ul>
-    </div>
-    </div>
-  </div>
-</section>
-
-<section class="sec" id="dates" aria-labelledby="dates-label">
-  <div class="sec-inner">
-    <p class="label" id="dates-label">Risk model · 31 snapshots from a stored run</p>
-    <div class="tm-top">
-      <h2>Which stocks move together, and why?</h2>
-      <p>Companies sit close to the stocks they are forecast to move with. Line color shows the reason for each link. Press play, or click a company.</p>
-    </div>
-  </div>
-  <div class="rm" data-src="risk-map/" data-rows="9" data-lazy></div>
-</section>
-
-<section class="scale" aria-labelledby="pit-label">
-  <div class="scale-inner">
-    <div class="pit-head">
-      <p class="label" id="pit-label">Built for backtests</p>
-      <div class="pit-title">
-        <h2>Describe, don't predict.</h2>
-        <a class="btn btn-light pit-cta" href="task-design-lookahead-bias.pdf"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 0h5.5L14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2zm5 1.5V5h3.5L9 1.5zM5 8.25a.75.75 0 0 0 0 1.5h6a.75.75 0 0 0 0-1.5H5zm0 3a.75.75 0 0 0 0 1.5h4a.75.75 0 0 0 0-1.5H5z"></path></svg>Read the paper <span>PDF</span></a>
-      </div>
-      <div class="pit-copy">
-        <p><b>LLMs know how history turned out.</b> Ask one to predict a bank's prospects in March 2023 and it may simply remember what happened next. That lookahead bias looks like alpha in a backtest and disappears in live trading.</p>
-        <p><b>We ask agents to describe what the documents say.</b> Feature runs restrict evidence to the cutoff and turn off web access. A model may still remember later events, and a definition written in hindsight can favor a historical pattern. Inspect the sources, check availability times and test on later data.</p>
-      </div>
-    </div>
-    <div class="pit" id="pit" tabindex="0" role="slider" aria-label="As-of date for Halcyon Bancorp's guidance stance">
-      <span class="pit-subject"><b>HLCN</b>Halcyon Bancorp · Illustrative</span>
-      <span class="pit-axis" aria-hidden="true"></span><span class="pit-past" aria-hidden="true"></span>
-      <span class="pit-tick" aria-hidden="true"></span><span class="pit-now" aria-hidden="true"></span>
-      <span class="pit-pill" aria-hidden="true">As of <span id="pit-date">2023-05-20</span></span>
-      <span class="pit-later" aria-hidden="true">Not yet public</span>
-      <ol class="pit-docs">
-        <li class="pit-doc" data-date="2023-01-26"><span class="pit-src"><b>Jan 26</b> · Q4 call</span><p>We are <mark class="on">reaffirming our full-year guidance</mark> for loan growth and net interest income.</p><span class="pit-val flat">Maintained</span></li>
-        <li class="pit-doc" data-date="2023-03-14"><span class="pit-src"><b>Mar 14</b> · 8-K</span><p>Deposit outflows since March 10 will bring net interest income <mark class="on">below our prior outlook</mark>.</p><span class="pit-val down">Lowered</span></li>
-        <li class="pit-doc" data-date="2023-04-27"><span class="pit-src"><b>Apr 27</b> · Q1 call</span><p>Given the uncertainty, <mark class="on">we are withdrawing our outlook</mark> for the remainder of the year.</p><span class="pit-val down">Withdrawn</span></li>
-        <li class="pit-doc" data-date="2023-06-14"><span class="pit-src"><b>Jun 14</b> · Investor day</span><p><mark class="on">We now expect net interest income to decline</mark> 8 to 10% for the full year.</p><span class="pit-val up">Reinstated</span></li>
-        <li class="pit-doc" data-date="2023-07-27"><span class="pit-src"><b>Jul 27</b> · Q2 call</span><p>We are <mark class="on">raising the low end of our range</mark> for net interest income.</p><span class="pit-val up">Raised</span></li>
-      </ol>
-    </div>
-  </div>
-</section>
-
-<section class="hero closing" aria-labelledby="closing-title">
-  <canvas id="wall2" aria-hidden="true"></canvas>
-  <div class="veil"></div>
-  <div class="hero-copy">
-    <h2 id="closing-title">Start with a question about your data.</h2>
-    <p class="lede">Try the examples offline, then read your own documents with Claude Code.</p>
-    <div class="actions">
-      <a class="btn btn-light" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
-      <a class="btn btn-glass" href="https://github.com/Implied-Capital/Stated">View on GitHub</a>
-    </div>
-  </div>
-</section>
-
-<footer class="footer">
-  <a class="brand" href="https://github.com/Implied-Capital/Stated" aria-label="Stated"><span class="logo" role="img" aria-label="Stated"></span></a>
-  <nav class="footer-links" aria-label="Footer">
-    <a href="data/">Data</a>
-    <a href="search/">Search</a>
-    <a href="features/">Features</a>
-    <a href="factors/">Factors</a>
-    <a href="risk-model/">Risk model</a>
+<header>
+  <a href="./"><img width="106" height="24" src="logo.svg" alt="Stated"></a>
+  <nav aria-label="Main">
+    <a href="https://github.com/Implied-Capital/Stated/tree/main/docs/examples">Examples</a>
     <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md">Docs</a>
-    <a href="task-design-lookahead-bias.pdf">Paper</a>
-    <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
+    <a href="https://github.com/Implied-Capital/Stated">GitHub <span aria-hidden="true">↗</span></a>
   </nav>
-  <span>Open source · MIT License</span>
+</header>
+<main>
+  <section class="intro">
+    <div>
+      <h1>Point-in-time features<br> from unstructured data.</h1>
+      <p>Ask one question across companies and dates. Get a pandas DataFrame with each value linked to the earnings call, filing or research note available at the time.</p>
+      <div class="actions">
+        <a class="button" href="#start">Get started <span aria-hidden="true">↓</span></a>
+        <a href="data/#local">Bring your own data <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+    <canvas width="1120" height="740" aria-hidden="true"></canvas>
+  </section>
+
+  <section id="calls" aria-labelledby="question">
+    <div class="heading">
+      <div>
+        <p class="eyebrow">Example &nbsp;/&nbsp; Earnings calls</p>
+        <h2 id="question">How did orders change year over year?</h2>
+      </div>
+      <div class="views" aria-label="Example view" role="group">
+        <button aria-pressed="true" aria-controls="result">DataFrame</button>
+        <button aria-pressed="false" aria-controls="python">Python</button>
+      </div>
+    </div>
+    <div id="result">
+      <div class="inspect">
+        <fieldset>
+          <legend>Select a month-end to inspect the evidence</legend>
+          <div class="columns" aria-hidden="true"><span>date</span><span>subject</span><span>order_growth</span></div>
+          <label><input type="radio" name="cutoff" value="0"><time>2025-01-31</time><span>north</span><b>—</b></label>
+          <label><input type="radio" name="cutoff" value="1"><time>2025-02-28</time><span>north</span><b>+8%</b></label>
+          <label><input type="radio" name="cutoff" value="1" checked><time>2025-03-31</time><span>north</span><b>+8%</b></label>
+          <label><input type="radio" name="cutoff" value="1"><time>2025-04-30</time><span>north</span><b>+8%</b></label>
+          <label><input type="radio" name="cutoff" value="2"><time>2025-05-31</time><span>north</span><b>−3%</b></label>
+          <label><input type="radio" name="cutoff" value="2"><time>2025-06-30</time><span>north</span><b>−3%</b></label>
+        </fieldset>
+        <div class="source" aria-live="polite" aria-atomic="true">
+          <div class="meta">
+            <svg aria-hidden="true" width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 1h8l4 4v12H2zM10 1v4h4M5 9h6M5 12h4"/></svg>
+            <span id="document">North · FY2024 Q4</span>
+            <span id="published">Feb 12, 2025</span>
+          </div>
+          <blockquote hidden>No call was available by this date.</blockquote>
+          <blockquote>CFO: <mark>Orders rose 8% year over year.</mark> We expect FY2025 adjusted EPS of $4.00 to $4.40.</blockquote>
+          <blockquote hidden>CFO: <mark>Orders fell 3% year over year.</mark> Our updated FY2025 adjusted EPS range is $4.10 to $4.30.</blockquote>
+          <p id="reason">On March 31, the latest call was February 12. The next call wasn’t available until May 7.</p>
+        </div>
+      </div>
+      <p class="note">Select a row to inspect the evidence. The two sample calls are fictional.</p>
+    </div>
+    <div id="python" hidden>
+      <div class="guide">
+        <h3>Load two earnings calls.</h3>
+        <p>Each document has a subject, the time it became available and its text. Replace <code>transcripts()</code> with <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md#bring-your-own-documents">your own DataFrame or CSV path</a>.</p>
+        <h3>Ask once per month.</h3>
+        <p>Stated uses the latest call available at each month-end. It reads each call once and reuses the value until a new call arrives.</p>
+        <p>Live extraction sends selected passages to Claude Code using your account. Check your data permissions first. Charges may apply.</p>
+        <a href="#start">Install Stated ↓</a>
+      </div>
+      <div>
+        <div class="toolbar">orders.py <button data-copy="script">Copy</button></div>
+      <pre id="script"><code><strong>from</strong> stated <strong>import</strong> Documents, Feature
+<strong>from</strong> stated.examples <strong>import</strong> transcripts
+
+calls = Documents(
+    "earnings call", db="orders.sqlite"
+)
+calls.add(transcripts())
+
+orders = Feature(
+    "order_growth",
+    "How did orders change year over year? "
+    "Return 8 for up 8%, or null if missing.",
+    float, units="percent", documents=calls,
+)
+
+df = orders.run(
+    subjects=["north"], frequency="monthly",
+    start="2025-01-01", end="2025-06-30",
+)
+cols = ["date", "subject", "order_growth"]
+print(df[cols])</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="start" aria-labelledby="setup">
+    <div class="guide">
+      <p class="eyebrow">Python &nbsp;/&nbsp; Open source</p>
+      <h2 id="setup">Get started.</h2>
+      <p>These commands install Stated and search the two calls offline. To extract order growth, sign in to Claude Code and run the <a id="show-python" href="#calls">Python example ↑</a>.</p>
+    </div>
+    <div class="code">
+      <div class="toolbar">Terminal <button data-copy="shell">Copy</button></div>
+      <pre id="shell"><code>python -m pip install "stated[features] @ git+https://github.com/Implied-Capital/Stated.git"
+stated examples transcripts</code></pre>
+      <p class="note"><a href="https://github.com/Implied-Capital/Stated#install">Requirements ↗</a> &nbsp; Python 3.12+ · SQLite 3.51.3+ with FTS5</p>
+    </div>
+  </section>
+</main>
+<footer id="parts">
+  <a href="./"><img width="85" height="20" src="logo.svg" alt="Stated"></a>
+  <nav aria-label="Resources">
+    <a href="data/">Data</a><a href="search/">Search</a><a href="features/">Features</a><a href="factors/">Factors</a><a href="risk-model/">Risk model</a>
+    <a href="task-design-lookahead-bias.pdf">Lookahead paper ↗</a>
+  </nav>
 </footer>
-
-<script>
-(function () {
-  var root = document.documentElement;
-  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-
-  /* ---------- Hero: a slow wall of disclosure text, phrases lighting up as they are read ---------- */
-  function wall(cv, navGap, ryScale) {
-    var PHRASES = [
-      "we are withdrawing our full-year outlook", "pricing remained disciplined across the portfolio", "we expect capital expenditures to moderate",
-      "beginning this quarter we will no longer report", "demand softened in the second half", "inventory levels have normalized",
-      "the board authorized an additional repurchase", "we amended our revolving credit agreement", "subject to customary regulatory approvals",
-      "our largest customer accounted for a growing share", "we are reaffirming our guidance", "margins were pressured by input costs",
-      "we deferred construction until conditions improve", "management believes liquidity is sufficient", "we exited two unprofitable markets",
-      "bookings accelerated through the quarter", "we recorded an impairment charge", "the transaction is expected to close",
-      "we raised list prices effective July 1", "headcount was reduced by approximately", "we see early signs of stabilization",
-      "contract renewals came in at flat pricing", "we no longer expect to meet", "the review of strategic alternatives continues",
-      "shares fell after the company cut its forecast", "people familiar with the matter said", "the regulator opened an inquiry into",
-      "we downgrade to neutral on slowing bookings", "channel checks point to elevated inventory", "suppliers report longer lead times",
-      "the agency approved the merger with conditions", "the court denied the motion to dismiss", "we raise our price target on firmer pricing"
-    ];
-    var ctx = cv.getContext("2d");
-    var W = 0, H = 0, rows = [], lit = [], running = false, last = 0;
-    var LINE = 28, GAP = 34, FONT = '14px "Geist", system-ui, sans-serif';
-    var tone = {}, protectedAreas = [];
-    function readTone() {
-      var cs = getComputedStyle(root);
-      tone = { ink: cs.getPropertyValue("--wall-ink").trim(), hl: cs.getPropertyValue("--wall-hl").trim(),
-               base: parseFloat(cs.getPropertyValue("--wall-base")), lit: parseFloat(cs.getPropertyValue("--wall-lit")),
-               hlA: parseFloat(cs.getPropertyValue("--wall-hl-a")) };
-    }
-    readTone();
-    var tq = window.matchMedia("(prefers-color-scheme: dark)");
-    if (tq.addEventListener) tq.addEventListener("change", function () { readTone(); draw(performance.now(), 0); });
-    function pick() { return PHRASES[Math.floor(Math.random() * PHRASES.length)]; }
-    function seg() { var t = pick(); return { t: t, w: ctx.measureText(t).width, h: 0 }; }
-    function build() {
-      var dpr = window.devicePixelRatio || 1;
-      W = cv.clientWidth; H = cv.clientHeight;
-      var canvas = cv.getBoundingClientRect();
-      protectedAreas = Array.from(cv.parentElement.querySelectorAll(".hero-copy > *"), function (el) {
-        var rect = el.getBoundingClientRect();
-        return { left: rect.left - canvas.left, right: rect.right - canvas.left,
-                 top: rect.top - canvas.top, bottom: rect.bottom - canvas.top };
-      });
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.font = FONT; ctx.textBaseline = "middle";
-      rows = []; lit = [];
-      for (var y = LINE / 2 + 4; y < H + LINE; y += LINE) {
-        var r = { y: y, x: -Math.random() * 400, v: 4 + Math.random() * 6, segs: [] }, total = 0;
-        while (total < W + 800) { var s = seg(); r.segs.push(s); total += s.w + GAP; }
-        rows.push(r);
-      }
-    }
-    function clear(x, w, y) { // where the veil has thinned out, and not under the nav
-      if (y < navGap) return false;
-      // Include the distance a highlighted phrase can drift before fading.
-      if (protectedAreas.some(function (box) {
-        return x + w > box.left - 16 && x < box.right + 60 && y > box.top - 22 && y < box.bottom + 22;
-      })) return false;
-      var narrow = W < 600, rx = (narrow ? 0.9 : 0.4) * W, ry = (narrow ? 0.5 : 0.42) * H * ryScale;
-      var dx = (x + w / 2 - W / 2) / rx, dy = (y - H * (narrow ? 0.5 : 0.54)) / ry;
-      return dx * dx + dy * dy > 0.7;
-    }
-    function light(now) { // pick any readable phrase on a random row, clear of the nav, the headline and the bottom edge
-      var r = rows[Math.floor(Math.random() * rows.length)], x = r.x, options = [];
-      if (r.y > H - 24) return false;
-      lit = lit.filter(function (phrase) { return phrase.h; });
-      for (var i = 0; i < r.segs.length; i++) {
-        var s = r.segs[i];
-        if (x > W * 0.04 && x + s.w < W * 0.96 && !s.h && clear(x, s.w, r.y) &&
-            !lit.some(function (phrase) { return phrase.t === s.t; })) options.push(s);
-        x += s.w + GAP;
-      }
-      if (!options.length) return false;
-      var pickd = options[Math.floor(Math.random() * options.length)];
-      pickd.h = now; lit.push(pickd);
-      return true;
-    }
-    function draw(now, dt) {
-      ctx.clearRect(0, 0, W, H);
-      ctx.font = FONT;
-      for (var j = 0; j < rows.length; j++) {
-        var r = rows[j];
-        r.x -= r.v * dt;
-        while (r.x + r.segs[0].w + GAP < 0) { var s0 = r.segs.shift(); r.x += s0.w + GAP; s0.h = 0; var n = seg(); r.segs.push(n); }
-        var x = r.x;
-        for (var i = 0; i < r.segs.length && x < W; i++) {
-          var s = r.segs[i], a = 0, sweep = 0;
-          if (s.h) {
-            var t = (now - s.h) / 1000;            // 0.9s sweep, 2.2s hold, 1.2s fade
-            sweep = Math.min(1, t / 0.9);
-            a = t < 3.1 ? 1 : Math.max(0, 1 - (t - 3.1) / 1.2);
-            if (a === 0) s.h = 0;
-          }
-          if (a > 0) {
-            ctx.globalAlpha = tone.hlA * a;
-            ctx.fillStyle = tone.hl;
-            ctx.beginPath();
-            if (ctx.roundRect) ctx.roundRect(x - 6, r.y - 12, (s.w + 12) * sweep, 24, 6); else ctx.rect(x - 6, r.y - 12, (s.w + 12) * sweep, 24);
-            ctx.fill();
-          }
-          ctx.globalAlpha = tone.base + tone.lit * a * sweep;
-          ctx.fillStyle = tone.ink;
-          ctx.fillText(s.t, x, r.y);
-          x += s.w + GAP;
-        }
-      }
-      ctx.globalAlpha = 1;
-    }
-    function frame(now) {
-      if (!running) return;
-      var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
-      if (Math.random() < dt * 1.6) light(now);
-      draw(now, dt);
-      requestAnimationFrame(frame);
-    }
-    function seed(t, n) { for (var tries = 0; n > 0 && tries < 80; tries++) if (light(t)) n--; } // the first frame shows phrases being read
-    function start() {
-      build();
-      if (reduce) {
-        var now = performance.now();
-        seed(now - 1000, 6);
-        draw(now, 0);
-        return;
-      }
-      seed(performance.now() - 1500, 5);
-      draw(performance.now(), 0); // first frame paints without waiting on animation frames
-      var io = new IntersectionObserver(function (es) {
-        var vis = es[0].isIntersecting;
-        if (vis && !running) { running = true; last = 0; requestAnimationFrame(frame); }
-        if (!vis) running = false;
-      });
-      io.observe(cv);
-    }
-    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(start);
-    var rt;
-    window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { build(); if (reduce) draw(performance.now(), 0); }, 150); });
-  }
-  wall(document.getElementById("wall"), 104, 1);
-  wall(document.getElementById("wall2"), 0, 1.5);   // the closing panel is shorter, so its headline fills more of it
-
-
-  /* Thesis highlights: read in turn when the statement scrolls into view */
-  var thesisMarks = Array.prototype.slice.call(document.querySelectorAll(".statement mark"));
-  if (reduce || !("IntersectionObserver" in window)) thesisMarks.forEach(function (m) { m.classList.add("on"); });
-  else {
-    var tio = new IntersectionObserver(function (es) {
-      es.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        tio.unobserve(e.target);
-        e.target.querySelectorAll("mark").forEach(function (m, k) { setTimeout(function () { m.classList.add("on"); }, 250 + k * 420); });
-      });
-    }, { threshold: 0.5 });
-    document.querySelectorAll(".statement").forEach(function (el) { tio.observe(el); });
-  }
-
-  // The two filing years use the same printed units within each issuer.
-  (function geography() {
-    var reports = {
-      "Applied Materials": {"prior": {"total": 26517.0, "china": 7247.0, "url": "https://www.sec.gov/Archives/edgar/data/6951/000000695123000041/amat-20231029.htm"}, "current": {"total": 27176.0, "china": 10117.0, "url": "https://www.sec.gov/Archives/edgar/data/6951/000000695124000044/amat-20241027.htm"}, "date": "2024-12-31", "summary": "Applied Materials grew sales by <b>2.5%</b>. China contributed <b>+10.8 points</b>, enough to offset a decline elsewhere."},
-      "KLA": {"prior": {"total": 10496.056, "china": 2867.443, "url": "https://www.sec.gov/Archives/edgar/data/319201/000031920123000031/klac-20230630.htm"}, "current": {"total": 9812.247, "china": 4196.727, "url": "https://www.sec.gov/Archives/edgar/data/319201/000031920124000021/klac-20240630.htm"}, "date": "2024-09-30", "summary": "KLA’s sales fell <b>6.5%</b>. A gain of <b>12.7 points</b> from China offset only part of the drop elsewhere."},
-      "Amphenol": {"prior": {"total": 12554.7, "china": 2884.0, "url": "https://www.sec.gov/Archives/edgar/data/820313/000155837024000866/aph-20231231x10k.htm"}, "current": {"total": 15222.7, "china": 3399.9, "url": "https://www.sec.gov/Archives/edgar/data/820313/000155837025000714/aph-20241231x10k.htm"}, "date": "2025-03-31", "summary": "Amphenol’s sales rose <b>21.3%</b>. China contributed <b>+4.1 points</b>. Most of the increase came from other markets."},
-      "FormFactor": {"prior": {"total": 663.102, "china": 91.736, "url": "https://www.sec.gov/Archives/edgar/data/1039399/000103939924000007/form-20231230.htm"}, "current": {"total": 763.599, "china": 102.982, "url": "https://www.sec.gov/Archives/edgar/data/1039399/000103939925000023/form-20241228.htm"}, "date": "2025-03-31", "summary": "FormFactor grew sales by <b>15.2%</b>. China contributed <b>+1.7 points</b> even as its share of sales fell."},
-      "Advanced Energy": {"prior": {"total": 1655.81, "china": 165.94, "url": "https://www.sec.gov/Archives/edgar/data/927003/000092700324000003/aeis-20231231x10k.htm"}, "current": {"total": 1482.042, "china": 109.883, "url": "https://www.sec.gov/Archives/edgar/data/927003/000155837025001038/aeis-20241231x10k.htm"}, "date": "2025-03-31", "summary": "Advanced Energy’s sales fell <b>10.5%</b>. China accounted for <b>3.4 points</b> of that decline."}
-    };
-    var select = document.getElementById("issuer");
-    var format = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
-    function signed(points) {
-      return (points < 0 ? "−" : "+") + Math.abs(points).toFixed(1);
-    }
-    function render() {
-      var row = reports[select.value], a = row.prior, b = row.current;
-      document.getElementById("through").textContent = "As of " + row.date;
-      document.getElementById("prior").href = a.url;
-      document.getElementById("current").href = b.url;
-      var values = [["China", a.china, b.china], ["Elsewhere", a.total - a.china, b.total - b.china], ["Worldwide", a.total, b.total]];
-      var contributions = values.map(function (v) { return 100 * (v[2] - v[1]) / a.total; });
-      document.getElementById("sales-rows").innerHTML = values.map(function (v) {
-        return '<tr><th scope="row">' + v[0] + '</th><td>' + format.format(v[1]) + '</td><td>' + format.format(v[2]) + '</td></tr>';
-      }).join("");
-      // Fixed ±25 point scale across the five issuers for a consistent comparison.
-      document.getElementById("contributions").innerHTML = contributions.map(function (points, index) {
-        var bar = "--start:" + (50 + 2 * Math.min(points, 0)) + "%;--size:" + 2 * Math.abs(points) + "%";
-        return '<div class="growth-bar' + (points < 0 ? ' loss' : '') + '">' + values[index][0] +
-          '<i aria-hidden="true" style="' + bar + '"></i><b>' + signed(points) + '</b></div>';
-      }).join("");
-      document.getElementById("explanation").innerHTML = row.summary;
-    }
-    select.addEventListener("change", render);
-    render();
-  })();
-
-  /* The parts: one panel, a tab for each part; arrow keys move between tabs */
-  (function parts() {
-    var tabs = [].slice.call(document.querySelectorAll('.tabs [role="tab"]'));
-    function pick(t, focus) {
-      tabs.forEach(function (x) {
-        var on = x === t;
-        x.setAttribute("aria-selected", on ? "true" : "false"); x.tabIndex = on ? 0 : -1;
-        document.getElementById(x.getAttribute("aria-controls")).classList.toggle("on", on);
-      });
-      if (focus) t.focus();
-    }
-    tabs.forEach(function (t, k) {
-      t.addEventListener("click", function () { pick(t); });
-      t.addEventListener("keydown", function (e) {
-        var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-        if (d) { e.preventDefault(); pick(tabs[(k + d + tabs.length) % tabs.length], true); }
-      });
-    });
-  })();
-
-  /* Backtests: the as-of date moves along the filings; a document comes into focus only once it is public */
-  (function pointInTime() {
-    var pit = document.getElementById("pit"), out = document.getElementById("pit-date");
-    var pill = pit.querySelector(".pit-pill"), later = pit.querySelector(".pit-later");
-    var docs = Array.prototype.slice.call(pit.querySelectorAll(".pit-doc"));
-    var DAY = 864e5, START = Date.UTC(2023, 0, 2), END = Date.UTC(2023, 7, 31);
-    var dates = docs.map(function (d) { return Date.parse(d.dataset.date); });
-    var vert = window.matchMedia("(max-width: 719px)");
-    var t = Date.UTC(2023, 4, 20), stops = [];   // resting state: the outlook withdrawn, not yet reinstated
-    function measure() {   // [date, position along the axis]: each document's dot sits where it becomes public
-      var v = vert.matches;
-      stops = [[START, v ? 76 : 0]];
-      docs.forEach(function (d, i) { stops.push([dates[i], v ? d.offsetTop + 9 : d.offsetLeft]); });
-      stops.push([END, v ? pit.clientHeight : pit.clientWidth]);
-    }
-    function lerp(a, b, k) { return a + (b - a) * k; }
-    function posOf(time) {
-      for (var i = 1; i < stops.length; i++) if (time <= stops[i][0]) return lerp(stops[i - 1][1], stops[i][1], (time - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]));
-      return stops[stops.length - 1][1];
-    }
-    function timeOf(pos) {
-      for (var i = 1; i < stops.length; i++) if (pos <= stops[i][1]) return lerp(stops[i - 1][0], stops[i][0], Math.max(0, (pos - stops[i - 1][1]) / (stops[i][1] - stops[i - 1][1])));
-      return END;
-    }
-    function render() {
-      var x = posOf(t), seen = -1, day = new Date(t).toISOString().slice(0, 10);
-      docs.forEach(function (d, i) { var pub = dates[i] <= t; if (pub) seen = i; d.classList.toggle("later", !pub); d.classList.remove("now"); });
-      if (seen >= 0) docs[seen].classList.add("now");
-      pit.style.setProperty("--cut", x + "px");
-      out.textContent = day;
-      if (vert.matches) { pill.style.left = ""; }
-      else { var w = pill.offsetWidth; pill.style.left = Math.min(Math.max(x - w / 2, 0), pit.clientWidth - w) + "px"; }
-      later.style.visibility = t < END && pit.clientWidth - x > 130 ? "visible" : "hidden";
-      pit.setAttribute("aria-valuemin", 0); pit.setAttribute("aria-valuemax", Math.round((END - START) / DAY));
-      pit.setAttribute("aria-valuenow", Math.round((t - START) / DAY));
-      pit.setAttribute("aria-valuetext", "As of " + day + ": " + (seen >= 0 ? docs[seen].querySelector(".pit-val").textContent : "no reading yet"));
-    }
-    function set(time) { t = Math.max(START, Math.min(END, time)); render(); }
-    measure(); render();
-    var touched = false, raf = null, last = 0, held = 0;
-    function stop() { if (raf) { cancelAnimationFrame(raf); raf = null; } }
-    function fromPointer(e) { var r = pit.getBoundingClientRect(); set(timeOf(vert.matches ? e.clientY - r.top : e.clientX - r.left)); }
-    pit.addEventListener("pointerdown", function (e) { touched = true; stop(); pit.setPointerCapture(e.pointerId); fromPointer(e); });
-    pit.addEventListener("pointermove", function (e) { if (pit.hasPointerCapture && pit.hasPointerCapture(e.pointerId)) fromPointer(e); });
-    pit.addEventListener("keydown", function (e) {
-      var step = { ArrowRight: 7, ArrowUp: 7, ArrowLeft: -7, ArrowDown: -7 }[e.key];
-      if (e.key === "Home") set(START); else if (e.key === "End") set(END); else if (step) set(t + step * DAY); else return;
-      touched = true; stop(); e.preventDefault();
-    });
-    var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { measure(); render(); }, 120); });
-    if (reduce || !("IntersectionObserver" in window)) return;
-    function frame(now) {   // sweep the as-of date forward, about 24 days a second, then hold at the end and start over
-      var dt = Math.min(now - (last || now), 50); last = now;
-      if (t >= END) { held += dt; if (held > 2400) { held = 0; set(START); } }
-      else set(t + dt * 24 * DAY / 1000);
-      raf = requestAnimationFrame(frame);
-    }
-    new IntersectionObserver(function (es) {
-      if (es[0].isIntersecting && !raf && !touched) { last = 0; if (t > dates[2]) set(START); raf = requestAnimationFrame(frame); }
-      if (!es[0].isIntersecting) stop();
-    }, { threshold: 0.4 }).observe(pit);
-  })();
-
-})();
-</script>
-<script src="risk-map.js" defer></script>
 </body>
 </html>
