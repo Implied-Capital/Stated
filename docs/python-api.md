@@ -2,11 +2,51 @@
 
 [Back to Stated](../README.md)
 
-[Offline examples](examples/README.md) · [Preview](#preview-a-feature) · [Run](#estimate-and-run-a-feature) · [Derive](#derive-features) · [Tables](#extract-a-table-from-each-filing) · [Geography](#where-did-growth-come-from) · [Pricing and volume](#what-drove-revenue-growth) · [Peers](#compare-growth-by-business-mix) · [Factors](factors.md)
+[Your documents](#bring-your-own-documents) · [Offline examples](examples/README.md) · [Preview](#preview-a-feature) · [Run](#estimate-and-run-a-feature) · [Derive](#derive-features) · [Tables](#extract-a-table-from-each-filing) · [Geography](#where-did-growth-come-from) · [Pricing and volume](#what-drove-revenue-growth) · [Peers](#compare-growth-by-business-mix) · [Factors](factors.md)
 
 ### Lower-level APIs
 
 [Records](#try-the-record-store) · [Links](#connect-existing-records) · [Sources](#ingest-source-text) · [Citations](#cite-evidence) · [Contribute](#contribute-several-records-at-once) · [CCH](#add-document-context) · [Reranking](#rerank-document-evidence) · [RSE](#retrieve-evidence) · [Record types](#what-the-graph-remembers)
+
+## Bring your own documents
+
+Install the `features` extra. Give each document a stable subject, the date
+it became available, and its text. This example uses two invented excerpts.
+
+```python
+import pandas as pd
+from stated import Documents
+
+calls = Documents("earnings call", db="calls.sqlite")
+data = pd.DataFrame([
+    {"subject": "north", "available": "2025-02-12", "text": "Orders rose 8% year over year."},
+    {"subject": "north", "available": "2025-05-07", "text": "Orders fell 3% year over year."},
+])
+print(calls.add(data))
+print(calls.search("orders", as_of="2025-03-31")[["title", "text"]])
+```
+
+Only the first call is visible in March. Import and keyword search run locally,
+without a model, credentials or the SEC catalog. `add` returns the number
+of new documents. Repeating an import adds zero. A bad row rolls back that batch.
+
+- Supply a DataFrame or a local CSV. Use either `text` or `path` for the whole
+  batch. Files can be UTF-8 text or Markdown, optionally gzipped. Relative
+  paths resolve from the CSV's folder or, for a DataFrame, the working directory.
+  Only load trusted manifests. A path instructs Stated to read a local file.
+- Use `subject` for your own stable string ID, or `cik` for an SEC issuer.
+  Stated reuses an existing entity with the same ID. Optional columns are
+  `company` (label for new entities), `title`, `publisher` and `url`.
+  Use `author_id=` on `add` to identify the loader.
+- Use the date that **this text** became available. A transcript can arrive
+  days after a call. Use YYYY-MM-DD or a timestamp with a timezone. Timestamps
+  are converted to UTC. Date-only inputs have no precise release time.
+  Supply distinct availability times for multiple releases of one type for
+  the same subject. A conflicting release at the same instant is rejected.
+- Stated stores the text and search index in the database. Sources default
+  to `redistributable=false`. Layer export withholds source text and passages.
+  Keep databases, metadata, quotes and any outputs that contain restricted
+  information private.
 
 ## Preview a feature
 

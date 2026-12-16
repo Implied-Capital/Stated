@@ -831,7 +831,7 @@ class RecordStore:
         return tuple(self._decode_record(row) for row in rows)
 
     def search_documents(self, query: str, *, source_ids: Iterable[str] | None = None,
-                         limit: int = 10) -> tuple[SourceSegment, ...]:
+                         document_type: str | None = None, limit: int = 10) -> tuple[SourceSegment, ...]:
         """Rank passage headers/bodies; return exact source text with separate context."""
         expression = self._search_expression(query)
         _check_limit(limit)
@@ -843,9 +843,10 @@ class RecordStore:
                FROM passages_fts JOIN passages p ON p.passage_key = passages_fts.rowid
                {_SEGMENT_JOINS}
                WHERE passages_fts MATCH ? AND {self._seen('r')}
+                 AND (? IS NULL OR json_extract(r.attributes, '$.document_type') = ?)
                  AND (? IS NULL OR p.source_key IN (SELECT value FROM json_each(?)))
                ORDER BY bm25(passages_fts, 0.5, 1.0), p.source_key, p.ordinal LIMIT ?""",
-            (expression, source_keys, source_keys, limit),
+            (expression, document_type, document_type, source_keys, source_keys, limit),
         ).fetchall()
         return self._segments(rows)
 
@@ -1080,11 +1081,14 @@ class RecordStore:
             if existing and not allow_duplicate:
                 raise ValueError(f"identical text is already ingested as Source {existing[0]}; "
                                  "reuse it, or pass allow_duplicate")
-            source = self._insert_record("Source", description, encoded, author_id)
-            self._db.execute(
-                "INSERT INTO source_content (source_key, text_utf8, text_sha256) VALUES (?, ?, ?)",
-                (self._record_key(source.id), content, digest),
-            )
+            return self._insert_source(description, encoded, author_id, content, digest)
+
+    def _insert_source(self, description, encoded, author_id, content, digest, *, record_id=None):
+        source = self._insert_record("Source", description, encoded, author_id, record_id)
+        self._db.execute(
+            "INSERT INTO source_content (source_key, text_utf8, text_sha256) VALUES (?, ?, ?)",
+            (self._record_key(source.id), content, digest),
+        )
         return source
 
     def import_feature(self, feature: str, source_id: str, **mapping) -> dict:
@@ -1220,11 +1224,14 @@ class RecordStore:
         with self._db:
             self._db.execute("BEGIN IMMEDIATE")
             self._db.execute("DELETE FROM passages WHERE source_key = ?", (source_key,))
-            self._db.executemany(
-                "INSERT INTO passages (source_key, ordinal, start_byte, end_byte) VALUES (?, ?, ?, ?)",
-                ((source_key, ordinal, start, end) for ordinal, (start, end) in enumerate(ranges)),
-            )
+            self._insert_passages(source_key, ranges)
         return len(ranges)
+
+    def _insert_passages(self, source_key, ranges):
+        self._db.executemany(
+            "INSERT INTO passages (source_key, ordinal, start_byte, end_byte) VALUES (?, ?, ?, ?)",
+            ((source_key, ordinal, start, end) for ordinal, (start, end) in enumerate(ranges)),
+        )
 
     def set_passage_vectors(self, source_id: str, vectors: Iterable[bytes], *, model: str) -> int:
         """Store one embedding for each of the Source's passages, in passage order, replacing any it had.
@@ -1830,14 +1837,14 @@ class RecordStore:
                 )
 
     def _insert_link(self, from_id: str, to_id: str, relation: str, explanation: str, author_id: str,
-                     *, link_id: str | None = None) -> Link:
+                     *, link_id: str | None = None, as_of: str | None = None) -> Link:
         link_id = link_id or str(uuid4())
         values = self._link_values(from_id, to_id, relation, explanation, author_id)
         self._refuse_duplicate_link(values)
         self._db.execute(
             f"""INSERT INTO links (from_key, to_key, relation, explanation, author_id, updated_at,
                 as_of, id, created_by, layer_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, {_WRITABLE_LAYER})""",
-            (*values, self._stamp(), link_id, author_id),
+            (*values, as_of or self._stamp(), link_id, author_id),
         )
         return self.read_link(link_id)
 
