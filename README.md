@@ -1,15 +1,16 @@
 # Stated
 
-**Build point-in-time features from SEC filings in Python.** Ask the same question across companies and dates, inspect the cited passages, and combine the answers with your data. Stated returns pandas DataFrames.
+**Build point-in-time features from unstructured data in Python.** Ask the same question across companies and dates. Bring earnings calls, news or research notes, or start with SEC filings. Get a pandas DataFrame and trace each reading to the source.
 
-For example, which chip supplier grew sales outside Apple in FY2025?
+For example, how wide was management’s full-year earnings guidance? Extract the low and high from a call, then divide the spread by the midpoint.
 
-| Supplier | Total sales growth | Apple share, FY2024 → FY2025 | Estimated growth outside Apple |
-| --- | ---: | ---: | ---: |
-| [Cirrus Logic](https://www.sec.gov/Archives/edgar/data/772406/000077240625000014/crus-20250329.htm) | +6.0% | 87% → 89% | −10.3% |
-| [Skyworks](https://www.sec.gov/Archives/edgar/data/4127/000000412725000085/swks-20251003.htm) | −2.2% | 69% → 67% | +4.1% |
+| Earnings call | Adjusted EPS guidance | Relative width |
+| --- | ---: | ---: |
+| General Motors · FY2023 | $6.00–$7.00 | 15.4% |
+| Pfizer · FY2026 | $2.95–$3.05 | 3.3% |
+| Accenture · FY2022 | Basis unspecified | Unknown |
 
-Skyworks grew sales outside Apple even as total sales fell. Cirrus Logic saw the reverse. These estimates use rounded customer shares from the [four annual filings](stated/samples/suppliers.csv).
+[See the source links and calculation](docs/examples/transcripts.md). These are historical disclosures. The calls happened at different points in the companies’ fiscal years.
 
 ## Install
 
@@ -17,13 +18,50 @@ Use Python 3.12+ with SQLite 3.51.3+ and FTS5. If your Python ships an older SQL
 
 ```bash
 python -m pip install "stated[features] @ git+https://github.com/Implied-Capital/Stated.git"
-stated examples
+stated examples transcripts
 ```
 
-The examples run locally with no sign-in, catalog download or model calls.
-Run `stated demo` to inspect a Skyworks disclosure in the browser.
+This imports two invented excerpts and computes guidance widths from eight real calls using numeric summaries. No sign-in, catalog download or model calls. Run `stated examples` for more calculations or `stated demo` to inspect a disclosure in the browser.
+
+## Bring your own text
+
+```python
+from stated import Documents, Feature
+from stated.examples import transcripts
+
+calls = Documents("earnings call", db="calls.sqlite")
+calls.add(transcripts())  # Replace with a DataFrame or "calls.csv"
+print(calls.search("orders", as_of="2025-03-31")[["title", "text"]])
+
+orders = Feature("order_growth", "What year-over-year change in orders did management "
+                 "report? Return 8 for up 8%, or null if missing.",
+                 float, units="percent", documents=calls)
+plan = dict(subjects=["north"], start="2025-01-01", end="2025-06-30")
+print(orders.estimate(**plan))
+```
+
+Use one row per document with `subject`, `available` and `text`. You can also supply a `cik` instead of a subject ID, or a `path` instead of text. March sees only the February call. [See import formats and timing](docs/python-api.md#bring-your-own-documents).
+
+Everything above runs locally. To extract values, sign in to [Claude Code](https://code.claude.com). The next block sends selected passages to Claude Haiku 5.5 using your account. Check your data permissions first. Charges can apply.
+
+```python
+sample = orders.preview(subjects=["north"], as_of="2025-03-31")
+print(sample.evidence.iloc[0])
+print(orders.run(**plan)[["date", "order_growth"]])  # March +8, June −3
+```
+
+[Extract a table of guidance ranges](docs/examples/transcripts.md#extract-the-ranges) or [start with SEC filings](#extract-your-own-feature).
 
 ## Derive a feature offline
+
+Which chip supplier grew sales outside Apple in FY2025?
+
+| Supplier | Total sales growth | Apple share, FY2024 → FY2025 | Estimated growth outside Apple |
+| --- | ---: | ---: | ---: |
+| [Cirrus Logic](https://www.sec.gov/Archives/edgar/data/772406/000077240625000014/crus-20250329.htm) | +6.0% | 87% → 89% | −10.3% |
+| [Skyworks](https://www.sec.gov/Archives/edgar/data/4127/000000412725000085/swks-20251003.htm) | −2.2% | 69% → 67% | +4.1% |
+
+Skyworks grew sales outside Apple even as total sales fell. Cirrus Logic saw the reverse. These estimates use rounded customer shares from the [four annual filings](stated/samples/suppliers.csv).
 
 Import annual sales and Apple’s share of each supplier's revenue. Each row has a company ID (SEC CIK), fiscal period and publication timestamp.
 
@@ -45,7 +83,7 @@ Stated matches each company and fiscal period before doing the math. The first y
 
 ## Extract your own feature
 
-For live readings, sign in to [Claude Code](https://code.claude.com) and set `OPENROUTER_API_KEY` for ranking passages. The first preview downloads the filing catalog (about 158 MB). Stated fetches filing text as needed and stores work locally. The search service logs queries, OpenRouter ranks passages, and Claude Haiku 5.5 reads the selected excerpts. [Preview and run can incur charges](docs/cli.md#read-one-filing).
+To try the SEC filing catalog, sign in to Claude Code and set `OPENROUTER_API_KEY` for ranking passages. The first preview downloads the filing catalog (about 158 MB). Stated fetches filing text as needed and stores work locally. The search service logs queries, OpenRouter ranks passages, and Claude Haiku 5.5 reads the selected excerpts. [Preview and run can incur charges](docs/cli.md#read-one-filing).
 
 ```python
 from stated import Feature

@@ -78,7 +78,7 @@ def _parser(*, full=False):
     doctor = command("doctor", "doctor", "Check this installation and the UI workspace without contacting any service.")
     doctor.add_argument("--json", action="store_true", help="Print the checks as one JSON object.")
     from .examples import add_arguments
-    add_arguments(command("examples", "examples", "Run the filing examples without a database or credentials."))
+    add_arguments(command("examples", "examples", "Run offline examples without a research folder or credentials."))
     demo = command("demo", "demo", "Open the bundled Skyworks example offline, without a harness.")
     demo.add_argument("--folder", type=Path, default=Path.home() / "Stated-demo",
                       help="Separate demo folder (default: ~/Stated-demo). Ignores STATED_DB.")
