@@ -6,20 +6,66 @@ the feature as a factor, assign an exposure to each eligible security at
 each close. Stocks with similar exposure can move
 together even if more exposed stocks earn no extra return on average.
 
-The cards on the website use invented numbers.
+## Try a factor with real exposures
+
+```bash
+stated examples factors
+```
+
+The exposure is the fraction of revenue assigned to China by destination.
+Five companies disclose it. NVIDIA groups China with Hong Kong and assigns
+revenue by billing address. It stays in the universe with unknown exposure.
+The [two days of returns](../stated/samples/simulated_returns.csv) are
+**invented**. We deliberately reverse every move on the second day.
+
+```python
+from stated import align_returns, factor_returns, geographic_exposure
+from stated.examples import geography, simulated_returns
+
+areas, totals = geography()
+sales = geographic_exposure(areas, totals, country="China")
+sales.loc[sales.basis != "destination", "country_share"] = None
+market = simulated_returns()
+panel = align_returns(sales, market, feature="country_share")
+print(panel[["date", "cik", "cutoff", "exposure", "return"]])
+daily = factor_returns(sales, market, feature="country_share", normalize=True)
+print(daily[["date", "used", "factor_return", "incremental_r2"]])
+```
+
+On the first day a one standard deviation difference in exposure corresponds
+to a −0.80 percentage point difference in fitted returns. On the next day
+the slope is +0.80 points. The average slope is zero, yet adding this exposure
+to a regression with just an intercept explains 89.1% of the cross-sectional
+return variance on each simulated day. The example illustrates why an exposure
+can describe shared risk even without an average premium. It provides no
+evidence that these relationships hold in the market.
+
+To change the question, try `feature="country_contribution"` instead.
+This measures how much sales in China contributed to annual growth. For
+the [underlying 10-K figures and calculations](examples/README.md#where-did-sales-growth-come-from),
+run `stated examples`.
 
 ## Bring your own returns
 
-Use the `features` extra and the DataFrame from [`Feature.run()`](python-api.md#estimate-and-run-a-feature).
+To try your own data with the five destination exposures, run
+`stated examples factors --returns returns.csv`. The sample
+covers CIKs 6951, 319201, 820313, 927003 and 1039399. Try trading
+days in April or May 2025 to use all five FY2024 readings. The last
+cutoff is March 2025. Exposures carry forward until a later reading,
+including a missing one, replaces them.
+
+For your own universe, use the `features` extra and the DataFrame from
+[`Feature.run()`](python-api.md#estimate-and-run-a-feature) or
+[`compute()`](python-api.md#derive-features).
 Pass a local CSV path or a pandas DataFrame. Both functions run in memory
 without model calls, uploads or writes to the research database.
 
 ```python
 from stated import align_returns, factor_returns
 
-panel = align_returns(df, "returns.csv")
+panel = align_returns(df, "returns.csv", feature="apple_share")
 print(panel[["date", "start_date", "cik", "cutoff", "exposure", "return"]])
-daily = factor_returns(df, "returns.csv")
+daily = factor_returns(df, "returns.csv", feature="apple_share")
 print(daily[["date", "factor_return", "covered", "used", "failure"]])
 ```
 
@@ -54,32 +100,26 @@ date,cik,return
   control. The two-company example shows alignment and reports
   `insufficient_observations` for the fit.
 
-If you have numeric controls known at the starting close, put them in the
-returns table and pass `controls=["size", "beta"]`. Use `normalize=True` for
-a slope per standard deviation. Pass `feature="apple_share"` to choose among
-multiple features sharing the same cutoffs. For separate membership and
-tradability histories or exact close timestamps, use the dated tables below.
+### Check the fit
 
-### Try a fit offline
+Supply one row per `cik` and cutoff `date` in the readings. For a measure
+called `share`, provide `share_available` as a timestamp with a time zone
+or leave it blank if unknown. Select the column with `feature="share"`
+when you have multiple measures.
 
-This example supplies four invented readings and returns. The return rises
-by 0.002 for each 0.1 increase in the share, giving a slope of 0.02.
-
-```python
-import pandas as pd
-from stated import factor_returns
-
-readings = pd.DataFrame({
-    "date": "2025-03-31", "cik": [1, 2, 3, 4],
-    "share": [0, 0.1, 0.4, 0.7], "share_available": "2025-03-31T22:00:00Z",
-})
-returns = pd.DataFrame({
-    "start_date": "2025-04-01", "date": "2025-04-02",
-    "cik": [1, 2, 3, 4], "return": [0.01, 0.012, 0.018, 0.024],
-})
-daily = factor_returns(readings, returns)
-print(daily[["date", "factor_return", "used"]])
-```
+- `normalize=True` reports the slope per population standard deviation
+  of exposure among the listings used on that date. Otherwise the slope
+  is per unit. Multiply the raw slope by 0.1 for a ten-point change in a
+  share recorded from 0 to 1.
+- To adjust for existing exposures, include numeric columns known at the
+  starting close in your returns file and pass `controls=["size", "beta"]`.
+  Stated fits with and without the new exposure on the same complete rows.
+  `incremental_r2` is the additional fraction of return variance explained.
+  `overlap_r2` measures the fraction of exposure variance explained by the
+  controls. High overlap can make the slope sensitive to small changes.
+- Check `failure` and the coverage counts before interpreting a slope.
+  Missing estimates stay missing. For separate membership and tradability
+  histories or exact close timestamps, use the dated tables below.
 
 For a spreadsheet with a date column and one column per CIK, reshape it first.
 

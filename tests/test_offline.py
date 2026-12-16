@@ -1,4 +1,4 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from importlib.util import find_spec
 from io import StringIO
 from pathlib import Path
@@ -19,7 +19,7 @@ class OfflineExamples(unittest.TestCase):
     def test_installed_examples(self):
         output = StringIO()
         with redirect_stdout(output):
-            examples.main()
+            examples.main([])
         for text in ("Cirrus Logic FY2025  -10.3%", "Skyworks FY2025  +4.1%", "price +19.0 pts",
                      "volume -5.0 pts", "Applied Materials", "+10.8 pts", "-8.3 pts"):
             self.assertIn(text, output.getvalue())
@@ -49,3 +49,53 @@ class OfflineExamples(unittest.TestCase):
             namespace = {}
             for code in blocks:
                 exec(compile(code, str(guide), "exec"), namespace)
+
+    def test_factor_example_and_local_file(self):
+        from tempfile import TemporaryDirectory
+        from stated import factor_returns
+
+        series = geographic_exposure(*examples.geography(), country="China")
+        market = examples.simulated_returns()
+        result = factor_returns(series, market, feature="country_share", normalize=True)
+        self.assertEqual(result.covered.tolist(), [5, 5])
+        self.assertEqual(result.eligible.tolist(), [6, 6])
+        self.assertAlmostEqual(result.factor_return.mean(), 0)
+        self.assertAlmostEqual(result.incremental_r2.iloc[0], .891, places=3)
+        simulated, supplied = StringIO(), StringIO()
+        with redirect_stdout(simulated):
+            examples.main(["factors"])
+        self.assertIn("Simulated", simulated.getvalue())
+        with TemporaryDirectory() as tmp, redirect_stdout(supplied):
+            path = Path(tmp) / "local.csv"
+            market.to_csv(path, index=False)
+            examples.main(["factors", "--returns", str(path)])
+        self.assertNotIn("Simulated", supplied.getvalue())
+        for table in (simulated, supplied):
+            self.assertIn("-0.80%", table.getvalue())
+            self.assertIn("+0.80%", table.getvalue())
+
+    def test_factor_walkthrough(self):
+        guide = Path(__file__).resolve().parents[1] / "docs/factors.md"
+        section = guide.read_text(encoding="utf-8").split("## Bring your own returns")[0]
+        code, = re.findall(r"```python\n(.*?)```", section, re.S)
+        with redirect_stdout(StringIO()):
+            exec(compile(code, str(guide), "exec"), {})
+
+    def test_terminal_entry_point_ignores_the_research_database(self):
+        from tempfile import TemporaryDirectory
+        from stated.cli import main
+
+        with TemporaryDirectory() as tmp:
+            db = Path(tmp) / "unused.sqlite"
+            with redirect_stdout(StringIO()) as output:
+                self.assertEqual(main(["--db", str(db), "examples"]), 0)
+                self.assertEqual(main(["examples", "factors"]), 0)
+            self.assertFalse(db.exists())
+            self.assertIn("Simulated returns", output.getvalue())
+            self.assertIn("Chemours", output.getvalue())
+            with redirect_stderr(StringIO()) as errors:
+                self.assertEqual(main(["examples", "--returns", "unused"]), 1)
+                self.assertEqual(main(["--as-of", "2024-03-31", "examples"]), 1)
+                self.assertEqual(main(["examples", "factors", "--returns", str(db)]), 1)
+            self.assertIn("without a cutoff", errors.getvalue())
+            self.assertIn("factors --returns", errors.getvalue())

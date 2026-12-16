@@ -92,3 +92,21 @@ class ReturnsTests(unittest.TestCase):
             factor_returns(self.run.assign(share_available="2025-04-01T00:00:00Z"), self.returns)
         with self.assertRaisesRegex(ValueError, "control"):
             factor_returns(self.run, self.returns, controls=["return"])
+
+    def test_mixed_offsets_blank_and_ambiguous_publication_times(self):
+        stamps = ["2025-03-31T22:00:00Z", "2025-04-01T01:00:00+03:00", None,
+                  "2025-03-31T22:00:00Z", "2025-03-31T12:00:00-05:00"]
+        panel = align_returns(self.run.assign(share_available=stamps), self.returns)
+        self.assertEqual(panel.evidence_at.iloc[0], panel.evidence_at.iloc[1])
+        self.assertTrue(self.pd.isna(panel.exposure.iloc[2]))
+        for value in ["2025-03-31", "2025-03-31T18:00:00", self.pd.Timestamp("2025-03-31")]:
+            with self.assertRaisesRegex(ValueError, "time zones"):
+                align_returns(self.run.assign(share_available=value), self.returns)
+
+    def test_control_overlap_uses_the_same_complete_rows_as_the_fit(self):
+        import numpy as np
+
+        market = self.returns.assign(size=[.2, .1, .3, .6, 99, 10])
+        result = factor_returns(self.run, market, controls="size").iloc[0]
+        self.assertEqual(result.used, 4)
+        self.assertAlmostEqual(result.overlap_r2, np.corrcoef([0, .1, .4, .7], [.2, .1, .3, .6])[0, 1] ** 2)

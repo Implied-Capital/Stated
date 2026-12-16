@@ -2,6 +2,13 @@
 
 Use `stated --help` for the feature workflow, `stated --help-all` for every command and `stated COMMAND --help` for its options.
 
+With the [features extra](../README.md#install), run `stated examples` for
+[three derived features](examples/README.md), or `stated examples factors`
+for [a fit using simulated returns](factors.md#try-a-factor-with-real-exposures).
+Both work outside a research folder. Add `--returns FILE` to the factors
+example to substitute your own data. Use `stated demo` for the local
+evidence viewer.
+
 Install from the checkout with `python -m pip install -e '.[cli]'`. This provides `stated` and its document-search tokenizer; `python -m stated` is equivalent. The [runtime requirements](../README.md#install) apply to both. The base Python library and graph commands work without the optional tokenizer.
 
 ```bash

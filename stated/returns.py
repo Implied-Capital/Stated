@@ -75,10 +75,25 @@ def _intervals(returns):
     return market.sort_values("start_date", kind="stable")
 
 
+def _evidence_time(stamps, name):
+    """A UTC cutoff covers a day, but publication needs a specific instant."""
+    from .features import _source_time
+
+    pd = _pandas()
+    if isinstance(stamps.dtype, pd.DatetimeTZDtype):
+        return stamps.dt.tz_convert("UTC")
+    # CSV inputs often repeat the same filing across many dates.
+    lookup = {value: _source_time({"published": str(value)}) for value in stamps.dropna().unique()}
+    if None in lookup.values():
+        raise ValueError(f"Supply publication timestamps with time zones or blanks for {name}")
+    return pd.to_datetime(stamps.map(lookup), utc=True)
+
+
 def align_returns(readings, returns, *, feature=None):
     """Attach the latest completed UTC cutoff strictly before each return's starting close.
 
-    Pass a Feature.run() frame and a CSV path or DataFrame of date, cik, return.
+    Pass dated readings with feature-specific publication times and a CSV
+    path or DataFrame of date, cik, return.
     Rows specify the universe eligible at the start, including missing outcomes.
     Supply start_date explicitly or include every trading date and one initial
     date to anchor the first interval. Multiple listings require security_id.
@@ -97,7 +112,7 @@ def align_returns(readings, returns, *, feature=None):
     values = pd.DataFrame({"cik": _identities(readings.cik),
                            "cutoff": _dates(readings.date, "readings.date"),
                            "exposure": _numbers(readings[feature], feature),
-                           "evidence_at": pd.to_datetime(readings[stamp], utc=True, format="ISO8601")})
+                           "evidence_at": _evidence_time(readings[stamp], stamp)})
     if values.duplicated(["cik", "cutoff"]).any():
         raise ValueError("Expected one feature reading per CIK and cutoff")
     if (values.evidence_at.dt.tz_localize(None).dt.normalize() > values.cutoff).any():
@@ -135,5 +150,6 @@ def factor_returns(readings, returns, *, feature=None, controls=(), normalize=Fa
                      controls=len(controls), normalize=normalize)
         rows.append(dict(date=date, start_date=group.start_date.iloc[0], factor_return=result.factor_return,
                          eligible=result.eligible, covered=result.covered, used=result.used,
-                         incremental_r2=result.incremental_r2, failure=result.failure))
+                         incremental_r2=result.incremental_r2, overlap_r2=result.overlap_r2,
+                         failure=result.failure))
     return pd.DataFrame(rows)

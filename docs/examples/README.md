@@ -1,6 +1,6 @@
 # Work with real filings offline
 
-After [installing Stated](../../README.md#install), run `python -m stated.examples`.
+After [installing Stated](../../README.md#install), run `stated examples`.
 It reads small tables included in the package. The inputs are numerical
 summaries of annual SEC filings, with a link to the source of each report.
 You can change the formulas without any downloads, credentials or model calls.
@@ -49,6 +49,13 @@ also mention customer location. Each cutoff is the quarter end after
 publication. The sample was selected for illustration and contains no
 historical index membership. [Extract your own tables](../python-api.md#extract-a-table-from-each-filing)
 to get passage-level citations.
+
+### Optional factor analysis
+
+Run `stated examples factors` to use those China shares as
+exposures. The [factor guide](../factors.md#try-a-factor-with-real-exposures)
+shows a two-day example with invented returns and how to substitute
+your own data. No stock price data is bundled.
 
 ## Did sales outside Apple grow?
 
