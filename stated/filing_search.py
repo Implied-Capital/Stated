@@ -73,7 +73,7 @@ def _overlaps(chunks, hits, body):
             i += 1
 
 
-def _ranges(chunks, indices, scores, budget=16):
+def _ranges(chunks, indices, scores, budget=16, *, span=15):
     # Count characters for the secondary limits. The binding budget is 16 source
     # chunks across all segments, including intervening unscored chunks.
     aligned = [None] * len(chunks)
@@ -81,7 +81,7 @@ def _ranges(chunks, indices, scores, budget=16):
         aligned[i] = score
     raw = [replace(c, document_context=None) for c in chunks]
     segments = extract_segments(raw, aligned, count_tokens=len, max_segment_tokens=12000,
-                                max_total_tokens=12800, max_segment_passages=15,
+                                max_total_tokens=12800, max_segment_passages=span,
                                 max_total_passages=budget, max_segments=budget)
     starts = {c.start_byte: i for i, c in enumerate(chunks)}
     ranges = []
@@ -98,6 +98,22 @@ def _ranges(chunks, indices, scores, budget=16):
                 break
         ranges.append((start, segment.end_byte))
     return sorted(ranges)
+
+
+class LocalSearch:
+    """Select passages inside one private document without sending it to a retrieval provider."""
+
+    def ranges(self, db, doc, query, *, limit=16):
+        text = db.read_source_text(doc.id)
+        body = text.encode()
+        chunks = list(_chunks(doc, text, body))
+        if len(chunks) <= min(limit, 16):
+            return [(a, b) for a, b in split_ranges(text) if body[a:b].strip()]
+        # RSE aligns scores by source position. Preserve BM25 order after that alignment,
+        # tapering the weight from 1 to 0.5 across the passage budget.
+        budget = min(limit, 16)
+        indices = _keywords(chunks, query)[:budget]
+        return _ranges(chunks, indices, (1 - rank / (2 * budget) for rank in range(len(indices))), budget, span=5)
 
 
 class FilingSearch:

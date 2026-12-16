@@ -62,3 +62,67 @@ class LocalDocuments(unittest.TestCase):
             self.calls.add(self.data.assign(path="missing"))
         with patch.dict("os.environ", STATED_READ_ONLY="1"), self.assertRaisesRegex(ValueError, "read-only"):
             self.calls.add(self.data)
+
+    def test_features_select_only_this_type_and_latest_time(self):
+        import pandas as pd
+        from stated import Feature
+
+        self.calls.add(self.data)
+        self.calls.add(self.data.assign(available="2025-04-01T00:30Z", text="Earlier."))
+        Documents("news", self.path).add(self.data.assign(available="2025-04-04", text="Other type."))
+        raised = Feature("raised", "Did orders rise?", bool, documents=self.calls)
+        plan = dict(ciks=[7], start="2025-01-01", end="2025-09-30")
+        self.assertEqual(raised.estimate(**plan)["estimated_readings"], 1)
+        answer = '{"value":true, "text":"Higher orders.", "passages":[1]}'
+        with patch("stated.harness.ClaudeCode.answer_filing", return_value=answer) as reader:
+            draft = raised.preview(ciks=[7], as_of="2025-04-05")
+            self.assertEqual(draft.evidence.iloc[0][0]["quote"], self.data.text[0])
+            self.assertEqual(draft.evidence.iloc[0][0]["url"], self.data.url[0])
+            result = raised.run(**plan, progress=False)
+            self.assertTrue(pd.isna(result.raised.iloc[0]))
+            self.assertEqual(result.raised.tolist()[1:], [True, True])
+            self.assertEqual(result.raised_available.iloc[1], pd.Timestamp("2025-04-01T01:01Z"))
+            self.assertEqual(raised.estimate(**plan)["pending"], 0)
+            raised.run(**plan, progress=False)
+            self.assertEqual(reader.call_count, 2)
+        with self.assertRaisesRegex(ValueError, "defined differently"):
+            Feature("raised", raised.question, bool, documents=Documents("news", self.path)).estimate(**plan)
+        with self.assertRaisesRegex(ValueError, "forms"):
+            Feature("raised", raised.question, bool, forms=["10-Q"], documents=self.calls)
+
+    def test_read_table_by_subject_and_local_long_document_search(self):
+        from stated import TableFeature
+
+        text = ("Management discussed orders last year. " * 1400 +
+                "Adjusted EPS guidance range from $4 to $5 for fiscal 2025.")
+        self.calls.add(self.data.drop(columns="cik").assign(subject="north", available="2025-04-01", text=text))
+        guidance = TableFeature("guidance", "What adjusted EPS guidance range?", {"metric": str, "low": float},
+                                key="metric", documents=self.calls)
+        answer = '{"period":"FY2025","rows":[{"metric":["EPS",[1]],"low":[4,[1]]}]}'
+        with patch("stated.harness.ClaudeCode.answer_filing", return_value=answer) as reader:
+            result = guidance.preview(subjects=["north"], as_of="2025-06-30")
+            self.assertEqual(result.subject.tolist(), ["north"])
+            self.assertTrue(result.available.isna().all())
+            self.assertEqual(result.low.tolist(), [4.0])
+            self.assertIn("from $4 to $5", str(reader.call_args))
+            self.assertLess(len(str(reader.call_args)), 18000)
+            with self.assertRaisesRegex(ValueError, "subject"):
+                guidance.preview(subjects=["wrong"], as_of="2025-06-30")
+            self.assertEqual(reader.call_count, 1)
+
+    def test_subject_dates_and_no_catalog_for_an_empty_collection(self):
+        from stated import Feature
+
+        orders = Feature("orders", "Growth in orders?", float, units="percent", documents=self.calls)
+        with patch("stated.pull.start_from_catalog", side_effect=AssertionError("catalog")), self.assertRaises(ValueError):
+            orders.preview(subjects=["north"])
+        self.calls.add(self.data.drop(columns="cik").assign(subject="north", available="2025-02-01", text="Up 8%."))
+        self.calls.add(self.data.drop(columns="cik").assign(subject="north", available="2025-04-30", text="Down 5%."))
+        plan = dict(subjects=["north"], start="2025-01-01", end="2025-06-30")
+        self.assertEqual(orders.estimate(**plan)["estimated_readings"], 2)
+        replies = ['{"value":8,"text":"Growth","passages":[1]}', '{"value":-5,"text":"Decline","passages":[1]}']
+        with patch("stated.harness.ClaudeCode.answer_filing", side_effect=replies):
+            frame = orders.run(**plan, progress=False)
+            self.assertEqual(frame.orders.tolist(), [8, -5])
+            self.assertEqual(frame.subject.tolist(), ["north", "north"])
+            self.assertTrue(frame.orders_available.isna().all())

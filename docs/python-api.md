@@ -48,6 +48,47 @@ of new documents. Repeating an import adds zero. A bad row rolls back that batch
   Keep databases, metadata, quotes and any outputs that contain restricted
   information private.
 
+### Read your own documents
+
+Pass the collection to `Feature` or `TableFeature`. Stated picks the newest
+matching document available by the end of each UTC day. A newer news article
+in the same database cannot replace an earnings call. The example uses the
+two excerpts above. Use `subjects` for your own IDs or `ciks` for CIKs.
+
+```python
+from stated import Feature
+
+orders = Feature(
+    "order_growth",
+    "What year-over-year change in orders did management report? "
+    "Use signed percentages, 8 for up 8%. Return null if missing.",
+    float, units="percent", documents=calls,
+)
+plan = dict(subjects=["north"], start="2025-01-01", end="2025-06-30")
+print(orders.estimate(**plan))  # Two readings, no model calls so far
+```
+
+**Check your data permissions before running the next block.** Preview and
+run send selected excerpts, the question and subject information to Claude
+Code (Haiku 5.5) using your account. Charges can apply. No filing catalog or
+OpenRouter key is required. Stated searches long local documents with BM25
+and Relevant Segment Extraction on your machine. Include terms that actually
+appear in the text. Search can miss a passage, and a model can misinterpret it.
+
+```python
+sample = orders.preview(subjects=["north"], as_of="2025-03-31")
+print(sample[["order_growth", "evidence"]])
+readings = orders.run(**plan)
+print(readings[["subject", "date", "order_growth"]])  # March +8, June −3
+```
+
+Import the history before running. Completed dates are reused even if you
+later add an older document. Use a fresh feature name to recompute them.
+A scheduled reading carries forward until a newer matching document arrives.
+Use pandas for calculations by `subject`. For Stated's period joins, reductions
+and factor tools use CIKs, matching periods and timezone-aware timestamps.
+A date alone leaves precise availability missing.
+
 ## Preview a feature
 
 Install the `features` extra for pandas. Sign in to Claude Code and set

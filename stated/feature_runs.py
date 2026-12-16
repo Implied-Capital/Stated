@@ -156,6 +156,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                  forms=(), items=(), on_result=lambda result: None, reading: str = "filing",
                  questions=(), redactions=None, max_age_months: int | None = None,
                  passage_limit: int | None = None, filing_search=None, subject_dates=None, group_support=None,
+                 document_type=None,
                  passage_ranges: dict[str, list[tuple[int, int]]] | None = None) -> FeatureRun:
     """Run the pending dates of `features` over `subject_ids` from `start` to `end`, as pending_work reads
     them, with up to `workers` subjects at a time and at most `max_sessions` agent sessions. At each of a
@@ -165,6 +166,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     8-K's) include one of the items, counts as new: a run of a feature that only such documents can change
     opens no session for the others, and a later session is not told of them as new. They are read from
     the documents' attributes, never from their text.
+    For an imported document_type only matching sources count. Retrieval uses local keyword
+    ranking and segment extraction unless a custom filing_search is supplied.
     A usage limit is waited out and the session tried again.
     The default `reading="filing"` retrieves excerpts from the newest counted document and requests
     one tool-free answer per feature. Claude Code uses Haiku 5.5. Stated checks citations and writes
@@ -182,6 +185,9 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
     calendar months. Stated computes the expiry and writes an unknown without a request once it lapses."""
     began = time.monotonic()
     forms, items = _names(forms, "forms"), _names(items, "items")
+    if document_type is not None:
+        if forms or items or reading == "session" or not isinstance(document_type, str) or not document_type.strip():
+            raise ValueError("Use a nonblank document_type without forms, items or full sessions")
     if max_age_months is not None:
         if type(max_age_months) is not int or max_age_months < 1:
             raise ValueError("max_age_months must be a positive integer")
@@ -259,8 +265,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         return _missing_dates(db, definition, subject_id, finish, dates)
 
     if reading != "session" and filing_search is None and passage_ranges is None:
-        from .filing_search import FilingSearch
-        filing_search = FilingSearch.configured()
+        from .filing_search import FilingSearch, LocalSearch
+        filing_search = LocalSearch() if document_type else FilingSearch.configured()
     first = min(begin for begin, _, _ in schedules)
     last = max(finish for _, finish, _ in schedules)
     author = author_id or f"feature-run/{harness.name}"
@@ -283,7 +289,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
             if skip_unchanged:
                 definitions_due = _confirm_unchanged(db_path, subject_id, names[subject_id], day, definitions_due,
                                                      f"{author}/no-new-documents", report, forms, items,
-                                                     max_age_months)
+                                                     max_age_months, document_type)
             if not definitions_due:
                 continue
             if not claim():
@@ -292,7 +298,8 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                 result = _single(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                  session_minutes, forms, items, questions, redactions, max_age_months, passage_limit,
                                  pair=reading == "pair", grouped=reading == "group", group_support=group_support,
-                                 passage_ranges=passage_ranges, filing_search=filing_search)
+                                 passage_ranges=passage_ranges, filing_search=filing_search,
+                                 document_type=document_type)
             else:
                 result = _session(db_path, definitions_due, subject_id, names[subject_id], day, harness, author,
                                   session_minutes, forms, items)
@@ -341,7 +348,8 @@ def _expiry(published: str, months: int) -> str:
 
 
 def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, definitions, author: str, report,
-                       forms: tuple[str, ...] = (), items: tuple[str, ...] = (), max_age_months=None):
+                       forms: tuple[str, ...] = (), items: tuple[str, ...] = (), max_age_months=None,
+                       document_type=None):
     """Confirm, without a session, each definition whose latest value about the subject was last read on or
     after the latest publication date of a document about it and whose latest reading has not expired by the
     date; return the definitions that need a session. With `forms` or `items`, only the documents they name
@@ -349,7 +357,7 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
     from .features import _latest
     left = []
     with RecordStore(db_path, as_of=day) as db:
-        where, args = db._source_scope(subject_id, forms, items)
+        where, args = db._source_scope(subject_id, forms, items, document_type)
         published = db._db.execute(
             f"""SELECT max(substr(json_extract(r.attributes, '$.published'), 1, 10)) FROM records r
                 JOIN links a ON a.from_key = r.record_key WHERE {where}""", args).fetchone()[0]
@@ -379,7 +387,7 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
 
 def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str, harness, author: str,
             minutes: float, forms, items, questions=(), redactions=None, max_age_months=None,
-            passage_limit=None, *, pair=False, grouped=False, passage_ranges=None, filing_search=None,
+            passage_limit=None, *, pair=False, grouped=False, passage_ranges=None, filing_search=None, document_type=None,
             preview=None, group_support=None) -> SessionResult:
     """Read the latest filing per feature or once for a group of related numbers."""
     from . import single_reading
@@ -393,7 +401,8 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
         try:
             with RecordStore(db_path, as_of=day, read_only=preview is not None) as db:
                 count = 2 if pair else 1
-                documents = db.sources_about(subject_id, forms=forms, items=items, limit=count).records
+                documents = db.sources_about(subject_id, forms=forms, items=items, limit=count,
+                                             document_type=document_type).records
                 document = documents[0] if documents else None
                 expires = (_expiry(document.attributes["published"], max_age_months)
                            if document and max_age_months else None)
