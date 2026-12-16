@@ -126,4 +126,4 @@ Stated is early software. Runs are resumable, and the database format can change
 
 ## License and foundations
 
-[MIT](https://github.com/Implied-Capital/Stated/blob/main/LICENSE). Retrieval adapts [dsRAG](https://github.com/D-Star-AI/dsRAG) and storage draws on [minDB](https://github.com/D-Star-AI/minDB). See [NOTICE](https://github.com/Implied-Capital/Stated/blob/main/NOTICE) for attribution. The [filing compilation](https://statedlabs.com/data/) and [published features](https://statedlabs.com/features/) use CC BY 4.0. Source documents retain their own terms.
+[MIT](https://github.com/Implied-Capital/Stated/blob/main/LICENSE). Retrieval adapts [dsRAG](https://github.com/D-Star-AI/dsRAG) and storage draws on [minDB](https://github.com/D-Star-AI/minDB). See [NOTICE](https://github.com/Implied-Capital/Stated/blob/main/NOTICE) for attribution. The [filing compilation](https://github.com/Implied-Capital/Stated/blob/main/docs/filings-dataset.md) and [published features](https://github.com/Implied-Capital/Stated/blob/main/docs/published-features.md) use CC BY 4.0. Source documents retain their own terms.

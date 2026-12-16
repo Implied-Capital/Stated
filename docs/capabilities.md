@@ -38,7 +38,7 @@ The [CEO pay ratio benchmark](examples/pay-ratio/) checks live single readings a
 ## Map coverage
 
 The [base](../stated/base.json) through December 11, 2026 includes these readings.
-Counts include unknown values. The data comes from Stated’s [published features](https://statedlabs.com/features/)
+Counts include unknown values. The data comes from Stated’s [published features](published-features.md)
 and twelve curated readings of filings from seven companies, plus the acquisition filing history.
 
 | Family | Available sample | Verification |
@@ -83,10 +83,8 @@ spillovers and unnamed residual movements are optional experiments.
 Each has separate scores. Statistical attribution partitions observed
 returns using the preceding forecast. It does not establish causality.
 
-The 31 historical website snapshots are from a separate stored run. Their
-inputs are unavailable in a clean checkout. The [local generator](examples/risk/#local-map-files)
-reproduces the file format with simulated inputs. Do not combine the two
-sets of results or infer a track record from the illustrations.
+The [local generator](examples/risk/#local-map-files) writes map files from
+simulated inputs. Do not infer a track record from the illustrations.
 
 ## Release checks
 
