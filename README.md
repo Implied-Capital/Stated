@@ -2,7 +2,7 @@
 
 **Build point-in-time features from unstructured data in Python.** Ask the same question across companies and dates. Bring earnings calls, news or research notes, or start with our SEC filings dataset. Get a pandas DataFrame and trace each reading to the source.
 
-For example, how wide was management’s full-year earnings guidance? Extract the low and high from a call, then divide the spread by the midpoint.
+For example, "How wide was management’s full-year earnings guidance? Extract the low and high from a call, then divide the spread by the midpoint."
 
 | Earnings call | Adjusted EPS guidance | Relative width |
 | --- | ---: | ---: |
