@@ -6,7 +6,7 @@ For example, "How wide was management’s full-year earnings guidance? Extract t
 
 ## Installation and requirements
 
-Use Python 3.12+ with SQLite 3.51.3+ and FTS5. If your Python ships an older SQLite, [use a uv-managed Python](https://github.com/Implied-Capital/Stated/blob/main/CONTRIBUTING.md#develop-locally).
+Use Python 3.12+. Stated needs SQLite 3.51.3+ with FTS5. When your Python links an older SQLite, Stated uses the build that installs with it.
 
 ```bash
 pip install stated-ai

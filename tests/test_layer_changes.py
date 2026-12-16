@@ -4,7 +4,7 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 import shutil
-import sqlite3
+from stated._sqlite import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 from uuid import NAMESPACE_URL, uuid5

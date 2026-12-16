@@ -3,7 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
-import sqlite3
+from stated._sqlite import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -73,7 +73,7 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(checks["schema"]["status"], "blocked")
 
     def test_old_sqlite_missing_fts_and_incomplete_install(self):
-        with patch("sqlite3.sqlite_version_info", (3, 51, 2)), patch("sqlite3.connect", side_effect=sqlite3.Error), \
+        with patch.object(sqlite3, "sqlite_version_info", (3, 51, 2)), patch.object(sqlite3, "connect", side_effect=sqlite3.Error), \
                 patch("stated.doctor.__file__", str(self.folder / "doctor.py")):
             checks = self.report(1)
         for name in ("sqlite", "fts5", "resources"):

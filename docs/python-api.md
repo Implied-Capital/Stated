@@ -666,7 +666,7 @@ The lower-level examples below build on the same `research.sqlite` database.
 
 ## Try the record store
 
-From this checkout, use Python 3.12+ linked against SQLite 3.51.3+ with FTS5 enabled (including the [WAL-reset fix](https://sqlite.org/wal.html#walresetbug)). The library has no required third-party runtime dependencies.
+From this checkout, use Python 3.12+. The store needs SQLite 3.51.3+ with FTS5 enabled (including the [WAL-reset fix](https://sqlite.org/wal.html#walresetbug)). With a Python linked against an older SQLite it uses [sqlean.py](https://github.com/nalgeon/sqlean.py), which installs with Stated on Linux, macOS and Windows.
 
 ```python
 from stated import RecordStore

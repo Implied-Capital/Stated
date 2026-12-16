@@ -25,3 +25,18 @@ jobs:
         with:
           enable-cache: false
       - run: bash tools/check-package.sh ${{ matrix.python }}
+
+  system-python:
+    # Ubuntu's own Python links an older SQLite than the store accepts, so Stated must use the build it installs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv env
+          env/bin/pip install '.[cli,index,evaluation,published,risk,factors]'
+          env/bin/python -c "import sqlite3; from stated._sqlite import MIN_SQLITE, sqlite3 as used; \
+            assert sqlite3.sqlite_version_info < MIN_SQLITE <= used.sqlite_version_info, used.sqlite_version"
+          env/bin/python -m unittest discover -s tests

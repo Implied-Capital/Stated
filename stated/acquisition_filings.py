@@ -210,7 +210,7 @@ def build(catalog, rows, destination, *, version):
     """Build and apply a checked addition to a disposable, clean publisher catalog."""
     from contextlib import closing
     from pathlib import Path
-    import sqlite3
+    from ._sqlite import sqlite3
     from tempfile import TemporaryDirectory
     from .base_release import _pack
     from .layers import _seal, _snapshot, apply_changes

@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 import json
 from pathlib import Path
-import sqlite3
+from ._sqlite import sqlite3
 
 from .layer_references import REFERENCE_VERSION, hash_references, references, resolve, write_references
 

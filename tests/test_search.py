@@ -1,5 +1,5 @@
 from pathlib import Path
-import sqlite3
+from stated._sqlite import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch

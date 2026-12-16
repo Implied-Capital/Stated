@@ -2,7 +2,7 @@ from contextlib import closing
 import json
 import os
 from pathlib import Path
-import sqlite3
+from stated._sqlite import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory

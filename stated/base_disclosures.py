@@ -5,7 +5,7 @@ from copy import copy
 from hashlib import sha256
 import json
 from pathlib import Path
-import sqlite3
+from ._sqlite import sqlite3
 from tempfile import TemporaryDirectory
 
 from .base_release import _pack

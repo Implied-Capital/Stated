@@ -7,7 +7,7 @@ from dataclasses import replace
 from functools import lru_cache
 import os
 import re
-import sqlite3
+from ._sqlite import sqlite3
 from threading import Lock
 
 from . import hosted

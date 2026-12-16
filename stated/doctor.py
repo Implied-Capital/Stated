@@ -5,7 +5,7 @@ from importlib import import_module
 import os
 from pathlib import Path
 import shutil
-import sqlite3
+from ._sqlite import sqlite3
 import sys
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
@@ -67,7 +67,7 @@ def diagnose(db_path: Path | None = None) -> dict:
 
     check("python", sys.version_info >= (3, 12), sys.version.split()[0], "Install Stated with Python 3.12 or later.")
     check("sqlite", sqlite3.sqlite_version_info >= MIN_SQLITE, sqlite3.sqlite_version,
-          "Use a Python linked to SQLite 3.51.3 or later, then reinstall Stated with that Python.")
+          "Run `pip install sqlean.py`, or use a Python linked to SQLite 3.51.3 or later.")
     try:
         with closing(sqlite3.connect(":memory:")) as database:
             database.execute("CREATE VIRTUAL TABLE docs USING fts5(text)")

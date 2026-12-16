@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import json
 import os
 from pathlib import Path
-import sqlite3
+from .._sqlite import sqlite3
 import sys
 import tempfile
 from uuid import uuid4

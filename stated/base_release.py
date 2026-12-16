@@ -8,7 +8,7 @@ from hashlib import file_digest, sha256
 import json
 from pathlib import Path
 import shutil
-import sqlite3
+from ._sqlite import sqlite3
 from tempfile import TemporaryDirectory
 
 from . import demo

@@ -1,7 +1,7 @@
 from contextlib import closing, contextmanager
 from hashlib import sha256
 from pathlib import Path
-import sqlite3
+from stated._sqlite import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 

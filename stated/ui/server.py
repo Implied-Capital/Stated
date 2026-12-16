@@ -8,7 +8,7 @@ from dataclasses import asdict
 import json
 from pathlib import Path
 import shutil
-import sqlite3
+from .._sqlite import sqlite3
 import threading
 import webbrowser
 from urllib.parse import parse_qs, unquote, urlparse

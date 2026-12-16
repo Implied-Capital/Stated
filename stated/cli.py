@@ -5,7 +5,7 @@ from dataclasses import asdict
 import json
 import os
 from pathlib import Path
-import sqlite3
+from ._sqlite import sqlite3
 import sys
 
 from .answers import check_answer

@@ -11,15 +11,14 @@ import json
 import math
 from operator import mul
 import re
-import sqlite3
 import unicodedata
 from uuid import uuid4
 
+from ._sqlite import MIN_SQLITE, OLD_SQLITE, blobopen, sqlite3
 from .chunking import split_ranges
 
 
 _SCHEMA_VERSION = 24
-MIN_SQLITE = (3, 51, 3)
 EXACT_VECTORS = 25_000  # How many embeddings a search of everything compares one by one; more need an index.
 
 
@@ -329,7 +328,7 @@ class RecordStore:
             raise ValueError("read_only must be a boolean")
         self.as_of, self.read_only = as_of, read_only
         if sqlite3.sqlite_version_info < MIN_SQLITE:
-            raise RuntimeError("SQLite 3.51.3+ is required for the WAL-reset fix")
+            raise RuntimeError(OLD_SQLITE)
         self._path = None if str(path) == ":memory:" else Path(path).resolve()
         if read_only and not (self._path and self._path.is_file()):  # Connecting would create the file.
             raise ValueError(f"a read-only store needs a database that exists: {path}")
@@ -1138,7 +1137,7 @@ class RecordStore:
             if any(offset < len(body) and body[offset] & 0xC0 == 0x80 for offset in (start_byte, end_byte)):
                 raise ValueError("byte offsets must be UTF-8 character boundaries") from None
             return body[start_byte:end_byte].decode("utf-8")
-        with self._db.blobopen("source_content", "text_utf8", source_key, readonly=True) as content:
+        with blobopen(self._db, "source_content", "text_utf8", source_key) as content:
             end_byte = len(content) if end_byte is None else end_byte
             if not 0 <= start_byte <= end_byte <= len(content):
                 raise ValueError("byte range is outside source text")
@@ -1183,8 +1182,7 @@ class RecordStore:
         _check_limit(limit)
         needle = quote.encode("utf-8")
         try:
-            with self._db.blobopen("source_content", "text_utf8", self._source_key(source_id),
-                                   readonly=True) as content:
+            with blobopen(self._db, "source_content", "text_utf8", self._source_key(source_id)) as content:
                 body = content.read()
         except KeyError:
             body = self._text_elsewhere(source_id)
@@ -1208,7 +1206,7 @@ class RecordStore:
             raise ValueError("a table Source is read by its rows, not searched as a document; it has no passages")
         ranges = tuple((start, end) for start, end in ranges)
         previous_end = 0
-        with self._db.blobopen("source_content", "text_utf8", source_key, readonly=True) as content:
+        with blobopen(self._db, "source_content", "text_utf8", source_key) as content:
             for start, end in ranges:
                 if type(start) is not int or type(end) is not int:
                     raise ValueError("passage offsets must be integers")

@@ -1,7 +1,7 @@
 from unittest.mock import patch
 import os
 from pathlib import Path
-import sqlite3
+from stated._sqlite import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 from uuid import NAMESPACE_URL, uuid5
