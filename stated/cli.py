@@ -29,6 +29,7 @@ def _where_item(text):
 
 
 _QUICK_HELP = {
+    "examples": "Calculate features or try a factor offline with the features extra.",
     "demo": "Inspect a dated feature and its evidence offline.",
     "init": "Create a workspace. Use --catalog for the SEC filing catalog.",
     "list": "Find company IDs with --kind Entity.",
@@ -76,6 +77,8 @@ def _parser(*, full=False):
     record = "text, author_id, optional attributes"
     doctor = command("doctor", "doctor", "Check this installation and the UI workspace without contacting any service.")
     doctor.add_argument("--json", action="store_true", help="Print the checks as one JSON object.")
+    from .examples import add_arguments
+    add_arguments(command("examples", "examples", "Run the filing examples without a database or credentials."))
     demo = command("demo", "demo", "Open the bundled Skyworks example offline, without a harness.")
     demo.add_argument("--folder", type=Path, default=Path.home() / "Stated-demo",
                       help="Separate demo folder (default: ~/Stated-demo). Ignores STATED_DB.")
@@ -548,6 +551,16 @@ def main(argv=None):
         report = diagnose(Path(given) if given else None)
         print(json.dumps(report) if options["json"] else format_report(report))
         return 0 if report["ok"] else 1
+    if options["method"] == "examples":
+        from .examples import run
+        try:
+            if as_of:
+                raise ValueError("Run the fixed examples without a cutoff.")
+            run(options["example"], options["returns"])
+            return 0
+        except (ImportError, OSError, ValueError) as error:
+            print(json.dumps({"error": str(error)}), file=sys.stderr)
+            return 1
     if options["method"] == "demo":
         from .demo import prepare
         from .ui.server import run_app
