@@ -22,7 +22,7 @@ stated = "stated.cli:main"
 include = ["stated*"]
 
 [tool.setuptools.package-data]
-stated = ["schema.sql", "skyworks.json", "base.json", "ui/schema.sql", "ui/static/*", "skills/*/SKILL.md"]
+stated = ["schema.sql", "skyworks.json", "base.json", "samples/*.csv", "samples/*.json", "ui/schema.sql", "ui/static/*", "skills/*/SKILL.md"]
 
 [project.optional-dependencies]
 features = ["pandas>=2.2,<4"]

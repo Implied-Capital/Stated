@@ -23,7 +23,8 @@ python -m pip install "stated[features] @ git+https://github.com/Implied-Capital
 
 The first preview downloads the filing catalog (about 158 MB). Stated fetches filing text as needed and saves your work locally. The search service logs queries, OpenRouter ranks candidate passages, and Claude Haiku 5.5 reads the selected excerpts. [Preview and run can incur charges](docs/cli.md#read-one-filing).
 
-To explore a completed example without credentials or downloads, run `stated demo` after installation.
+Run `python -m stated.examples` for [three examples from real filings](docs/examples/README.md)
+without credentials or downloads. To inspect a cited passage in the local viewer, run `stated demo`.
 
 ## Run your first feature
 
