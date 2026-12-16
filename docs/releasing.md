@@ -6,6 +6,8 @@ Use a clean checkout of the intended commit. Record the commit, Python and linke
 
 Keep software versions, data versions and database formats separate. Name the compatible base version and catalog in the notes. Exercise both a fresh install and an upgrade with personal data on an isolated test fixture. Stop if an existing published file would become unreadable without a coordinated replacement.
 
+The distribution name is `stated-ai`. Expect `stated_ai` in the wheel and source archive filenames. The older `stated` builds share the same Python module and CLI, so use separate environments to test them. Keep the research database outside the virtual environment.
+
 ## Test the exact artifacts
 
 Run both [package checks](../CONTRIBUTING.md#package-checks). For a local candidate, use a new directory outside the checkout. These commands require uv, Node.js, a POSIX shell and a clean Git working tree.

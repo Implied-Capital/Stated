@@ -2,6 +2,8 @@
 
 ## 0.1.0 (unreleased)
 
+- Renamed the Python distribution to `stated-ai`. Python imports and the `stated` command stay the same. Use a fresh environment if you installed an earlier build under the name `stated`.
+
 - Added local document imports, keyword search and cited features on your own text. Try the [earnings call example](docs/examples/transcripts.md) with `stated examples transcripts`.
 - Added Python previews, estimates, resumable feature runs and a local evidence viewer. Read individual values or tables with citations for each cell.
 - Added period-aligned arithmetic over saved readings and local data, including year-over-year growth, concentration, reconciled revenue drivers, geographic contributions and business-mix comparisons.

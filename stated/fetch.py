@@ -75,7 +75,7 @@ def pdf_text(data: bytes) -> str:
         from pypdf import PdfReader
         from pypdf.errors import PyPdfError
     except ImportError:
-        raise ValueError('reading a PDF needs the pypdf package: pip install "stated[cli]"') from None
+        raise ValueError('reading a PDF needs the pypdf package: pip install "stated-ai[cli]"') from None
     logging.getLogger("pypdf").setLevel(logging.ERROR)  # Its warnings about odd files are not ours to print.
     try:
         reader = PdfReader(io.BytesIO(data))

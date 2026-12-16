@@ -20,7 +20,7 @@ Use `stated demo` to inspect the local app without signing into an agent or down
 
 ## Test the core install
 
-From a clean checkout in a fresh virtual environment with pip, build the package and its dependencies into a temporary directory. Keep pip off public PyPI during installation because the name belongs to another project.
+From a clean checkout in a fresh virtual environment with pip, build the package and its dependencies into a temporary directory. Install by name with the index disabled so the test can only use the local build.
 
 ```bash
 wheels=$(mktemp -d)
@@ -28,7 +28,7 @@ pip wheel --wheel-dir "$wheels" .
 (
   cd "$wheels"
   export PIP_NO_INDEX=1 PIP_FIND_LINKS="$wheels"
-  pip install stated
+  pip install stated-ai
   pip check
   stated examples transcripts
 )

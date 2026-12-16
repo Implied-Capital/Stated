@@ -3,6 +3,6 @@
 from importlib.metadata import PackageNotFoundError, version
 
 try:
-    USER_AGENT = "Stated/" + version("stated")
+    USER_AGENT = "Stated/" + version("stated-ai")
 except PackageNotFoundError:
     USER_AGENT = "Stated/source"

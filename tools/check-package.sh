@@ -48,7 +48,12 @@ import stated
 print(sys.version, sqlite3.sqlite_version, stated.__file__)
 assert Path(stated.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
 from stated._version import USER_AGENT
-package = distribution("stated")
+package = distribution("stated-ai")
+assert package.metadata["Name"] == "stated-ai"
+assert any(e.group == "console_scripts" and e.name == "stated" and e.value == "stated.cli:main"
+           for e in package.entry_points)
+from stated import Feature
+assert Feature("sales", "What were sales?", float).name == "sales"
 assert USER_AGENT == "Stated/" + package.version
 assert package.metadata["License-Expression"] == "MIT"
 assert package.metadata["Description-Content-Type"].startswith("text/markdown")
