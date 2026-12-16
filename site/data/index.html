@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="The source documents features are read from, as clean Markdown with the time each became public. The first dataset is SEC filings: annual and quarterly reports, proxy statements and 8-Ks. Free to use.">
+<meta name="description" content="Import your own dated text and tables locally, or download SEC filings as clean Markdown with publication timestamps.">
 <title>Data · Stated</title>
 <link rel="icon" href="../favicon.ico" sizes="32x32">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -115,6 +115,8 @@ td:first-child { white-space: nowrap; color: var(--fg); }
 td:last-child, th:last-child { padding-right: 0; }
 
 /* ---------- A dataset: a card of its own, with what it is, one document before and after, and its particulars folded below ---------- */
+#local { margin-bottom: 40px; }
+#local pre { align-self: center; min-width: 0; margin: 0; background: var(--bg); }
 .feature { border-radius: 24px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--rule); scroll-margin-top: 16px; }
 .feature-top { display: grid; gap: 40px 56px; padding: clamp(24px, 3.4vw, 44px); background: var(--band); }
 @media (min-width: 980px) { .feature-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: start; } }
@@ -190,11 +192,37 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
       <a class="pill" href="https://github.com/Implied-Capital/Stated#install">Get started</a>
     </div>
   </nav>
-  <h1>Clean source text, ready for an LLM to read.</h1>
-  <p class="lede">The documents that move markets, converted to Markdown with their tables intact and timestamped for point-in-time use. Updated every weekday. Free to use, with no key and no sign-up.</p>
+  <h1>Bring your own documents.</h1>
+  <p class="lede"><a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md#bring-your-own-documents">Import dated text</a> from a DataFrame, CSV or local files. You can also start with our SEC filings, available in Markdown and updated every weekday.</p>
 </header>
 
 <section class="part" id="datasets">
+  <article class="feature" id="local">
+    <div class="feature-top">
+      <div>
+        <span class="feature-key">Python · offline</span>
+        <h2>Search as of a date.</h2>
+        <p class="feature-says">Try two invented earnings calls. Only the February call is visible at the end of March. Change the cutoff to June 30 to see both.</p>
+        <p class="feature-says">Replace the sample with a CSV or DataFrame. Give each row a subject, the date the text became available and the text itself or a file path.</p>
+        <div class="feature-get">
+          <a class="btn btn-light" href="https://github.com/Implied-Capital/Stated#bring-your-own-text">Extract a feature</a>
+          <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md#bring-your-own-documents">Input formats</a>
+        </div>
+      </div>
+      <pre class="wrap" aria-label="Python example using the features extra">from stated import Documents
+from stated.examples import transcripts
+
+calls = Documents("earnings call", db="calls.sqlite")
+calls.add(transcripts())
+
+hits = calls.search("orders", as_of=<mark>"2025-03-31"</mark>)
+print(hits[["title", "text"]])
+
+<span class="dim"># With your own CSV, use calls.add("calls.csv")
+# Include subject, available and text</span></pre>
+    </div>
+  </article>
+
   <article class="feature" id="sec-filings">
     <div class="feature-top">
       <div>
