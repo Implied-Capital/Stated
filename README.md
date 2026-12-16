@@ -4,14 +4,6 @@
 
 For example, "How wide was management’s full-year earnings guidance? Extract the low and high from a call, then divide the spread by the midpoint."
 
-| Earnings call | Adjusted EPS guidance | Relative width |
-| --- | ---: | ---: |
-| General Motors · FY2023 | $6.00–$7.00 | 15.4% |
-| Pfizer · FY2026 | $2.95–$3.05 | 3.3% |
-| Accenture · FY2022 | Basis unspecified | Unknown |
-
-[See the source links and calculation](https://github.com/Implied-Capital/Stated/blob/main/docs/examples/transcripts.md). These are historical disclosures. The calls happened at different points in the companies’ fiscal years.
-
 ## Install
 
 Use Python 3.12+ with SQLite 3.51.3+ and FTS5. If your Python ships an older SQLite, [use a uv-managed Python](https://github.com/Implied-Capital/Stated/blob/main/CONTRIBUTING.md#develop-locally).
