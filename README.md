@@ -21,7 +21,7 @@ python -m pip install "stated[features] @ git+https://github.com/Implied-Capital
 stated examples transcripts
 ```
 
-This imports two invented excerpts and computes guidance widths from eight real calls using numeric summaries. No sign-in, catalog download or model calls. Run `stated examples` for more calculations or `stated demo` to inspect a disclosure in the browser.
+This imports excerpts from two Cisco earnings calls and computes guidance widths from eight other calls using numeric summaries. No sign-in, catalog download or model calls. Run `stated examples` for more calculations or `stated demo` to inspect a disclosure in the browser.
 
 ## Bring your own text
 
@@ -29,25 +29,25 @@ This imports two invented excerpts and computes guidance widths from eight real 
 from stated import Documents, Feature
 from stated.examples import transcripts
 
-calls = Documents("earnings call", db="calls.sqlite")
+calls = Documents("earnings call", db="cisco-calls.sqlite")
 calls.add(transcripts())  # Replace with a DataFrame or "calls.csv"
 print(calls.search("orders", as_of="2025-03-31")[["title", "text"]])
 
-orders = Feature("order_growth", "What year-over-year change in orders did management "
-                 "report? Return 8 for up 8%, or null if missing.",
+orders = Feature("order_growth", "What year-over-year change in product orders did management "
+                 "report? Return 5 for 5% growth, or null if missing.",
                  float, units="percent", documents=calls)
-plan = dict(subjects=["north"], start="2025-01-01", end="2025-06-30")
+plan = dict(subjects=["Cisco"], start="2025-01-01", end="2025-06-30")
 print(orders.estimate(**plan))
 ```
 
-Use one row per document with `subject`, `available` and `text`. You can also supply a `cik` instead of a subject ID, or a `path` instead of text. March sees only the February call. [See import formats and timing](docs/python-api.md#bring-your-own-documents).
+Use one row per document with `subject`, `available` and `text`. You can also supply a `cik` instead of a subject ID, or a `path` instead of text. March sees only [Cisco’s February call](https://s21.q4cdn.com/812015656/files/doc_financials/2025/q2/Q2FY25-Prepared-Remarks-IR.pdf#page=8). The [May call](https://s21.q4cdn.com/812015656/files/doc_financials/2025/q3/Q3FY25-Prepared-Remarks.pdf#page=8) updates the June reading. [See import formats and timing](docs/python-api.md#bring-your-own-documents).
 
 Everything above runs locally. To extract values, sign in to [Claude Code](https://code.claude.com). The next block sends selected passages to Claude Haiku 5.5 using your account. Check your data permissions first. Charges can apply.
 
 ```python
-sample = orders.preview(subjects=["north"], as_of="2025-03-31")
+sample = orders.preview(subjects=["Cisco"], as_of="2025-03-31")
 print(sample.evidence.iloc[0])
-print(orders.run(**plan)[["date", "order_growth"]])  # March +8, June −3
+print(orders.run(**plan)[["date", "order_growth"]])  # March +29, June +20
 ```
 
 [Extract a table of guidance ranges](docs/examples/transcripts.md#extract-the-ranges) or [start with SEC filings](#extract-your-own-feature).

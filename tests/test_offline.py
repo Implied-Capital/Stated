@@ -114,7 +114,8 @@ class OfflineExamples(unittest.TestCase):
 
         with redirect_stdout(StringIO()) as output:
             self.assertEqual(main(["examples", "transcripts"]), 0)
-        for text in ("1 visible", "2 visible", "General Motors", "15.4%", "unknown"):
+        for text in ("Cisco Systems", "2025-03-31  1 visible  Q2 product orders were up 29%",
+                     "2025-06-30  2 visible  Q3 product orders were up 20%", "General Motors", "15.4%", "unknown"):
             self.assertIn(text, output.getvalue())
         calls = examples.guidance()
         self.assertEqual(calls.url.nunique(), 8)
@@ -135,18 +136,18 @@ class OfflineExamples(unittest.TestCase):
             readme = (root / "README.md").read_text(encoding="utf-8").split("## Bring your own text")[1].split("## ")[0]
             setup, live = re.findall(r"```python\n(.*?)```", readme, re.S)
             exec(setup, scope)
-            up = '{"value":8,"text":"Orders rose.","passages":[1]}'
-            down = '{"value":-3,"text":"Orders fell.","passages":[1]}'
-            with patch("stated.harness.ClaudeCode.answer_filing", side_effect=[up, up, down]):
+            q2 = '{"value":29,"text":"Product orders grew 29%.","passages":[1]}'
+            q3 = '{"value":20,"text":"Product orders grew 20%.","passages":[1]}'
+            with patch("stated.harness.ClaudeCode.answer_filing", side_effect=[q2, q2, q3]):
                 exec(live, scope)
             guide = (root / "docs/examples/transcripts.md").read_text(encoding="utf-8")
             offline, load, preview, run = re.findall(r"```python\n(.*?)```", guide, re.S)
             exec(offline, scope)
             exec(load, scope)
-            result = '{"period":"FY2025","rows":[{"basis":["adjusted",[1]],"low":[4,[1]],"high":[4.4,[1]]}]}'
-            update = result.replace("[4,", "[4.1,").replace("[4.4,", "[4.3,")
+            result = '{"period":"FY2025","rows":[{"basis":["adjusted",[1]],"low":[3.68,[1]],"high":[3.74,[1]]}]}'
+            update = result.replace("3.68", "3.77").replace("3.74", "3.79")
             with patch("stated.harness.ClaudeCode.answer_filing", side_effect=[result, result, update]):
                 exec(preview, scope)
                 exec(run, scope)
-            self.assertAlmostEqual(scope["width"].relative_width.iloc[0], .4 / 4.2)
-            self.assertAlmostEqual(scope["width"].relative_width.iloc[1], .2 / 4.2)
+            self.assertAlmostEqual(scope["width"].relative_width.iloc[0], .06 / 3.71)
+            self.assertAlmostEqual(scope["width"].relative_width.iloc[1], .02 / 3.78)

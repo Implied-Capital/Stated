@@ -14,12 +14,17 @@ _SAMPLES = Path(__file__).with_name("samples")
 
 
 def transcripts():
-    """Invented call excerpts for testing imports without licensed text."""
+    """Excerpts from Cisco’s prepared remarks, dated to the public calls."""
+    base = "https://s21.q4cdn.com/812015656/files/doc_financials/2025"
     return _pandas().DataFrame([
-        dict(subject="north", title="North · FY2024 Q4", available="2025-02-12T22:15:00Z",
-             text="CFO: Orders rose 8% year over year. We expect FY2025 adjusted EPS of $4.00 to $4.40."),
-        dict(subject="north", title="North · FY2025 Q1", available="2025-05-07T21:00:00Z",
-             text="CFO: Orders fell 3% year over year. Our updated FY2025 adjusted EPS range is $4.10 to $4.30."),
+        dict(subject="Cisco", company="Cisco Systems", title="Cisco · Q2 FY2025", available="2025-02-12",
+             publisher="Cisco Systems", url=f"{base}/q2/Q2FY25-Prepared-Remarks-IR.pdf",
+             text="Q2 product orders were up 29% year-over-year. […] For fiscal year 25, […] "
+                  "Non-GAAP earnings per share is expected to range from $3.68 to $3.74"),
+        dict(subject="Cisco", company="Cisco Systems", title="Cisco · Q3 FY2025", available="2025-05-14",
+             publisher="Cisco Systems", url=f"{base}/q3/Q3FY25-Prepared-Remarks.pdf",
+             text="Q3 product orders were up 20% year-over-year. […] For fiscal year 25, […] "
+                  "Non-GAAP earnings per share is expected to range from $3.77 to $3.79"),
     ])
 
 
@@ -43,7 +48,7 @@ def _calls():
     from tempfile import TemporaryDirectory
     from .documents import Documents
 
-    print("Two invented earnings calls · offline import and keyword search")
+    print("Cisco Systems · FY2025 earnings calls · offline import and keyword search")
     with TemporaryDirectory() as folder:
         calls = Documents("earnings call", db=Path(folder) / "demo.sqlite")
         calls.add(transcripts())
@@ -54,7 +59,7 @@ def _calls():
 
 
 def _widths():
-    print("Real calls · how wide was adjusted EPS guidance relative to its midpoint?")
+    print("Eight more calls · how wide was adjusted EPS guidance relative to its midpoint?")
     for (company, period), rows in guidance().groupby(["company", "period"], sort=False):
         width = relative_width(rows)
         label = f"{width:.1%}" if width is not None else "unknown (basis unspecified)"
