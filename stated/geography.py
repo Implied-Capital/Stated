@@ -52,6 +52,12 @@ def _exposure(group, row, check, country, home):
     if group.basis.nunique(dropna=False) != 1 or not group.basis.isin(bases).all():
         return "basis"
     row["basis"] = group.basis.iloc[0]
+    if "unit" in group:
+        if group.unit.nunique() > 1:
+            return "unit"
+        unit = group.unit.iloc[0]
+        if isinstance(unit, str) and group.unit.notna().all():
+            row["unit"] = unit.strip() or None
     values = group.sales.set_axis(group.area.map(_area))
     if values.index.has_duplicates:
         return "overlap"
@@ -84,11 +90,44 @@ def _exposure(group, row, check, country, home):
     return "ok"
 
 
+def _growth(row, prior):
+    if not prior or prior["status"] != "ok":
+        return "missing_prior"
+    if row["basis"] == "unspecified" or row["basis"] != prior["basis"]:
+        return "basis"
+    # Some issuers break out the country of interest but group the home
+    # country with its neighbors. Only compare explicitly reported shares.
+    comparable = [key for key in ("country", "international")
+                  if key + "_share" in row and key + "_share" in prior]
+    for key in comparable:
+        row[key + "_change"] = row[key + "_share"] - prior[key + "_share"]
+    row["prior_reading"] = prior.get("reading")
+    row["prior_total_reading"] = prior["total_reading"]
+    row["prior_url"] = prior.get("url")
+    row["available"] = max(row["available"], prior["available"])
+    if not row["unit"] or row["unit"] != prior["unit"]:
+        return "unit"
+
+    # Divide both dollar changes by the same base, even when one region
+    # started at zero. Their sum is the change in consolidated sales.
+    ratio = row["reported_sales"] / prior["reported_sales"]
+    row["sales_growth"] = ratio - 1
+    for key in comparable:
+        row[key + "_contribution"] = ratio * row[key + "_share"] - prior[key + "_share"]
+    if "international" in comparable:
+        row["home_contribution"] = row["sales_growth"] - row["international_contribution"]
+    if "country" in comparable:
+        row["rest_of_world_contribution"] = row["sales_growth"] - row["country_contribution"]
+    return "ok"
+
+
 def geographic_exposure(rows, totals, *, country, home="United States"):
     """Compare an annual TableFeature with consolidated revenue from compute("sales").
 
     Return fractions. Annual change is a difference of international shares
     between consecutive fiscal years on the same known attribution basis.
+    Include a matching unit (currency and scale) on every geographic row
+    for signed home and international contributions to total sales growth.
     """
     pd = _pandas()
     country, home = _area(country), _area(home)
@@ -104,7 +143,7 @@ def geographic_exposure(rows, totals, *, country, home="United States"):
     results, history = [], {}
     metadata = ["cik", "company", "date", "period", "available", "reading", "source", "url"]
     for (cik, _), group in areas.groupby(["cik", "date"], sort=True):
-        row = dict(country=country, home=home, basis=None,
+        row = dict(country=country, home=home, basis=None, unit=None, prior_url=None,
                    total_reading=None, prior_reading=None, prior_total_reading=None)
         for key in metadata:
             if key in group:
@@ -114,19 +153,19 @@ def geographic_exposure(rows, totals, *, country, home="United States"):
         period = row["period"]
         check = checks.get((cik, period, row["available"]))
         row["status"] = _exposure(group, row, check, country, home)
+        row["growth_status"] = "unavailable"
         if pd.notna(period):
             year = int(period[2:])
-            prior = history.get((cik, year - 1))
-            if (prior and "international_share" in prior and "international_share" in row
-                    and row["basis"] == prior["basis"] != "unspecified"):
-                row["international_change"] = row["international_share"] - prior["international_share"]
-                row["prior_reading"] = prior.get("reading")
-                row["prior_total_reading"] = prior.get("total_reading")
-                row["available"] = max(row["available"], prior["available"])
+            if row["status"] == "ok":
+                row["growth_status"] = _growth(row, history.get((cik, year - 1)))
             history[cik, year] = dict(row, available=group.available.iloc[0])
         results.append(row)
     frame = pd.DataFrame(results)
     for col in ("reported_sales", "company_sales", "area_concentration", "country_share",
-                "international_share", "international_change"):
+                "country_change", "country_contribution", "rest_of_world_contribution",
+                "international_share", "international_change", "sales_growth",
+                "home_contribution", "international_contribution"):
         frame[col] = pd.array([r.get(col) for r in results], dtype="Float64")
+        if col not in ("reported_sales", "company_sales"):
+            frame[col + "_available"] = frame.available.where(frame[col].notna())
     return frame
