@@ -103,7 +103,7 @@ The dataset's [known limits](https://statedlabs.com/data/#sec-filings) apply to 
 
 What a model can learn from depends on what its features can see. The usual sources of an edge are documents other users lack (licensed transcripts and news, broker research, expert-call notes, industry publications, regulatory filings outside the SEC), subjects the base layer does not cover (private companies, products, markets, deals), and feature definitions that ask what others have not thought to ask.
 
-Your documents and records go in your own layer, beside the base. To make a document usable at past cutoffs:
+Use [Documents.add](python-api.md#bring-your-own-documents) to load a CSV or DataFrame into a local database or an existing workspace. For the lower-level graph API, your documents and records go in your own layer, beside the base. To make a document usable at past cutoffs:
 
 1. **Ingest it with the date it became public** as `published`, not the date you obtained it. A Source without a date is never seen at any cutoff.
 2. **Split it with `OPENROUTER_API_KEY` or `OPENAI_API_KEY` set**, so its passages are embedded by the same model as the base's and one search of a company covers its filings and your documents together.

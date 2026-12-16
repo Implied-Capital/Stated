@@ -1,5 +1,6 @@
 from .store import Citation, CitationPage, Connections, Contribution, DocumentContext, Expansion, Layer, Link, Merge, Passage, Reached, Record, RecordPage, RecordStore, RelationUsage, SourceSegment
 from .api import Feature
+from .documents import Documents
 from .tables import TableFeature, join_tables
 from .peers import mix_adjusted_growth
 from .geography import geographic_exposure
@@ -16,7 +17,7 @@ from .reranking import OpenRouterReranker, Reranker, ScoredSegment
 from .rse import ExtractedSegment, extract_segments
 from .retrieval import RetrievalResult, retrieve
 
-__all__ = ["Feature", "TableFeature", "join_tables", "mix_adjusted_growth", "extract_revenue", "revenue_quality", "geographic_exposure", "align_returns", "factor_returns", "Citation", "CitationPage", "Connections", "Contribution", "DocumentContext", "Expansion", "Layer", "Link", "Merge", "Passage", "Reached", "Record", "RecordPage", "RecordStore", "RelationUsage", "SourceSegment",
+__all__ = ["Documents", "Feature", "TableFeature", "join_tables", "mix_adjusted_growth", "extract_revenue", "revenue_quality", "geographic_exposure", "align_returns", "factor_returns", "Citation", "CitationPage", "Connections", "Contribution", "DocumentContext", "Expansion", "Layer", "Link", "Merge", "Passage", "Reached", "Record", "RecordPage", "RecordStore", "RelationUsage", "SourceSegment",
            "AnswerCheck", "check_answer", "ModelCheck", "VariableCheck", "evaluate", "LayerAttachment", "LayerExport", "LayerWriter", "ContextWriter", "OpenRouterContextWriter", "write_document_context",
            "Embedder", "OpenAIEmbedder", "OpenRouterEmbedder", "embed_source",
            "OpenRouterReranker", "Reranker", "ScoredSegment", "ExtractedSegment", "extract_segments",
