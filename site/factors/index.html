@@ -183,19 +183,19 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
 .card-head span { white-space: nowrap; }
 .card-head b { font-weight: 500; color: var(--fg); margin-right: 8px; }
 .card-foot { padding: 12px 20px; border-top: 1px solid var(--win-rule); font: 12px var(--mono); color: var(--faint); }
-.early { display: block; width: 100%; height: auto; }
-.early text { font: 11.5px var(--mono); fill: var(--faint); }
-.early .t-fg { fill: var(--fg); }
-.early .t-ac { fill: var(--accent); }
-.early .axis { stroke: var(--win-rule); }
-.early .said { fill: none; stroke: var(--accent); stroke-width: 2; }
-.early .moved { fill: none; stroke: var(--fg); stroke-width: 2; }
-.early .gap { stroke: var(--faint); stroke-dasharray: 3 4; }
-.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--win-rule); }
-.stats div { padding: 14px 20px; border-left: 1px solid var(--win-rule); }
-.stats div:first-child { border-left: 0; }
-.stats dt { font: 11.5px var(--mono); color: var(--faint); }
-.stats dd { margin: 4px 0 0; font: 500 1.0625rem var(--mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.returns-fit table { width: calc(100% - 40px); margin: 8px 20px; font-variant-numeric: tabular-nums; }
+.returns-fit :is(th, td) { text-align: right; padding: 12px 0 12px 10px; }
+.returns-fit :is(th, td):first-child { text-align: left; padding-left: 0; white-space: normal; }
+.returns-fit tfoot :is(th, td) { color: var(--fg); font-weight: 500; border: 0; }
+.returns-fit .card-foot { color: var(--muted); line-height: 1.5; }
+@media (max-width: 540px) {
+  .returns-fit table { width: calc(100% - 24px); margin: 6px 12px; }
+  .returns-fit .card-head, .returns-fit .card-foot { padding-inline: 12px; }
+  .returns-fit table { font-size: clamp(.66rem, 3vw, .82rem); }
+  .returns-fit :is(th, td) { padding-left: 9px; }
+  .returns-fit th { white-space: normal; }
+  .returns-fit td:not(:first-child) { white-space: nowrap; }
+}
 .split { list-style: none; margin: 0; padding: 6px 20px; }
 .split li { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 4em; gap: 2px 14px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--win-rule); }
 .split li:last-child { border-bottom: 0; }
@@ -229,7 +229,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     </div>
   </nav>
   <h1>Factors</h1>
-  <p class="lede">Test how returns vary with a feature across the companies you follow. Bring your own returns and compare the result with the factors you already use. The chart is illustrative.</p>
+  <p class="lede">Measure how returns vary with a feature across companies. <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/factors.md">Run the offline Python example</a> with real filing figures and simulated returns, then plug in your own data.</p>
 </header>
 
 <section class="part" id="factors">
@@ -237,34 +237,30 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <div class="feature-top">
       <div>
         <span class="feature-key">From a feature to a factor</span>
-        <h2>Exposures first, returns second</h2>
-        <p class="feature-says">A filing can tell you which companies face a constraint. An exposure records that information. The report estimates how much returns differed between exposed and unexposed companies after accounting for other factors.</p>
+        <h2>Can a factor matter with zero average return?</h2>
+        <p class="feature-says">Start with <a href="../#example">sales in China by destination</a>. Give the five stocks two days of simulated returns, reversing each move on the second day. The slopes cancel, yet sales exposure explains 89.1% of the variation across stocks on each day.</p>
         <dl class="facts">
-          <dt>exposure</dt><dd>A number, a yes or no, a category or a share of sales</dd>
-          <dt>you bring</dt><dd>Trading dates, membership, tradability and returns</dd>
-          <dt>baseline</dt><dd>Control exposures or residual returns from your own model</dd>
-          <dt>you get</dt><dd>Daily factor returns, variance explained beyond the baseline, and overlap with the factors you have</dd>
+          <dt>Exposure</dt><dd>China sales divided by worldwide sales, known by March 31, 2025.</dd>
+          <dt>Coverage</dt><dd>Five of six issuers. NVIDIA reports billings and combines China with Hong Kong.</dd>
+          <dt>Fit</dt><dd>Equal weights, an intercept and standardized exposure. This illustrates the calculation and makes no claim about market performance.</dd>
+          <dt>Try it</dt><dd><code>stated examples factors</code></dd>
         </dl>
       </div>
-      <div class="card" role="img" aria-label="Illustrative: once a theme starts moving stocks, a factor built from described exposures captures the shared movement within days, while a statistical factor estimated from returns alone takes most of a year to capture the same amount">
-          <div class="card-head"><span><b>grid_power_constrained</b>boolean</span><span>Illustrative</span></div>
-          <svg class="early" viewBox="0 0 560 250" aria-hidden="true">
-            <text x="24" y="18">Share of the shared movement captured</text>
-            <line class="axis" x1="24" y1="204" x2="540" y2="204"/>
-            <line class="gap" x1="120" y1="34" x2="120" y2="204"/>
-            <path class="moved" d="M24 200 L120 200 C250 198 360 130 540 78"/>
-            <path class="said" d="M24 200 L120 200 C128 120 140 66 190 60 S420 56 540 54"/>
-            <text x="112" y="186" text-anchor="end">Theme starts</text>
-            <text class="t-ac" x="200" y="46">From described exposures</text>
-            <text class="t-fg" x="532" y="150" text-anchor="end">From returns alone</text>
-            <text x="120" y="226" text-anchor="middle">0</text><text x="225" y="226" text-anchor="middle">3 months</text><text x="330" y="226" text-anchor="middle">6 months</text><text x="435" y="226" text-anchor="middle">9 months</text><text x="540" y="226" text-anchor="end">12 months</text>
-          </svg>
-          <dl class="stats">
-        <div><dt>Exposed</dt><dd>71 of 1,004</dd></div>
-        <div><dt>Variance added</dt><dd>+1.8%</dd></div>
-        <div><dt>Controls</dt><dd>3 of 3 pass</dd></div>
-      </dl>
-    </div>
+      <div class="card returns-fit">
+        <div class="card-head"><span><b>FY2024 sales</b></span><span>Simulated returns</span></div>
+        <table aria-label="Reported share of revenue from China and two simulated daily returns in May 2025">
+          <thead><tr><th>Company</th><th>China share</th><th>May 13</th><th>May 14</th></tr></thead>
+          <tbody>
+            <tr><td>KLA</td><td>42.8%</td><td>−1.2%</td><td>+1.2%</td></tr>
+            <tr><td>Applied Materials</td><td>37.2%</td><td>−0.6%</td><td>+0.6%</td></tr>
+            <tr><td>Amphenol</td><td>22.3%</td><td>+0.7%</td><td>−0.7%</td></tr>
+            <tr><td>FormFactor</td><td>13.5%</td><td>+0.4%</td><td>−0.4%</td></tr>
+            <tr><td>Advanced Energy</td><td>7.4%</td><td>+1.1%</td><td>−1.1%</td></tr>
+          </tbody>
+          <tfoot><tr><th scope="row" colspan="2">Factor return per SD</th><td>−0.80%</td><td>+0.80%</td></tr></tfoot>
+        </table>
+        <div class="card-foot">Two simulated days in May 2025 · one standard deviation (SD) of exposure</div>
+      </div>
     </div>
 
     <details open id="measured">
@@ -280,7 +276,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     </details>
 
     <details id="controls">
-      <summary>Controls on every report</summary>
+      <summary>Optional checks in a full factor trial</summary>
       <div class="folded">
         <p>These checks can reveal other explanations for an apparent effect. Each requires its own inputs. The report marks missing checks as unrun.</p>
         <ul>
@@ -293,9 +289,9 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     </details>
 
     <details id="register">
-      <summary>Every test is recorded</summary>
+      <summary>Saved trials and prior tests</summary>
       <div class="folded">
-        <p>The report includes the number of prior trials, including failures. Testing many ideas increases the chance that one looks good by luck.</p>
+        <p>The optional local trial register includes prior trials and failures. The in-memory Python example saves nothing. Testing many ideas increases the chance that one looks good by luck.</p>
       </div>
     </details>
 
@@ -352,7 +348,7 @@ pre mark { background: var(--hl); color: inherit; border-radius: 4px; padding: 1
     <a href="../features/">Features</a>
     <a href="./">Factors</a>
     <a href="../risk-model/">Risk model</a>
-    <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/features.md">Docs</a>
+    <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/factors.md">Docs</a>
     <a href="../task-design-lookahead-bias.pdf">Paper</a>
     <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
   </nav>
