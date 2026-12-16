@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+output=${2:-}
+if [[ -n "$output" ]]; then
+    mkdir "$output"
+    output=$(cd "$output" && pwd)
+fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 unset VIRTUAL_ENV PYTHONPATH
@@ -109,3 +114,8 @@ uv pip check
 python -I -c 'import faiss, numpy, pypdf, pyarrow.parquet, scipy, tiktoken'
 python -I -c 'from stated import factor_fit; from stated.risk import shrinkage, stats'
 python -m unittest discover -s tests -v
+
+# A release uploads exactly the two files tested here, without rebuilding them.
+if [[ -n "$output" ]]; then
+    cp dist/*.whl dist/*.tar.gz "$output/"
+fi
