@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A request to the service that cannot connect, times out or finds the service busy is now tried again three times, with a longer wait each time, before it fails. Before, one dropped connection failed the reading.
+
 ## [0.1.1](https://pypi.org/project/stated-ai/0.1.1/) (2026-12-17)
 
 - Lowered the required SQLite from 3.51.3 to 3.45, so Stated runs on the python.org installers and on Ubuntu 24.04's Python. Before, the first database call failed there. A Python built against the SQLite in macOS, as pyenv builds are, is still refused, now with a message that says why.
