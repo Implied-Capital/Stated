@@ -116,7 +116,7 @@ A session opens only on the forms and items the run counts. Guidance changed in 
 ## Measure reading time and tokens
 
 The [benchmark setup](prepare_benchmark.py) downloads three proxy statements
-from [Stated's SEC compilation](https://statedlabs.com/data/), checks the
+from [Stated's SEC compilation](../../filings-dataset.md), checks the
 Markdown hashes and creates three copies of a local database. Each has just
 one proxy per company and the same bonus definition due on May 4, 2026.
 Run from a checkout with Stated installed. Use a fresh folder outside the

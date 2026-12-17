@@ -44,7 +44,7 @@
     <div class="step">
       <h3><span>2</span>Specify the universe and time window.</h3>
       <dl class="window scope">
-        <div><dt>Companies</dt><dd>Russell 1000</dd><dd>members on each date, or a list of tickers</dd></div>
+        <div><dt>Companies</dt><dd>Every company in the catalog</dd><dd>current and former Russell 1000 members, or a list of tickers</dd></div>
         <div><dt>Date range</dt><dd>2016-01-01 to 2025-12-31</dd></div>
         <div><dt>Frequency</dt><dd>quarterly</dd><dd>or monthly, weekly, daily</dd></div>
         <div><dt>Documents</dt><dd>10-K, 10-Q</dd><dd>or any dated text you load</dd></div>
@@ -71,21 +71,19 @@
   <section id="start" aria-labelledby="setup">
     <div class="guide">
       <h2 id="setup">The same example in code.</h2>
-      <p>Run the destocking question on the Russell 1000 for ten years. Get a DataFrame with one row per company per quarter.</p>
+      <p>Run the destocking question on every company in the catalog for ten years. Get a DataFrame with one row per company per quarter.</p>
       <div class="window">
         <div class="toolbar">Terminal <button data-copy="shell">Copy</button></div>
         <pre id="shell"><code>pip install stated-ai</code></pre>
       </div>
       <p>It works on any text. <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md#bring-your-own-documents">Load a DataFrame or CSV</a> of dated documents.</p>
       <nav aria-label="Resources for getting started">
-        <a href="https://github.com/Implied-Capital/Stated#install">Requirements ↗</a>
         <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md">API guide ↗</a>
       </nav>
     </div>
     <div class="window">
       <div class="toolbar">destocking.py <button data-copy="script">Copy</button></div>
-      <pre id="script"><code><strong>import</strong> pandas <strong>as</strong> pd
-<strong>from</strong> stated <strong>import</strong> Feature
+      <pre id="script"><code><strong>from</strong> stated <strong>import</strong> Feature
 
 destocking = Feature(
     name="reported_destocking",
@@ -97,9 +95,8 @@ destocking = Feature(
     type=str, categories=("yes", "other"),
 )
 
-members = pd.read_csv("russell_1000.csv")
 df = destocking.run(
-    universe=members,
+    universe="catalog",
     start="2016-01-01", end="2025-12-31",
 )
 print(df[["date", "company", "reported_destocking"]])</code></pre>

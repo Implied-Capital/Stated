@@ -212,7 +212,7 @@ stated feature organic_revenue_growth
 stated members business_mix --out mix.csv
 ```
 
-See [coverage and exclusions](capabilities.md#map-coverage). You can also inspect a company's original [published feature data](https://statedlabs.com/features/) independently. Download its JSON and the three small files that describe the release:
+See [coverage and exclusions](capabilities.md#map-coverage). You can also inspect a company's original [published feature data](published-features.md) independently. Download its JSON and the three small files that describe the release:
 
 ```bash
 mkdir -p organic_revenue_growth/companies

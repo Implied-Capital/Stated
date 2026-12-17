@@ -1,6 +1,6 @@
 # The base layer
 
-The base is a published, read-only graph of US public companies, their SEC filings and [dated readings from those filings](capabilities.md#map-coverage). You can search the [Stated SEC filings dataset](https://statedlabs.com/data/#sec-filings), open the map and trace a feature value to the passage it cites in the same research folder.
+The base is a published, read-only graph of US public companies, their SEC filings and [dated readings from those filings](capabilities.md#map-coverage). You can search the [Stated SEC filings dataset](filings-dataset.md), open the map and trace a feature value to the passage it cites in the same research folder.
 
 It is a starting point. Every user gets the same file, and SEC filings are among the most widely read documents in the market, so a feature built only from the base layer is one anyone can build. An edge is more likely to come from what you add on top: your own documents, your own subjects and your own feature definitions.
 
@@ -97,7 +97,7 @@ A session opened at a cutoff sees a filing from the day the SEC accepted it, and
 - **Other documents.** No amended filings, exhibits other than exhibit 99, registration statements, insider trades, institutional holdings, earnings call transcripts, news or research. Images and charts in a filing are left out, as are exhibits filed as scans.
 - **Complete relationship coverage.** A missing link can mean the company or date was never covered. Customer and pending deal counts cover [selected filings](map.md#additional-disclosure-sample) from seven companies. The broader [acquisition filings](map.md#acquisition-filings) include reports by buyers and targets with quoted evidence. Upgrade Stated and run `stated pull` to add them to an existing base.
 
-The dataset's [known limits](https://statedlabs.com/data/#sec-filings) apply to the text and the labels here as they do there.
+The dataset's [known limits](filings-dataset.md#known-limits) apply to the text and the labels here as they do there.
 
 ## Bring your own data
 
