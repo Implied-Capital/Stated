@@ -46,7 +46,8 @@ Expect two relationships in the bundled example. Verify Apple against the annual
 
 Use PyPI Trusted Publishing for `stated-ai`. The publisher must specify
 `Implied-Capital/Stated`, workflow `publish-pypi.yml` and environment `pypi`.
-Restrict the GitHub environment to approved release tags. For the first
+The GitHub environment accepts any tag matching `pypi-v*`, so a new
+version needs no change to its settings. For the first
 release, configure a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
 under the PyPI account that should own the project.
 
@@ -55,7 +56,10 @@ verified commit. The workflow checks the version and runs the package
 checks. A separate job can publish the tested archives using a short-lived
 identity. Check the release on PyPI, compare the two SHA-256 hashes with
 the build log, then run `pip install stated-ai` and `stated examples transcripts`
-in a fresh environment. Keep GitHub release drafts separate from this tag.
+in a fresh environment. PyPI's index can serve the previous version for a
+minute after the upload, so install `stated-ai==<VERSION>`. Then publish the
+GitHub release from the same tag with `gh release create pypi-v<VERSION> --verify-tag`,
+using the changelog entry as its notes.
 
 ## Roll back
 
