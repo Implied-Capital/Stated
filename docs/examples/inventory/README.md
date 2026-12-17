@@ -14,7 +14,7 @@ keeps those definitions fixed and changes how the reader gets evidence.
 ## Sample
 
 Use Stated's SEC Markdown compilation and index from the
-[base data](https://statedlabs.com/data/) (CC BY 4.0). The trial used
+[base data](../../filings-dataset.md) (CC BY 4.0). The trial used
 index SHA-256 `2512451d36ef5248560d794fd728eb1661785ec8a821f22aeb32670d4632f670`.
 The script checks a digest of the selected rows so subsequent additions
 outside the study period need not invalidate the sample.

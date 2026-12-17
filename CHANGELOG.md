@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Moved the [SEC filings dataset](docs/filings-dataset.md) and [published features](docs/published-features.md) guides from the website into the repository. The website is now the homepage alone.
+
 ## [0.1.0](https://pypi.org/project/stated-ai/0.1.0/) (2026-12-16)
 
 - Renamed the Python distribution to `stated-ai`. Python imports and the `stated` command stay the same. Use a fresh environment if you installed an earlier build under the name `stated`.
