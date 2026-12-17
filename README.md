@@ -2,8 +2,6 @@
 
 **Build point-in-time features from unstructured data.** Ask a question across companies and dates. Bring earnings calls, news or research notes, or start with our SEC filings dataset. Get a pandas DataFrame and trace each reading to the source. 
 
-For example, "How wide was management’s full-year earnings guidance? Extract the low and high from a call, then divide the spread by the midpoint."
-
 ## Installation and requirements
 
 Use Python 3.12+ with SQLite 3.45+ and FTS5. If your Python ships an older SQLite, or was built against the one in macOS, [use a uv-managed Python](https://github.com/Implied-Capital/Stated/blob/main/CONTRIBUTING.md#develop-locally).
