@@ -17,8 +17,8 @@
 <header>
   <a href="./"><img width="106" height="24" src="logo.svg" alt="Stated"></a>
   <nav aria-label="Main">
-    <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md">Docs</a>
-    <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
+    <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md" target="_blank" rel="noopener">Docs</a>
+    <a href="https://github.com/Implied-Capital/Stated" target="_blank" rel="noopener">GitHub</a>
     <a class="button" href="#start">Get started</a>
   </nav>
 </header>
@@ -44,7 +44,7 @@
     <div class="step">
       <h3><span>2</span>Specify the universe and time window.</h3>
       <dl class="window scope">
-        <div><dt>Companies</dt><dd>Every company in the catalog</dd><dd>current and former Russell 1000 members, or a list of tickers</dd></div>
+        <div><dt>Companies</dt><dd>Current and former Russell 1000 members</dd><dd>or a list of tickers</dd></div>
         <div><dt>Date range</dt><dd>2016-01-01 to 2025-12-31</dd></div>
         <div><dt>Frequency</dt><dd>quarterly</dd><dd>or monthly, weekly, daily</dd></div>
         <div><dt>Documents</dt><dd>10-K, 10-Q</dd><dd>or any dated text you load</dd></div>
@@ -71,14 +71,14 @@
   <section id="start" aria-labelledby="setup">
     <div class="guide">
       <h2 id="setup">The same example in code.</h2>
-      <p>Run the destocking question on every company in the catalog for ten years. Get a DataFrame with one row per company per quarter.</p>
+      <p>Run the destocking question on every current and former Russell 1000 member for ten years. Get a DataFrame with one row per company per quarter.</p>
       <div class="window">
         <div class="toolbar">Terminal <button data-copy="shell">Copy</button></div>
         <pre id="shell"><code>pip install stated-ai</code></pre>
       </div>
-      <p>It works on any text. <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md#bring-your-own-documents">Load a DataFrame or CSV</a> of dated documents.</p>
+      <p>It works on any text. <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md#bring-your-own-documents" target="_blank" rel="noopener">Load a DataFrame or CSV</a> of dated documents.</p>
       <nav aria-label="Resources for getting started">
-        <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md">API guide ↗</a>
+        <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md" target="_blank" rel="noopener">API guide ↗</a>
       </nav>
     </div>
     <div class="window">
@@ -96,7 +96,7 @@ destocking = Feature(
 )
 
 df = destocking.run(
-    universe="catalog",
+    universe="catalog",  <i># current and former Russell 1000 members</i>
     start="2016-01-01", end="2025-12-31",
 )
 print(df[["date", "company", "reported_destocking"]])</code></pre>
@@ -106,9 +106,9 @@ print(df[["date", "company", "reported_destocking"]])</code></pre>
 <footer>
   <a href="./"><img width="85" height="20" src="logo.svg" alt="Stated"></a>
   <nav aria-label="Resources">
-    <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md">Docs</a>
-    <a href="https://github.com/Implied-Capital/Stated">GitHub</a>
-    <a href="task-design-lookahead-bias.pdf">Lookahead paper</a>
+    <a href="https://github.com/Implied-Capital/Stated/blob/main/docs/python-api.md" target="_blank" rel="noopener">Docs</a>
+    <a href="https://github.com/Implied-Capital/Stated" target="_blank" rel="noopener">GitHub</a>
+    <a href="task-design-lookahead-bias.pdf" target="_blank" rel="noopener">Lookahead paper</a>
   </nav>
 </footer>
 </body>

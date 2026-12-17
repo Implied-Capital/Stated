@@ -65,6 +65,7 @@ mark { color: inherit; background: var(--highlight); }
 pre { font: .85rem/1.68 var(--mono); background: var(--wash); padding: 20px; margin: 0; overflow-x: auto; }
 pre code { font: inherit; }
 strong { color: var(--blue); font-weight: 500; }
+pre i { color: var(--muted); font-style: normal; }
 
 /* How it works: one column on a full-width band, one window per step. */
 #examples {
