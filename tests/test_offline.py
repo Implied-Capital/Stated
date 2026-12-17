@@ -114,7 +114,7 @@ class OfflineExamples(unittest.TestCase):
         from stated import LayerWriter, RecordStore
 
         guide = Path(__file__).resolve().parents[1] / "README.md"
-        section = guide.read_text(encoding="utf-8").split("## Extract your own feature")[1].split("## ")[0]
+        section = guide.read_text(encoding="utf-8").split("## Create a feature")[1].split("## ")[0]
         preview, run = re.findall(r"```python\n(.*?)```", section, re.S)
         with TemporaryDirectory() as folder, chdir(folder), patch.dict("os.environ", STATED_DB="research.sqlite"):
             base = LayerWriter("research.sqlite", name="base", version="test", author_id="loader")

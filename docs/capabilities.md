@@ -1,6 +1,6 @@
 # What you can reproduce
 
-Start with [installation](../README.md#install) and `stated doctor`. A checkout
+Start with [installation](../README.md#installation-and-requirements) and `stated doctor`. A checkout
 includes the scripts and tests used below. The installed package includes the
 local app, skills, Skyworks demo and [Python examples](examples/README.md). Real trading inputs, agent credentials
 and the full document base are separate.
