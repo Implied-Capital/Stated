@@ -42,3 +42,21 @@ jobs:
           uv pip install --python env/bin/python '.[cli,index,evaluation,published,risk,factors]'
           env/bin/python -c "import sqlite3, sys; print(sys.version, sqlite3.sqlite_version); assert sqlite3.sqlite_version_info[:2] == (3, 45)"
           env/bin/python -m unittest discover -s tests
+
+  windows:
+    # The runner's own Python comes from the python.org installer, the one most Windows users have.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+      - shell: bash
+        run: |
+          uv venv --python-preference only-system --python 3.12 env
+          uv pip install --python env/Scripts/python.exe '.[cli,index,evaluation,published,risk,factors]'
+          env/Scripts/python.exe -c "import sqlite3, sys; print(sys.version, sqlite3.sqlite_version)"
+          env/Scripts/python.exe -m unittest discover -s tests
