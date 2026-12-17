@@ -13,10 +13,13 @@ at its cutoff. The date is passed to the service as well, which refuses what it 
 """
 
 from hashlib import sha256
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
+from random import random
 from tempfile import NamedTemporaryFile
+from time import sleep
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
@@ -24,6 +27,9 @@ from urllib.request import Request, urlopen
 _AGENT = {"User-Agent": "stated"}
 SERVICE = "https://api.statedlabs.com"  # The service that holds the base layer's documents. It logs the questions searched.
 DEFAULT_CACHE_MB = 1000
+_WAITS = (1, 2, 4)  # Seconds before each further try of a read the service did not answer, give or take half.
+_BUSY = (429, 502, 503, 504)  # Too many requests, or the service was restarting or slow behind its proxy.
+_LONGEST_WAIT = 30
 
 
 def service_address() -> str | None:
@@ -90,26 +96,46 @@ class TextCache:
                 total -= size
 
 
+def _pause(wait: float, asked) -> float:
+    """How long to wait before the next try: the step, spread so that a run's workers do not all return at once,
+    or the seconds the service asked for in Retry-After when that is longer."""
+    try:
+        asked = min(float(asked), _LONGEST_WAIT)
+    except (TypeError, ValueError):
+        asked = 0
+    return max(wait * (0.5 + random()), asked)
+
+
 def _ask(address: str, path: str, query: dict, missing: str, open_url=urlopen) -> dict:
     """A service's answer to one read. KeyError(missing) when it has nothing by that name, or does not show it
-    at the cutoff; RuntimeError when it cannot be reached or answers with something else."""
+    at the cutoff; RuntimeError when it cannot be reached or answers with something else. A read is safe to
+    repeat, so one that fails to connect, or that the service is too busy to answer, is tried again after each
+    of _WAITS before it is an error."""
     query = {name: value for name, value in query.items() if value is not None}
     url = f"{address}{path}" + (f"?{urlencode(query, doseq=True)}" if query else "")
-    try:
-        with open_url(Request(url, headers=_AGENT), timeout=60) as response:
-            answer = json.loads(response.read())
-    except HTTPError as error:
-        if error.code == 404:
-            raise KeyError(missing) from None
+    for wait in (*_WAITS, None):
         try:
-            said = json.loads(error.read())["error"]
-        except (ValueError, KeyError, TypeError):
-            said = f"HTTP {error.code}"
-        raise RuntimeError(f"{address} refused the request: {said}") from None
-    except (URLError, TimeoutError) as error:
-        raise RuntimeError(f"could not reach {address}: {getattr(error, 'reason', error)}") from None
-    except ValueError:
-        answer = None
+            with open_url(Request(url, headers=_AGENT), timeout=60) as response:
+                answer = json.loads(response.read())
+        except HTTPError as error:
+            if error.code == 404:
+                raise KeyError(missing) from None
+            if wait is not None and error.code in _BUSY:
+                sleep(_pause(wait, error.headers.get("Retry-After") if error.headers else None))
+                continue
+            try:
+                said = json.loads(error.read())["error"]
+            except (ValueError, KeyError, TypeError):
+                said = f"HTTP {error.code}"
+            raise RuntimeError(f"{address} refused the request: {said}") from None
+        except (OSError, HTTPException) as error:  # No connection, one that timed out, or one cut off mid-answer.
+            if wait is not None:
+                sleep(_pause(wait, None))
+                continue
+            raise RuntimeError(f"could not reach {address}: {getattr(error, 'reason', error)}") from None
+        except ValueError:
+            answer = None
+        break
     if not isinstance(answer, dict):
         raise RuntimeError(f"{url} did not answer as a Stated service does")
     return answer

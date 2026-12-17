@@ -9,9 +9,11 @@ from unittest.mock import patch
 import json
 
 import gzip
+from io import BytesIO
+from urllib.error import HTTPError, URLError
 from uuid import NAMESPACE_URL, uuid5
 
-from stated import Embedder, LayerWriter, RecordStore, Reranker, retrieve
+from stated import Embedder, LayerWriter, RecordStore, Reranker, hosted, retrieve
 from stated.embedding import DIMENSIONS
 from stated.pull import start_from_catalog
 from stated.serve import make_server
@@ -72,6 +74,7 @@ class TextFromServiceTests(unittest.TestCase):
         """The service is gone, and says so at once: nothing listens at its address."""
         self.server.shutdown()
         self.server.server_close()
+        self.enterContext(patch("stated.hosted.sleep"))  # The waits between tries are not part of these tests.
 
     def cached(self):
         return sorted(path.name for path in self.cache.iterdir()) if self.cache.is_dir() else []
@@ -238,8 +241,61 @@ class SearchFromServiceTests(unittest.TestCase):
         self.assertFalse(self.log.exists())
         self.server.shutdown()
         self.server.server_close()
-        with RecordStore(self.path) as db, self.assertRaisesRegex(RuntimeError, "could not reach"):
+        with patch("stated.hosted.sleep"), RecordStore(self.path) as db, self.assertRaisesRegex(RuntimeError, "could not reach"):
             self.find(db, about=self.company)
+
+
+class Service:
+    """A service that gives each answer in turn: an HTTP status with its headers, an exception, or a body."""
+
+    def __init__(self, *answers):
+        self.answers, self.asked = list(answers), 0
+
+    def __call__(self, request, timeout):
+        self.asked += 1
+        answer = self.answers.pop(0)
+        if isinstance(answer, tuple):
+            status, headers = answer
+            raise HTTPError(request.full_url, status, "", headers, BytesIO(b""))
+        if isinstance(answer, Exception):
+            raise answer
+        return BytesIO(json.dumps(answer).encode())
+
+
+class TryAgainTests(unittest.TestCase):
+    """A read the service did not answer is asked again after a wait, a few times, before it is an error."""
+
+    def setUp(self):
+        self.waits = []
+        self.enterContext(patch("stated.hosted.sleep", self.waits.append))
+        self.enterContext(patch("stated.hosted.random", lambda: 0.5))  # Each wait is exactly its step.
+
+    def ask(self, service):
+        return hosted.fetch_text("http://service", "report", open_url=service)
+
+    def test_a_busy_or_unreachable_service_is_asked_again_with_longer_waits(self):
+        service = Service((503, {}), URLError("refused"), TimeoutError("timed out"), {"text": "Volume grew 4%."})
+        self.assertEqual(self.ask(service), b"Volume grew 4%.")
+        self.assertEqual((service.asked, self.waits), (4, [1, 2, 4]))
+
+    def test_the_wait_a_service_asks_for_is_kept_up_to_a_limit(self):
+        service = Service((429, {"Retry-After": "9"}), (429, {"Retry-After": "600"}), (429, {"Retry-After": "soon"}), {"text": ""})
+        self.ask(service)
+        self.assertEqual(self.waits, [9, 30, 4])
+
+    def test_after_the_last_try_the_failure_is_reported(self):
+        with self.assertRaisesRegex(RuntimeError, "could not reach http://service: refused"):
+            self.ask(Service(*[URLError("refused")] * 4))
+        with self.assertRaisesRegex(RuntimeError, "refused the request: HTTP 502"):
+            self.ask(Service(*[(502, {})] * 4))
+        self.assertEqual(self.waits, [1, 2, 4] * 2)
+
+    def test_an_answer_that_would_not_change_is_not_asked_for_twice(self):
+        for status, error in ((404, KeyError), (400, RuntimeError)):
+            service = Service((status, {}), {"text": ""})
+            with self.assertRaises(error):
+                self.ask(service)
+            self.assertEqual((service.asked, self.waits), (1, []))
 
 
 class StartFromCatalogTests(unittest.TestCase):

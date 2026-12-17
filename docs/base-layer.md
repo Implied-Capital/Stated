@@ -36,7 +36,7 @@ What the service sees, and what it does not:
 - **It sees which filings are opened and every question searched, and it logs the questions**: when each was asked, its cutoff date, the company or filings searched and the question, with nothing about who asked. A question can show what a feature is looking for. If that matters to you, hold the base yourself, as below.
 - It never receives your feature definitions, your values, your findings or your own documents. Listing a company's filings and applying a cutoff happen on your machine, from the catalog.
 - A search inside a company's filings is started by the service, which returns candidate passages; they are scored and cut into excerpts on your machine with your own key, as for any search. A citation is always resolved against the filing's whole text, which is checked against its hash.
-- Feature runs need the service to be reachable. Text already in the cache is read without it.
+- Feature runs need the service to be reachable. Text already in the cache is read without it. A request that cannot connect, or that the service is too busy to answer, is tried again three times over about seven seconds before it fails.
 
 **Hold it yourself.** The full base carries every filing's text, passages and embeddings, and nothing leaves your machine. The download is about 11 GB and opens out to about 34 GB. It is too large to copy into another database, so it becomes your research database, and your own work goes in a layer beside it in the same file.
 
