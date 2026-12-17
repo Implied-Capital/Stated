@@ -16,7 +16,7 @@ You'll need Claude Code and an OpenRouter API key in order to create your own fe
 
 **How much of each supplier’s revenue came from Apple?** Preview the answer for Skyworks, then track both Skyworks and Cirrus Logic using the 10-Ks available at each quarter end.
 
-Sign in to [Claude Code](https://code.claude.com) and set `OPENROUTER_API_KEY`. The first preview downloads the SEC filing catalog (about 158 MB). The search service logs queries, OpenRouter ranks passages, and Claude Haiku 5.5 reads the selected excerpts. [Preview and run can incur charges](https://github.com/Implied-Capital/Stated/blob/main/docs/cli.md#read-one-filing).
+Sign in to [Claude Code](https://code.claude.com) and set `OPENROUTER_API_KEY`. The first preview downloads the SEC filing catalog (about 158 MB). OpenRouter ranks passages, and Claude Haiku 5.5 reads the selected excerpts. [Preview and run can incur charges](https://github.com/Implied-Capital/Stated/blob/main/docs/cli.md#read-one-filing).
 
 ```python
 from stated import Feature
