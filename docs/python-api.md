@@ -171,7 +171,8 @@ See [reviewing the evidence](features.md) for the graph and export details.
 The first run saves the procedure and schedule. Use a new name if you change
 the question, type, filing selection or schedule. Runs process four companies
 in parallel by default (`workers=1` to `32`) and print progress to stderr
-unless `progress=False`. Each company's dates run in order. A failed run
+unless `progress=False`: first the cutoffs pending and about how many documents
+there are to read, then a rough time left as cutoffs finish. Each company's dates run in order. A failed run
 raises an error with the number of pending dates. Rerun the same call to
 finish the work. Completed dates stay in the returned table.
 

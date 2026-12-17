@@ -1,4 +1,6 @@
+from contextlib import redirect_stderr
 import gzip
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -119,8 +121,12 @@ class LocalDocuments(unittest.TestCase):
         plan = dict(subjects=["north"], start="2025-01-01", end="2025-06-30")
         self.assertEqual(orders.estimate(**plan)["estimated_readings"], 2)
         replies = ['{"value":8,"text":"Growth","passages":[1]}', '{"value":-5,"text":"Decline","passages":[1]}']
-        with patch("stated.harness.ClaudeCode.answer_filing", side_effect=replies):
-            frame = orders.run(**plan, progress=False)
+        with patch("stated.harness.ClaudeCode.answer_filing", side_effect=replies), \
+                redirect_stderr(StringIO()) as log:
+            frame = orders.run(**plan)
+            self.assertIn("orders  2 of 2 cutoffs pending, about 2 documents to read", log.getvalue())
+            self.assertIn("orders  1/2  Acme  2025-03-31  about 1 min left", log.getvalue())
+            self.assertIn("orders  2/2  Acme  2025-06-30\n", log.getvalue())
             self.assertEqual(frame.orders.tolist(), [8, -5])
             self.assertEqual(frame.subject.tolist(), ["north", "north"])
             self.assertTrue(frame.orders_available.isna().all())

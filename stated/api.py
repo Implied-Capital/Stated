@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import sys
 from threading import Lock
+from time import monotonic
 from typing import TYPE_CHECKING
 
 from .derived import Operand, from_table, saved, saved_rows, shares
@@ -30,6 +31,11 @@ def _pandas():
 
 def _today():
     return datetime.now(UTC).date().isoformat()
+
+
+def _duration(seconds):
+    minutes = max(1, round(seconds / 60))
+    return f"{minutes} min" if minutes < 90 else f"{minutes / 60:.1f} h"
 
 
 def _workspace(db, *, create=True):
@@ -287,14 +293,12 @@ class Feature(Operand):
                         raise ValueError(f"{self.name} has a different schedule. Choose a new feature name.")
         return path, definition, companies, dates, every, days
 
-    def estimate(self, tickers=None, *, ciks=None, subjects=None, universe=None, start, end=None,
-                 frequency="quarterly", sample=None):
-        """Count remaining dates and distinct latest documents. A preview supplies observed reader cost."""
-        path, definition, companies, dates, _, days = self._plan(tickers, ciks, universe, start, end, frequency, subjects)
+    def _pending(self, path, definition, dates, last):
+        """Cutoffs still without a value, and how many of them bring a document the last cutoff had not seen."""
         readings = pending = 0
-        with RecordStore(path, as_of=days[-1], read_only=True) as store:
+        with RecordStore(path, as_of=last, read_only=True) as store:
             for identity, selected in dates.items():
-                missing = set(_missing_dates(store, definition, identity, days[-1], selected)) if definition else selected
+                missing = set(_missing_dates(store, definition, identity, last, selected)) if definition else selected
                 pending += len(missing)
                 if not missing:
                     continue
@@ -308,6 +312,13 @@ class Feature(Operand):
                     if day in missing and latest > previous:
                         readings += 1
                     previous = latest
+        return pending, readings
+
+    def estimate(self, tickers=None, *, ciks=None, subjects=None, universe=None, start, end=None,
+                 frequency="quarterly", sample=None):
+        """Count remaining dates and distinct latest documents. A preview supplies observed reader cost."""
+        path, definition, companies, dates, _, days = self._plan(tickers, ciks, universe, start, end, frequency, subjects)
+        pending, readings = self._pending(path, definition, dates, days[-1])
         cost = None
         if sample is not None:
             if (not isinstance(sample, _pandas().DataFrame) or "usage" not in sample.attrs
@@ -345,12 +356,12 @@ class Feature(Operand):
                 definition = store.define_feature(**self._spec())
             if definition.start is None or definition.start > days[0]:
                 definition = store.schedule_feature(definition.id, every=every, start=days[0])
-            total = sum(len(_missing_dates(store, definition, key, days[-1], cutoffs))
-                        for key, cutoffs in dates.items())
+        total, readings = self._pending(path, definition, dates, days[-1])
 
         if progress:
-            print(f"{self.name}  {total} of {sum(map(len, dates.values()))} pending", file=sys.stderr, flush=True)
-        completed, lock = 0, Lock()
+            print(f"{self.name}  {total:,} of {sum(map(len, dates.values())):,} cutoffs pending, "
+                  f"about {readings:,} documents to read", file=sys.stderr, flush=True)
+        completed, lock, started = 0, Lock(), monotonic()
 
         def report(result):
             nonlocal completed
@@ -358,7 +369,9 @@ class Feature(Operand):
                 with lock:
                     completed += int(result.done)
                     if not result.done or completed in (1, total) or completed % max(1, total // 100) == 0:
-                        print(f"{self.name}  {completed}/{total}  {result.subject}  {result.date}"
+                        left = (monotonic() - started) / completed * (total - completed) if completed else 0
+                        print(f"{self.name}  {completed:,}/{total:,}  {result.subject}  {result.date}"
+                              + (f"  about {_duration(left)} left" if result.done and completed < total else "")
                               + ("" if result.done else f"  {result.detail}"), file=sys.stderr, flush=True)
 
         if total:
