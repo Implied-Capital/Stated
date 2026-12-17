@@ -17,7 +17,7 @@ and measures how much it costs to reuse independent readings.
 ## Reproduce the run
 
 Run from a checkout with Stated installed. Preparation downloads about
-50 MB from [Stated's SEC compilation](https://statedlabs.com/data/) and
+50 MB from [Stated's SEC compilation](../../filings-dataset.md) and
 checks each Markdown hash. The middle command uses your Claude Code
 login and can incur charges. Use an empty folder for each comparison.
 

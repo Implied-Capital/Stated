@@ -58,7 +58,7 @@ software and say nothing about forecast performance in actual markets.
 
 The same command writes `display.json` and a new `risk-map/` directory.
 The [generator](../../../stated/risk/map.py) converts three saved one-day
-forecasts into the website's file format. It writes a company index, a
+forecasts into packed map files. It writes a company index, a
 snapshot per date and 16 shards of simulated sales disclosures. To repeat
 the export from the checkout into another new directory, run
 
@@ -85,8 +85,7 @@ sums positive within-group covariance divided by the pair's forecast
 volatilities, excluding market and cross-group terms. Its five slots are
 industry, style, mix, deal and other. Ranking keeps the strongest eight at
 either endpoint. These descriptive strengths can differ from correlation.
-This example contains no deals. The website's 31 historical snapshots use
-a different stored model run with inputs outside this checkout.
+This example contains no deals.
 
 ## Keep sector and add one component
 
