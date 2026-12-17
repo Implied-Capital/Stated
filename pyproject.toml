@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stated-ai"
-version = "0.1.1"
+version = "0.1.2"
 license = "MIT"
 description = "Build point-in-time features from unstructured data in Python"
 readme = "README.md"

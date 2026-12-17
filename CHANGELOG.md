@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.1.2](https://pypi.org/project/stated-ai/0.1.2/) (2026-12-17)
 
 - A request to the service that cannot connect, times out or finds the service busy is now tried again three times, with a longer wait each time, before it fails. Before, one dropped connection failed the reading.
 
