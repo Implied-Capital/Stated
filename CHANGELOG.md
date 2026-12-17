@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.1.1](https://pypi.org/project/stated-ai/0.1.1/) (2026-12-17)
 
 - Lowered the required SQLite from 3.51.3 to 3.45, so Stated runs on the python.org installers and on Ubuntu 24.04's Python. Before, the first database call failed there. A Python built against the SQLite in macOS, as pyenv builds are, is still refused, now with a message that says why.
 - A run now starts by printing how many cutoffs are pending and about how many documents it will read, and its progress lines give a rough time left.
