@@ -67,7 +67,7 @@ for name in ("LICENSE", "NOTICE"):
     resource = next(item for item in package.files if item.name == name)
     if name == "NOTICE":
         assert "Olivier Ledoit and Michael Wolf" in resource.read_text()
-assert sqlite3.sqlite_version_info >= (3, 51, 3)
+assert sqlite3.sqlite_version_info >= (3, 45, 0)
 with closing(sqlite3.connect(":memory:")) as database:
     database.execute("CREATE VIRTUAL TABLE docs USING fts5(text)")
 PY

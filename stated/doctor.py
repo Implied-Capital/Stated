@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 from .embedding import embedder_from_environment
 from .hosted import service_address
 from .reranking import OpenRouterReranker, reranker_off
-from .store import MIN_SQLITE, _SCHEMA_VERSION
+from .store import _SCHEMA_VERSION, sqlite_problem
 from .ui.server import HARNESSES, workspace_path
 
 
@@ -66,8 +66,12 @@ def diagnose(db_path: Path | None = None) -> dict:
                        "detail": detail, "remedy": None if passed else remedy})
 
     check("python", sys.version_info >= (3, 12), sys.version.split()[0], "Install Stated with Python 3.12 or later.")
-    check("sqlite", sqlite3.sqlite_version_info >= MIN_SQLITE, sqlite3.sqlite_version,
-          "Use a Python linked to SQLite 3.51.3 or later, then reinstall Stated with that Python.")
+    try:
+        problem = sqlite_problem()
+    except sqlite3.Error:
+        problem = "SQLite could not be opened."
+    check("sqlite", problem is None, sqlite3.sqlite_version,
+          f"{problem} Reinstall Stated with a Python from uv, Homebrew or python.org.")
     try:
         with closing(sqlite3.connect(":memory:")) as database:
             database.execute("CREATE VIRTUAL TABLE docs USING fts5(text)")

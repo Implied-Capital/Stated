@@ -73,13 +73,31 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(checks["schema"]["status"], "blocked")
 
     def test_old_sqlite_missing_fts_and_incomplete_install(self):
-        with patch("sqlite3.sqlite_version_info", (3, 51, 2)), patch("sqlite3.connect", side_effect=sqlite3.Error), \
+        with patch("sqlite3.sqlite_version_info", (3, 44, 2)), patch("sqlite3.connect", side_effect=sqlite3.Error), \
                 patch("stated.doctor.__file__", str(self.folder / "doctor.py")):
             checks = self.report(1)
         for name in ("sqlite", "fts5", "resources"):
             self.assertEqual(checks[name]["status"], "blocked")
         for name in ("schema.sql", "ui/static/app.js", "skills/stated-model/SKILL.md"):
             self.assertIn(name, checks["resources"]["detail"])
+
+    def test_the_sqlite_built_into_macos_is_refused_by_name(self):
+        from stated import RecordStore
+
+        class Apple:
+            def execute(self, sql):
+                return self
+
+            def fetchone(self):
+                return ("2025-11-04 19:38:17 5af0c8c68c84cdfb18ba5114dcaapl",)
+
+            def close(self):
+                pass
+
+        with patch("sqlite3.connect", return_value=Apple()):
+            self.assertEqual(self.report(1)["sqlite"]["status"], "blocked")
+            with self.assertRaisesRegex(RuntimeError, "built into macOS.*uv, Homebrew or python.org"):
+                RecordStore(":memory:")
 
     def test_provider_selection_without_credentials_in_either_output(self):
         os.environ.update(OPENAI_API_KEY="private-key", OPENROUTER_API_KEY="private-key",

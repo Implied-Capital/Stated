@@ -25,3 +25,20 @@ jobs:
         with:
           enable-cache: false
       - run: bash tools/check-package.sh ${{ matrix.python }}
+
+  stock-python:
+    # Ubuntu 24.04's own Python links SQLite 3.45, the oldest the store accepts.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+      - run: |
+          uv venv --python /usr/bin/python3 env
+          uv pip install --python env/bin/python '.[cli,index,evaluation,published,risk,factors]'
+          env/bin/python -c "import sqlite3, sys; print(sys.version, sqlite3.sqlite_version); assert sqlite3.sqlite_version_info[:2] == (3, 45)"
+          env/bin/python -m unittest discover -s tests
