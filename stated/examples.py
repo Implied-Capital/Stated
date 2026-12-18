@@ -4,7 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
-from .api import Feature, _pandas
+from .api import Feature
+from .frames import _pandas
 from .geography import geographic_exposure
 from .returns import factor_returns
 from .revenue import revenue_quality

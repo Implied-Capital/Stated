@@ -4,7 +4,7 @@ import csv
 import json
 import re
 
-from ..features import _day
+from ..dates import _day
 
 
 def reports(database, trial=None, date=None):

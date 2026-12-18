@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import sqlite3
 
+from .dates import _day
 from .layer_references import REFERENCE_VERSION, hash_references, references, resolve, write_references
 
 
@@ -93,7 +94,7 @@ def _hash_definitions(digest, definitions):
 
 def _install_definitions(db: sqlite3.Connection, definitions: list) -> None:
     """Reuse identical definitions. Never replace a workspace's instructions or fork a key."""
-    from .features import EVERY, _check, _day
+    from .features import EVERY, _check
 
     columns = [name.strip() for name in _FEATURE_COLUMNS.split(",")]
     for row in definitions:

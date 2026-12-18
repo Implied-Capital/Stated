@@ -6,9 +6,11 @@ import json
 from math import isclose
 import re
 
-from .api import Feature, _pandas
+from .api import Feature
+from .dates import _source_time
 from .feature_runs import run_features
-from .features import _source_time, _values
+from .features import _values
+from .frames import _pandas
 from .harness import ClaudeCode
 from .store import RecordStore
 

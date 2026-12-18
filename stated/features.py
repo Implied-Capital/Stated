@@ -22,6 +22,8 @@ from typing import Iterable
 import json
 from uuid import uuid4
 
+from .dates import _day, _is_day, _source_time, _today
+
 TYPES = ("number", "count", "boolean", "category", "date")
 EVERY = ("day", "weekday", "week", "month", "quarter")
 
@@ -179,6 +181,20 @@ def _check(key, instructions, type, units, min, max, categories, formula, author
     if formula is not None:
         from .formulas import parse
         parse(formula)
+
+
+def _is_set(definition) -> bool:
+    """Whether a definition's value is a set over a closed list: a number with categories (docs/map.md)."""
+    return definition.type == "number" and definition.categories is not None
+
+
+def _value_type(definition) -> str:
+    if definition.type == "category":
+        return "category, one of " + ", ".join(definition.categories or ())
+    limits = [f"{name} {limit}" for name, limit in (("min", definition.min), ("max", definition.max))
+              if limit is not None]
+    return definition.type + "".join(f", {part}" for part in
+                                     ([f"units {definition.units}"] if definition.units else []) + limits)
 
 
 def fits(definition: FeatureDefinition, value: object) -> bool:
@@ -351,7 +367,7 @@ def _subjects(store, subject_ids):
 def _schedule(store, definition, start, end):
     if definition.every is None:
         raise ValueError(f"feature {definition.key} has no schedule; set one with schedule-feature")
-    end = _day(end or store.as_of or datetime.now(UTC).date().isoformat(), "end")
+    end = _day(end or store.as_of or _today(), "end")
     start = _day(start or definition.start, "start")
     if store.as_of is not None and end > store.as_of:
         raise ValueError(f"end is after the cutoff {store.as_of}")
@@ -604,23 +620,6 @@ def selected(store, features) -> dict[str, FeatureDefinition]:
     return {d.id: d for d in chosen}
 
 
-def _source_time(attributes: dict) -> datetime | None:
-    """The public instant in UTC. A captured page cannot be used before it was retrieved."""
-    stamps = [attributes[k] for k in ("published", "retrieved_at") if k in attributes]
-    times = []
-    for stamp in stamps:
-        if not isinstance(stamp, str):
-            return None
-        try:
-            instant = datetime.fromisoformat(stamp)
-            if instant.tzinfo is None:  # Includes date-only releases. Never assume midnight.
-                return None
-            times.append(instant.astimezone(UTC))
-        except (ValueError, OverflowError):
-            return None
-    return max(times, default=None)
-
-
 def _available(store, value_key: int, day: str, *, standing=None) -> str | None:
     """Latest evidence time for this version. Follow its inputs, never the value it updates."""
     from .relationships import _members
@@ -693,7 +692,7 @@ def table(store, features, subject_ids, *, start: str, end: str | None, every: s
     definitions = selected(store, features)
     if every not in ("day", "weekday"):
         raise ValueError("every is day or weekday")
-    end = _day(end or store.as_of or datetime.now(UTC).date().isoformat(), "end")
+    end = _day(end or store.as_of or _today(), "end")
     start = _day(start, "start")
     if start > end:
         raise ValueError("start must not be after end")
@@ -840,19 +839,6 @@ def _latest(store, feature_id: str, subject_id: str, *, before=None):
             {cutoff} ORDER BY v.as_of DESC, v.record_key DESC LIMIT 1""",
         (feature_id, store._record_key(subject_id), *args)).fetchone()
     return None if row is None else store.read(row[0])
-
-
-def _is_day(value: object) -> bool:
-    try:
-        return isinstance(value, str) and date.fromisoformat(value).isoformat() == value
-    except ValueError:
-        return False
-
-
-def _day(value: object, name: str) -> str:
-    if _is_day(value):
-        return value
-    raise ValueError(f"{name} must be a date, like 2023-02-24")
 
 
 def _writable(store) -> None:

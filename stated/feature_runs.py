@@ -30,9 +30,10 @@ import threading
 import time
 
 from .feature_planning import needs_reading, prior_reading
-from .store import RecordStore, _names
+from .features import _is_set, _value_type
 from .harness import ClaudeCode, HarnessError, UsageLimit
 from .reranking import reranker_off
+from .store import RecordStore, _names
 
 RETRY_MINUTES = 15  # How long to wait at a usage limit when the harness does not say when it resets.
 NEW_DOCUMENTS = 20  # How many of the documents a session has to read its prompt lists.
@@ -429,7 +430,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
                 if not excerpts:
                     continue
                 standing = {m["member"]: m["value"] for m in single_reading.members(db, definition.id, subject_id)} \
-                    if single_reading._is_set(definition) else None
+                    if _is_set(definition) else None
             blind = None
             if grouped:
                 prompt = single_reading.group_prompt(batch, subject, day, excerpts[0])
@@ -582,11 +583,6 @@ def _latest_values(db_path: Path, definitions, subject_id: str, day: str) -> lis
         return [_latest(db, definition.id, subject_id) for definition in definitions]
 
 
-def _is_set(definition) -> bool:
-    """Whether a definition's value is a set over a closed list: a number with categories (docs/map.md)."""
-    return definition.type == "number" and definition.categories is not None
-
-
 def _standing_members(db_path: Path, definitions, subject_id: str, day: str) -> dict:
     """For each definition whose value is a set, its members standing about the subject as the date sees it."""
     from .relationships import members
@@ -612,15 +608,6 @@ def _set_block(definition, subject_id: str, standing: list) -> str:
             "and a null value. Leave the others as they are: they still stand and still count in the sum. A member "
             "needs no Finding of its own, since it carries its citation. If every member stands as it is and the "
             "total is the same, write nothing, even after reading a newer report: confirm the value instead.")
-
-
-def _value_type(definition) -> str:
-    if definition.type == "category":
-        return "category, one of " + ", ".join(definition.categories or ())
-    limits = [f"{name} {limit}" for name, limit in (("min", definition.min), ("max", definition.max))
-              if limit is not None]
-    return definition.type + "".join(f", {part}" for part in
-                                     ([f"units {definition.units}"] if definition.units else []) + limits)
 
 
 # What a session needs to know to read a long filing with nothing but `stated`: a headless run allows no other

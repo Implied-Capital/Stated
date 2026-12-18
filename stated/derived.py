@@ -11,8 +11,11 @@ import operator
 from pathlib import Path
 import re
 
-from .features import _available, _day, _source_time
+from .dates import _day, _source_time, _today
+from .features import _available
+from .frames import _check_frame, _cik, _identities, _numbers, _pandas
 from .store import RecordStore
+from .workspace import _workspace
 
 
 def _period(label):
@@ -90,8 +93,6 @@ class Operand:
 
     def compute(self, name, *, as_of=None):
         """Evaluate at each input change, with one row per CIK and UTC day."""
-        from .api import _pandas, _today
-
         pd = _pandas()
         if self._axis:
             raise ValueError("Use .sum() over the shares before computing a scalar feature")
@@ -237,8 +238,6 @@ def _allocations(store, definition_id):
 
 
 def saved_rows(name, db, end, expected=None, *, members=False):
-    from .api import _cik, _workspace
-
     with RecordStore(_workspace(db, create=False), as_of=end, read_only=True) as store:
         definition = store.read_feature(name)
         if expected and not expected._matches(definition):
@@ -276,9 +275,6 @@ def saved_rows(name, db, end, expected=None, *, members=False):
 
 def from_table(name, table):
     """Use a numeric column of a local CSV or DataFrame with cik, period and available."""
-    from .api import _pandas
-    from .returns import _check_frame, _identities, _numbers
-
     pd = _pandas()
     path = Path(table).expanduser() if isinstance(table, (str, Path)) else None
     if path:

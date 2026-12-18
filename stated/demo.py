@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import NAMESPACE_URL, uuid5
 
+from .dates import _day
 from .disclosures import record_disclosure
 from .layer_writer import LayerWriter
 from .store import RecordStore
@@ -27,7 +28,6 @@ RULES = (
 
 def define_disclosure(db, key, *, start, author_id):
     """Install one of the two example procedures in a fresh feature namespace."""
-    from .features import _day
     _day(start, "start")
     templates = json.loads(EXAMPLE.read_bytes())["features"]
     if key not in templates:

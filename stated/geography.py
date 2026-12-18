@@ -2,9 +2,8 @@
 
 import re
 
-from .api import _pandas
-from .features import _source_time
-from .returns import _check_frame, _dates, _identities, _numbers
+from .dates import _source_time
+from .frames import _check_frame, _dates, _identities, _numbers, _pandas
 
 
 def _area(label):

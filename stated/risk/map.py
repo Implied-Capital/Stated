@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from ..features import _day
+from ..dates import _day
 from .forecast import specific
 
 

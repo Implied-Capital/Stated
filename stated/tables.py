@@ -8,8 +8,11 @@ from numbers import Real
 import json
 import re
 
-from .features import _is_day, _source_time, _values
+from .dates import _is_day, _source_time
+from .features import _values
+from .frames import _check_frame, _cik, _dates, _identities, _pandas
 from .store import RecordStore, _names
+from .workspace import _workspace
 
 _TYPES = {str: "string", float: "number", int: "integer", bool: "boolean", date: "date"}
 _DTYPES = {"string": "string", "number": "Float64", "integer": "Int64", "boolean": "boolean", "date": "string"}
@@ -156,8 +159,6 @@ class TableFeature:
         self._count = Feature(name, instructions, int, units="rows", forms=forms, db=db, documents=documents)
 
     def _frame(self, rows, usage):
-        from .api import _pandas
-
         pd = _pandas()
         df = pd.DataFrame(rows)
         for col, kind in self._columns.items():
@@ -224,8 +225,6 @@ class TableFeature:
         return _Input(lambda end: self._reductions(function, end))
 
     def _reductions(self, function, end):
-        from .api import _cik, _pandas, _workspace
-
         pd = _pandas()
         issuers, seen = {}, set()
         with RecordStore(_workspace(self._count.db, create=False), as_of=end, read_only=True) as store:
@@ -261,10 +260,7 @@ class TableFeature:
 
 def join_tables(left, right, *, on, validate="one_to_one"):
     """Inner join by company, cutoff, reporting period and nonmissing row keys."""
-    from .api import _pandas
     from .derived import _period
-    from .returns import _check_frame, _dates, _identities
-
     pd = _pandas()
     if not isinstance(on, (str, list, tuple)):
         raise ValueError("Choose a column or sequence of columns for on")
