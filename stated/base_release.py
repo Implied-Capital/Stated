@@ -38,7 +38,7 @@ feature names, including release.json, definition.json, members.json and the sel
 companies/<CIK>.json files or values.parquet for a whole family.
 Compare input_sha256 before rebuilding. An --exclude option omits that
 issuer's full history from the named family. See excluded_issuers for counts.
-If --skyworks is present, use the matching bundled stated/skyworks.json.
+If --skyworks is present, use the bundled sample listed in release.json.
 Its customer and deal readings are curated examples for one company.
 
 Rebuild with a clean copy of the corresponding base and a new output directory.
@@ -72,7 +72,7 @@ def _skyworks(store):
     dates = {key: [] for key in example["features"]}
     for row in example["readings"]:
         dates[row["feature"]].append(max(example["documents"][name]["published"][:10] for name in row["evidence"]))
-    return {"curated": True, "cik": example["subject"], "source": "stated/skyworks.json",
+    return {"curated": True, "cik": example["subject"], "source": "stated/samples/skyworks.json",
             "sha256": sha256(data).hexdigest(), "attribution": example["attribution"],
             "companies": 1, "values": len(example["readings"]), "reading_dates": dates}
 

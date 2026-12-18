@@ -13,7 +13,7 @@ from .disclosures import record_disclosure
 from .catalog.layer_writer import LayerWriter
 from .storage.store import RecordStore
 
-EXAMPLE = Path(__file__).with_name("skyworks.json")
+EXAMPLE = Path(__file__).with_name("samples") / "skyworks.json"
 AUTHOR = "stated-example"
 
 RULES = (

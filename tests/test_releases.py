@@ -2,6 +2,7 @@ from contextlib import redirect_stdout
 from datetime import date, datetime
 from hashlib import sha256
 import gzip
+from importlib.resources import files
 import io
 import json
 from pathlib import Path
@@ -251,6 +252,7 @@ class BaseReleaseTests(unittest.TestCase):
         manifest = build(self.base, self.output, self.batches, skyworks=True)
         last = manifest["coverage"][-1]
         self.assertEqual(last["reading_dates"]["proposed_acquisitions"], ["2025-10-28", "2026-06-12"])
+        self.assertEqual(last["source"], "stated/samples/skyworks.json")
         self.assertEqual(last["sha256"], sha256(self.example.read_bytes()).hexdigest())
         self.assertIn("--skyworks", (self.output / "BUILD.md").read_text())
         fresh = self.enterContext(RecordStore(self.output / "base.sqlite", read_only=True))
@@ -348,7 +350,7 @@ class BaseReleaseTests(unittest.TestCase):
             self.assertFalse(source.list_features())
 
     def test_default_catalog_pin_requires_the_exact_public_filing_chain(self):
-        release = json.loads(Path(EXAMPLE).with_name("base.json").read_bytes())
+        release = json.loads((files("stated") / "base.json").read_bytes())
         version = release["version"]
         day = {"version": version, "file": "day.gz", "follows": "start", "sha256": release["filing_sha256"]}
 
