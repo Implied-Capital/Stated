@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from .dates import _day
+from ..dates import _day
 from .layer_references import REFERENCE_VERSION, hash_references, references, resolve, write_references
 
 
@@ -94,7 +94,7 @@ def _hash_definitions(digest, definitions):
 
 def _install_definitions(db: sqlite3.Connection, definitions: list) -> None:
     """Reuse identical definitions. Never replace a workspace's instructions or fork a key."""
-    from .features import EVERY, _check
+    from ..features import EVERY, _check
 
     columns = [name.strip() for name in _FEATURE_COLUMNS.split(",")]
     for row in definitions:
@@ -216,7 +216,7 @@ def export_layer(store, path: str | Path, *, version: str, base_layer: str | Non
 
 
 def _seal(snapshot: _Snapshot, name: str, version: str, path: Path) -> LayerExport:
-    from .store import RecordStore
+    from ..storage.store import RecordStore
 
     if path.exists():
         raise ValueError(f"{path} already exists; published files are never overwritten")
@@ -262,7 +262,7 @@ def _write_rows(db: sqlite3.Connection, key: int, snapshot: _Snapshot) -> None:
 
 def _open_published(path: str | Path):
     """A published layer file opened read-only, with its manifest row."""
-    from .store import _SCHEMA_VERSION
+    from ..storage.store import _SCHEMA_VERSION
 
     path = Path(path)
     if not path.is_file():

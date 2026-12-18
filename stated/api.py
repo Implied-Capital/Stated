@@ -16,10 +16,10 @@ from .features.derived import Operand, from_table, saved, saved_rows, shares
 from .features.execution import FeatureRun, SessionResult, _single, run_features
 from .features.planning import RunPlan
 from .features.reading import evidence
-from .filing_search import FilingSearch, LocalSearch
+from .retrieval.filing_search import FilingSearch, LocalSearch
 from .frames import _cik, _pandas
 from .harness import ClaudeCode
-from .store import RecordStore, _names
+from .storage.store import RecordStore, _names
 from .workspace import _workspace
 
 

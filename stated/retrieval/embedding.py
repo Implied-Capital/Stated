@@ -14,7 +14,7 @@ import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from .store import RecordStore
+from ..storage.store import RecordStore
 
 DIMENSIONS = 512
 SCALE = 400  # A unit vector's numbers are small: none seen above 0.26, and a byte holds up to 127 / 400.

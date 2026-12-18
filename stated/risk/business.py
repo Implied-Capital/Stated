@@ -35,7 +35,7 @@ class BusinessMix:
     @classmethod
     def from_store(cls, store, panel, closes, lines=None, *, blend=0.5):
         """Read each complete disclosure once. By default use all business_mix lines by CIK."""
-        from ..exposures import ExposureSpec, _validate
+        from ..analytics.exposures import ExposureSpec, _validate
         from ..features.imported import _entities, _stamp
 
         closes = tuple(closes)
@@ -83,7 +83,7 @@ class BusinessMix:
     @staticmethod
     def _disclosures(store, definition, lines, columns, dates, moments):
         from ..features import _available, _values
-        from ..market import _before
+        from ..analytics.market import _before
         from ..features.relationships import _members
 
         selected = {s.member: (i, name) for i, (name, s) in enumerate(lines.items())}

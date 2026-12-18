@@ -30,8 +30,8 @@ from urllib.error import URLError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-from .pull import _AGENT, BASE, _unfetched
-from .store import EXACT_VECTORS, RecordStore
+from ..catalog.pull import _AGENT, BASE, _unfetched
+from ..storage.store import EXACT_VECTORS, RecordStore
 
 SHORTLIST = 500  # Passages the compressed index hands back for exact comparison: minDB's default.
 PCA, BYTES = 256, 32  # minDB's defaults for embeddings of 300 to 1,000 numbers.

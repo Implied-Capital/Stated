@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from ..answers import check_answer
 from ..harness import HarnessError
-from ..store import RecordStore, _date
+from ..storage.store import RecordStore, _date
 
 _VERSION = 6
 

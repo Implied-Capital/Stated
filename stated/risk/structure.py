@@ -6,9 +6,9 @@ from datetime import datetime
 import numpy as np
 
 from .panel import _specs
-from ..exposures import exposures
+from ..analytics.exposures import exposures
 from ..features import _available, _values
-from ..market import Decision, _before
+from ..analytics.market import Decision, _before
 from ..features.relationships import _members
 from ..features.imported import _entities
 

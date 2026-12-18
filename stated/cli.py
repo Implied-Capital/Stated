@@ -9,11 +9,11 @@ import sqlite3
 import sys
 
 from .answers import check_answer
-from .context import OpenRouterContextWriter, write_document_context
+from .retrieval.context import OpenRouterContextWriter, write_document_context
 from .fetch import contact, fetch_page, pdf_text
-from .store import RecordStore
-from .embedding import embed_source, embedder_from_environment
-from .reranking import OpenRouterReranker, reranker_off
+from .storage.store import RecordStore
+from .retrieval.embedding import embed_source, embedder_from_environment
+from .retrieval.reranking import OpenRouterReranker, reranker_off
 from .retrieval import retrieve
 
 
@@ -593,8 +593,8 @@ def main(argv=None):
             return 1
     path = Path(given or "research.sqlite")
     if options["method"] == "index_vectors":
-        from .pull import BASE
-        from .vector_index import fetch_index, index_vectors
+        from .catalog.pull import BASE
+        from .retrieval.vector_index import fetch_index, index_vectors
         try:
             def say(line):  # To the error stream: the result alone goes to standard output.
                 print(line, file=sys.stderr, flush=True)
@@ -666,7 +666,7 @@ def main(argv=None):
         own = options.pop("layer", "workspace")
         started = None
         if options.pop("catalog", False):
-            from .pull import start_from_catalog
+            from .catalog.pull import start_from_catalog
             started = start_from_catalog(path, layer=own)
         with RecordStore(path, layer=own, as_of=as_of, read_only=read_only or method == "check_release") as db:
             # Positional IDs may be unique prefixes of 8+ characters, like the short IDs in reports.

@@ -16,9 +16,9 @@ import json
 from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from .chunking import split_ranges
+from ..storage.chunking import split_ranges
 from .layers import LayerExport, digest
-from .store import RecordStore, _date, _refuse_refs
+from ..storage.store import RecordStore, _date, _refuse_refs
 
 
 class LayerWriter:

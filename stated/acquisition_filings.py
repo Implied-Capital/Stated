@@ -212,9 +212,9 @@ def build(catalog, rows, destination, *, version):
     from pathlib import Path
     import sqlite3
     from tempfile import TemporaryDirectory
-    from .base_release import _pack
-    from .layers import _seal, _snapshot, apply_changes
-    from .store import RecordStore
+    from .catalog.publishing import _pack
+    from .catalog.layers import _seal, _snapshot, apply_changes
+    from .storage.store import RecordStore
 
     if not rows:
         return None

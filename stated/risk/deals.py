@@ -4,7 +4,7 @@ from datetime import datetime
 import math
 
 from .structure import _extend, _pairs, _relationships
-from ..market import _before
+from ..analytics.market import _before
 
 
 def _fractions(member, buyer, session, prices):

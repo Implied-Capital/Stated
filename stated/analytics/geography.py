@@ -2,8 +2,8 @@
 
 import re
 
-from .dates import _source_time
-from .frames import _check_frame, _dates, _identities, _numbers, _pandas
+from ..dates import _source_time
+from ..frames import _check_frame, _dates, _identities, _numbers, _pandas
 
 
 def _area(label):

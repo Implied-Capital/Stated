@@ -3,19 +3,18 @@
 import argparse
 from contextlib import closing
 from dataclasses import replace
-import gzip
-from hashlib import file_digest, sha256
+from hashlib import sha256
 import json
 from pathlib import Path
-import shutil
 import sqlite3
 from tempfile import TemporaryDirectory
 
 from . import demo
-from .layers import _open_published, _seal, _snapshot, apply_changes, digest
-from .release_import import _import
-from .releases import _cik, read_release
-from .store import RecordStore
+from .catalog.publishing import _hashes, _pack
+from .catalog.layers import _open_published, _seal, _snapshot, apply_changes, digest
+from .catalog.release_import import _import
+from .catalog.releases import _cik, read_release
+from .storage.store import RecordStore
 
 
 def _instructions(manifest):
@@ -78,15 +77,6 @@ def _skyworks(store):
             "companies": 1, "values": len(example["readings"]), "reading_dates": dates}
 
 
-def _hashes(directory, cik):
-    rows = f"companies/{_cik(cik)}.json" if cik is not None else "values.parquet"
-    hashes = {}
-    for name in ("release.json", "definition.json", "members.json", rows):
-        with (Path(directory) / name).open("rb") as file:
-            hashes[name] = file_digest(file, "sha256").hexdigest()
-    return hashes
-
-
 def _load(store, batches, skyworks, exclude):
     requests = {}
     for selection in exclude:
@@ -125,17 +115,6 @@ def _load(store, batches, skyworks, exclude):
         raise ValueError("exclusions require a matching bulk batch")
     if skyworks:
         yield _skyworks(store)
-
-
-def _pack(source, folder, prefix):
-    path = folder / "packed.gz"
-    with source.open("rb") as file, gzip.open(path, "wb", compresslevel=4) as packed:
-        shutil.copyfileobj(file, packed, 1 << 20)
-    with path.open("rb") as file:
-        checksum = file_digest(file, "sha256").hexdigest()
-    name = f"{prefix}-{checksum}.sqlite.gz"
-    path.rename(folder / name)
-    return name, checksum
 
 
 def _finish(path, folder, snapshot, coverage):

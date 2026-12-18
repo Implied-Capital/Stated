@@ -10,10 +10,10 @@ import sys
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
-from .embedding import embedder_from_environment
-from .hosted import service_address
-from .reranking import OpenRouterReranker, reranker_off
-from .store import _SCHEMA_VERSION, sqlite_problem
+from .retrieval.embedding import embedder_from_environment
+from .catalog.hosted import service_address
+from .retrieval.reranking import OpenRouterReranker, reranker_off
+from .storage.store import _SCHEMA_VERSION, sqlite_problem
 from .ui.server import HARNESSES, workspace_path
 
 

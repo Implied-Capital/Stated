@@ -6,7 +6,7 @@ import sys
 
 
 def _workspace(db, *, create=True):
-    from .pull import start_from_catalog
+    from .catalog.pull import start_from_catalog
 
     if os.environ.get("STATED_AS_OF") or os.environ.get("STATED_READ_ONLY") == "1":
         raise ValueError("Start feature work outside a fixed-cutoff or read-only session")

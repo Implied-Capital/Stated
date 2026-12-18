@@ -80,7 +80,7 @@ def locate(passages, quote: str) -> dict:
     count as one space and dashes and quote marks as their plain forms, since a model copying a passage
     rarely keeps them; the citation carries the document's own characters. ValueError when the quote is not
     in the excerpt."""
-    from ..store import _LOOKALIKES
+    from ..storage.store import _LOOKALIKES
     plain = {char: group[0] for group in _LOOKALIKES for char in group}
 
     def squash(text):

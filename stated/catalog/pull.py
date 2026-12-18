@@ -16,6 +16,7 @@ readings. Older copies apply the addition once, including when they hold a later
 from dataclasses import dataclass
 from hashlib import sha256
 from http.client import HTTPException
+from importlib.resources import files
 import json
 import os
 from pathlib import Path
@@ -25,7 +26,7 @@ from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 import zlib
 
-from ._version import USER_AGENT
+from .._version import USER_AGENT
 from .layers import LayerAttachment, apply_changes
 
 BASE = "https://data.statedlabs.com/base/"  # Where the base layer's versions are listed.
@@ -65,7 +66,7 @@ def _listing(address, open_url):
         # The original filing publisher still serves the same daily chain to
         # older clients. Pin the first combined catalog to that exact chain.
         if address == BASE and name == "base":
-            release = json.loads(Path(__file__).with_name("base.json").read_bytes())
+            release = json.loads((files("stated") / "base.json").read_bytes())
             for entry in entries:
                 if entry["version"] == release["version"] and entry.get("sha256") == release["filing_sha256"]:
                     entry.setdefault("refresh", release["refresh"])
@@ -174,7 +175,7 @@ def _unfetched(url: str, error: Exception) -> ValueError:
 
 def start_from_catalog(path: str | Path, address: str = BASE, *, layer: str = "workspace", open_url=urlopen) -> LayerPull:
     """Install a catalog and all listed updates before making the new database visible."""
-    from .store import RecordStore
+    from ..storage.store import RecordStore
 
     path = Path(path)
     if path.exists():
