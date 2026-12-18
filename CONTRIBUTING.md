@@ -2,6 +2,31 @@
 
 Start with the [README](README.md) and [project conventions](AGENTS.md). For a bug, include a minimal synthetic example, the cutoff if relevant, and expected and actual behavior. For security issues, follow [Security](SECURITY.md).
 
+## Find the code
+
+Start with the public interfaces in [api.py](stated/api.py), [documents.py](stated/documents.py)
+and [tables.py](stated/tables.py). For a change to a feature run, follow the operation into
+[features/](stated/features/).
+
+| Operation | Implementation |
+| --- | --- |
+| Define a question, validate a value or manage a schedule | [definitions.py](stated/features/definitions.py) |
+| Resolve subjects and dates, estimate calls and decide whether to reuse a reading | [planning.py](stated/features/planning.py) |
+| Resume pending work, run subjects in parallel and confirm unchanged values | [execution.py](stated/features/execution.py) |
+| Prepare excerpts, check replies and write cited values | [reading.py](stated/features/reading.py) |
+| Parse table readings or import dated CSV values | [tables.py](stated/features/tables.py) or [imported.py](stated/features/imported.py) |
+| Evaluate read-only expressions or stored formulas | [derived.py](stated/features/derived.py) or [formulas.py](stated/features/formulas.py) |
+| Project values and evidence times onto a set of dates | [export.py](stated/features/export.py) |
+
+[Storage](stated/storage/) owns the SQLite connection and graph. Keep the research schema
+in [schema.sql](stated/schema.sql). [Catalog](stated/catalog/) handles published layers,
+updates and remote document access. [Retrieval](stated/retrieval/) selects and ranks passages.
+[Analytics](stated/analytics/) computes comparisons, returns and factor trials. The
+[risk model](stated/risk/) and [local UI](stated/ui/) remain separate packages.
+
+Use the package paths above for new internal imports. [The package entry point](stated/__init__.py)
+keeps earlier module paths available to callers. Test both paths when moving an existing interface.
+
 ## Develop locally
 
 Use Python 3.12 or later with SQLite 3.45 or later and FTS5. The app uses plain JavaScript. From the repository root with uv and Node.js installed, run these commands.
