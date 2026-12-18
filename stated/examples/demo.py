@@ -8,12 +8,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import NAMESPACE_URL, uuid5
 
-from .dates import _day
-from .disclosures import record_disclosure
-from .catalog.layer_writer import LayerWriter
-from .storage.store import RecordStore
+from ..utils.dates import _day
+from ..features.disclosures import record_disclosure
+from ..catalog.layer_writer import LayerWriter
+from ..storage.store import RecordStore
 
-EXAMPLE = Path(__file__).with_name("samples") / "skyworks.json"
+EXAMPLE = Path(__file__).parents[1] / "samples" / "skyworks.json"
 AUTHOR = "stated-example"
 
 RULES = (

@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from ..dates import _day
+from ..utils.dates import _day
 from .factor_validation import validate
 from .factors import Experiment, estimate
 

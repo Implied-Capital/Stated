@@ -36,7 +36,7 @@ def same_company(a: str | None, b: str | None) -> bool:
 
 def readings(store):
     """Read all cited acquisition events visible in a Stated folder, on their evidence clock."""
-    from ..acquisition_filings import KEY, available
+    from ..base_release.acquisition_filings import KEY, available
 
     fields = ("key", "cik", "accepted", "event", "role", "acquirer", "target", "cash_per_share",
               "exchange_ratio", "stock_value_per_share", "choice", "other", "close_by", "record_id")

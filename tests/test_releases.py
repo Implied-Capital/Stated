@@ -350,7 +350,7 @@ class BaseReleaseTests(unittest.TestCase):
             self.assertFalse(source.list_features())
 
     def test_default_catalog_pin_requires_the_exact_public_filing_chain(self):
-        release = json.loads((files("stated") / "base.json").read_bytes())
+        release = json.loads((files("stated.catalog") / "base.json").read_bytes())
         version = release["version"]
         day = {"version": version, "file": "day.gz", "follows": "start", "sha256": release["filing_sha256"]}
 

@@ -9,7 +9,7 @@ import sqlite3
 from tempfile import TemporaryDirectory
 
 from .publishing import _pack
-from ..disclosures import record_disclosure
+from ..features.disclosures import record_disclosure
 from .layers import _seal, _snapshot
 from ..storage.store import RecordStore
 

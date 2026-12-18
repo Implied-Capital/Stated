@@ -53,7 +53,7 @@ def _failure(message: str, now: datetime | None = None) -> HarnessError:
 
 ALLOWED_TOOLS = ("Bash(stated:*)", "Read", "Write")
 
-SKILLS = Path(__file__).resolve().parent / "skills"
+SKILLS = Path(__file__).resolve().parents[1] / "skills"
 # Skills no longer bundled, under their current names and the names from before the product was renamed
 # Stated; an install removes these copies so agents see one set.
 RETIRED_SKILLS = ("stated-go-deeper", "premisedb-answer", "premisedb-feature-design", "premisedb-go-deeper",

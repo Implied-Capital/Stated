@@ -7,10 +7,10 @@ import json
 from pathlib import Path
 import re
 
-from ..dates import _day, _today
-from ..frames import _cik, _pandas
+from ..utils.dates import _day, _today
+from ..utils.frames import _cik, _pandas
 from ..storage.store import RecordStore, _names
-from ..workspace import _workspace
+from ..storage.workspace import _workspace
 from .definitions import FeatureDefinition, _completed_dates, _latest, scheduled_dates
 
 

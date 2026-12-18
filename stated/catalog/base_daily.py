@@ -14,7 +14,7 @@ from .releases import read_release
 from ..storage.store import RecordStore
 
 
-SEED = files("stated") / "base.json"
+SEED = files("stated.catalog") / "base.json"
 
 
 def _selection(store, release, excluded):

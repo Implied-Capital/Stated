@@ -4,7 +4,7 @@ from copy import copy
 from dataclasses import asdict
 import json
 
-from ..dates import _day
+from ..utils.dates import _day
 from ..features import _latest
 from ..storage.store import RecordStore
 
@@ -128,7 +128,7 @@ def _disclosure(store, relationship):
 
 def _events(store, identity):
     """Filing observations stay separate from the count of still-pending targets."""
-    from ..acquisition_filings import KEY
+    from ..base_release.acquisition_filings import KEY
 
     try:
         store.read_feature(KEY)

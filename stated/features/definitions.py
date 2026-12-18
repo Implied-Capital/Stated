@@ -23,7 +23,7 @@ import json
 from uuid import uuid4
 
 from . import tables
-from ..dates import _day, _is_day, _today
+from ..utils.dates import _day, _is_day, _today
 
 TYPES = ("number", "count", "boolean", "category", "date")
 EVERY = ("day", "weekday", "week", "month", "quarter")

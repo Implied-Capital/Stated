@@ -8,13 +8,13 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from .answers import check_answer
-from .retrieval.context import OpenRouterContextWriter, write_document_context
-from .fetch import contact, fetch_page, pdf_text
-from .storage.store import RecordStore
-from .retrieval.embedding import embed_source, embedder_from_environment
-from .retrieval.reranking import OpenRouterReranker, reranker_off
-from .retrieval import retrieve
+from ..agents.answers import check_answer
+from ..retrieval.context import OpenRouterContextWriter, write_document_context
+from ..api.fetch import contact, fetch_page, pdf_text
+from ..storage.store import RecordStore
+from ..retrieval.embedding import embed_source, embedder_from_environment
+from ..retrieval.reranking import OpenRouterReranker, reranker_off
+from ..retrieval import retrieve
 
 
 def _where_item(text):
@@ -77,7 +77,7 @@ def _parser(*, full=False):
     record = "text, author_id, optional attributes"
     doctor = command("doctor", "doctor", "Check this installation and the UI workspace without contacting any service.")
     doctor.add_argument("--json", action="store_true", help="Print the checks as one JSON object.")
-    from .examples import add_arguments
+    from ..examples import add_arguments
     add_arguments(command("examples", "examples", "Run offline examples without a research folder or credentials."))
     demo = command("demo", "demo", "Open the bundled Skyworks example offline, without a harness.")
     demo.add_argument("--folder", type=Path, default=Path.home() / "Stated-demo",
@@ -386,8 +386,8 @@ def _write_table(table, out):
 def _run_features(path, options, cutoff):
     """Run a feature's pending sessions, printing each session's result to stderr as it ends and the run's
     summary to stdout."""
-    from .features.execution import derive_features, run_features
-    from .harness import ClaudeCode, Codex, install_skills
+    from ..features.execution import derive_features, run_features
+    from ..agents.harness import ClaudeCode, Codex, install_skills
     try:
         if cutoff:
             raise ValueError(f"{options['command']} runs without a cutoff; it works at each date in turn")
@@ -552,7 +552,7 @@ def main(argv=None):
         print(json.dumps(report) if options["json"] else format_report(report))
         return 0 if report["ok"] else 1
     if options["method"] == "examples":
-        from .examples import run
+        from ..examples import run
         try:
             if as_of:
                 raise ValueError("Run the fixed examples without a cutoff.")
@@ -562,8 +562,8 @@ def main(argv=None):
             print(json.dumps({"error": str(error)}), file=sys.stderr)
             return 1
     if options["method"] == "demo":
-        from .demo import prepare
-        from .ui.server import run_app
+        from ..examples.demo import prepare
+        from ..ui.server import run_app
         try:
             if as_of:
                 raise ValueError("prepare the example without a cutoff, then read it with --as-of")
@@ -577,7 +577,7 @@ def main(argv=None):
             print(json.dumps({"error": str(error)}), file=sys.stderr)
             return 1
     if options["method"] == "ui":
-        from .ui.server import serve
+        from ..ui.server import serve
         try:
             return serve(given, harness_name=options["harness"], port=options["port"], base=options["base"],
                          contact=options["contact"], open_browser=options["open_browser"], empty=options["empty"])
@@ -585,7 +585,7 @@ def main(argv=None):
             print(json.dumps({"error": str(error)}), file=sys.stderr)
             return 1
     if options["method"] == "serve":
-        from .serve import serve
+        from ..catalog.serve import serve
         try:
             return serve(given or "research.sqlite", host=options["host"], port=options["port"], log=options["log"])
         except (OSError, RuntimeError, ValueError, sqlite3.Error) as error:
@@ -593,8 +593,8 @@ def main(argv=None):
             return 1
     path = Path(given or "research.sqlite")
     if options["method"] == "index_vectors":
-        from .catalog.pull import BASE
-        from .retrieval.vector_index import fetch_index, index_vectors
+        from ..catalog.pull import BASE
+        from ..retrieval.vector_index import fetch_index, index_vectors
         try:
             def say(line):  # To the error stream: the result alone goes to standard output.
                 print(line, file=sys.stderr, flush=True)
@@ -666,7 +666,7 @@ def main(argv=None):
         own = options.pop("layer", "workspace")
         started = None
         if options.pop("catalog", False):
-            from .catalog.pull import start_from_catalog
+            from ..catalog.pull import start_from_catalog
             started = start_from_catalog(path, layer=own)
         with RecordStore(path, layer=own, as_of=as_of, read_only=read_only or method == "check_release") as db:
             # Positional IDs may be unique prefixes of 8+ characters, like the short IDs in reports.

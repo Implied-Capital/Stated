@@ -10,11 +10,10 @@ import sys
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
-from .retrieval.embedding import embedder_from_environment
-from .catalog.hosted import service_address
-from .retrieval.reranking import OpenRouterReranker, reranker_off
-from .storage.store import _SCHEMA_VERSION, sqlite_problem
-from .ui.server import HARNESSES, workspace_path
+from ..retrieval.embedding import embedder_from_environment
+from ..catalog.hosted import service_address
+from ..retrieval.reranking import OpenRouterReranker, reranker_off
+from ..storage.store import _SCHEMA_VERSION, sqlite_problem
 
 
 def _writable(path: Path) -> bool:
@@ -59,6 +58,8 @@ def _resources(root: Path) -> list[str]:
 
 def diagnose(db_path: Path | None = None) -> dict:
     """Check prerequisites for local use separately from optional capabilities."""
+    from ..ui.server import HARNESSES, workspace_path
+
     checks = []
 
     def check(name, passed, detail, remedy, *, optional=False):
@@ -80,7 +81,7 @@ def diagnose(db_path: Path | None = None) -> dict:
     else:
         check("fts5", True, "Available", None)
 
-    missing = _resources(Path(__file__).parent)
+    missing = _resources(Path(__file__).parents[1])
     check("resources", not missing, "Missing: " + ", ".join(missing) if missing else "Schemas, UI and five skills",
           "Reinstall Stated from a clean checkout or wheel.")
     try:

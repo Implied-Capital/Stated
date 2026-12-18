@@ -9,12 +9,12 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 
-from . import demo
-from .catalog.publishing import _hashes, _pack
-from .catalog.layers import _open_published, _seal, _snapshot, apply_changes, digest
-from .catalog.release_import import _import
-from .catalog.releases import _cik, read_release
-from .storage.store import RecordStore
+from ..examples import demo
+from ..catalog.publishing import _hashes, _pack
+from ..catalog.layers import _open_published, _seal, _snapshot, apply_changes, digest
+from ..catalog.release_import import _import
+from ..catalog.releases import _cik, read_release
+from ..storage.store import RecordStore
 
 
 def _instructions(manifest):
@@ -202,7 +202,3 @@ def main():
         directory, separator, cik = batch.rpartition(":")
         batches.append((directory, cik) if separator else (batch, None))
     print(json.dumps(build(args.base, args.destination, batches, skyworks=args.skyworks, exclude=args.exclude), indent=2))
-
-
-if __name__ == "__main__":
-    main()

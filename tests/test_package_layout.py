@@ -7,6 +7,35 @@ import stated
 
 
 class PackageLayoutTests(unittest.TestCase):
+    def assert_legacy_imports(self, *modules):
+        for module in modules:
+            name = module.__name__.split(".")[-1]
+            with self.subTest(name=name):
+                self.assertIs(import_module("stated." + name), module)
+                self.assertIs(getattr(stated, name), module)
+
+    def test_entry_points_and_legacy_imports(self):
+        from stated import api, base_release, cli, examples
+        from stated.agents import answers, harness
+        from stated.api import documents, fetch, tables
+        from stated.base_release import acquisition_filings
+        from stated.catalog import serve
+        from stated.cli import doctor
+        from stated.examples import demo
+        from stated.features import disclosures
+        from stated.storage import workspace
+        from stated.utils import _version, dates, frames
+
+        self.assert_legacy_imports(answers, harness, documents, fetch, tables, acquisition_filings, serve,
+                                   doctor, demo, disclosures, workspace, _version, dates, frames)
+        self.assertIs(stated.Feature, api.Feature)
+        self.assertIs(stated.Documents, api.Documents)
+        self.assertIs(stated.TableFeature, api.TableFeature)
+        self.assertIs(stated.join_tables, api.join_tables)
+        self.assertIs(cli.main, cli.commands.main)
+        self.assertIs(base_release.build, base_release.builder.build)
+        self.assertIs(examples.transcripts, examples.offline.transcripts)
+
     def test_feature_imports(self):
         from stated.features import definitions, derived, execution, formulas, imported, reading, relationships
 
@@ -23,11 +52,8 @@ class PackageLayoutTests(unittest.TestCase):
         from stated.retrieval import embedding, vector_index
         from stated.storage import records, store
 
-        for module in (factor_fit, factors, returns, layer_writer, pull, releases, embedding, vector_index, store):
-            name = module.__name__.split(".")[-1]
-            with self.subTest(name=name):
-                self.assertIs(import_module("stated." + name), module)
-                self.assertIs(getattr(stated, name), module)
+        self.assert_legacy_imports(factor_fit, factors, returns, layer_writer, pull, releases,
+                                   embedding, vector_index, store)
         self.assertIs(stated.RecordStore, store.RecordStore)
         for cls in (records.Record, records.Link, records.Citation, records.SourceSegment, records.DocumentContext):
             self.assertIs(getattr(stated, cls.__name__), cls)

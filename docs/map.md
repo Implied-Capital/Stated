@@ -58,7 +58,7 @@ The count is the number of standing members. A missing reading leaves the date p
 
 ### Replay a checked reading
 
-The [demo loader](../stated/demo.py) uses `stated.disclosures.record_disclosure` for a systematic replay. Call it in date order from a feature run with a store opened at its cutoff. The example below assumes a customer identified by `buyer_id`, a disclosure document and an exact passage. Use the full record IDs.
+The [demo loader](../stated/examples/demo.py) uses `stated.disclosures.record_disclosure` for a systematic replay. Call it in date order from a feature run with a store opened at its cutoff. The example below assumes a customer identified by `buyer_id`, a disclosure document and an exact passage. Use the full record IDs.
 
 ```python
 from stated.disclosures import record_disclosure
@@ -285,7 +285,7 @@ The parties and terms are interpretations of the text. A filing can report
 a total price without stating per-share terms. Those fields stay null.
 A closing estimate is never a resolution.
 
-The [base builder](../stated/acquisition_filings.py) accepts checked readings
+The [base builder](../stated/base_release/acquisition_filings.py) accepts checked readings
 in a disposable catalog. It verifies the primary or joint filer, resolves
 terms and timing quotes to the original UTF-8 byte ranges, checks quoted
 numbers, and cites the latest input. Where the reader supplied no terms

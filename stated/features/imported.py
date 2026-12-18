@@ -8,7 +8,7 @@ import json
 import math
 from uuid import NAMESPACE_URL, uuid5
 
-from ..dates import _day
+from ..utils.dates import _day
 from .definitions import check_value
 
 

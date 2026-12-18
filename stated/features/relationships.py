@@ -12,7 +12,7 @@ driver model's Variables are read by. See docs/map.md.
 from dataclasses import dataclass
 import json
 
-from ..dates import _day
+from ..utils.dates import _day
 
 
 @dataclass(frozen=True)
