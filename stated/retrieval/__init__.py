@@ -7,7 +7,8 @@ from .embedding import Embedder
 from ..catalog.hosted import search as search_service, searches_everything, service_address
 from .reranking import Reranker, ScoredSegment
 from .rse import ExtractedSegment, extract_segments
-from ..storage.store import EXACT_VECTORS, RecordStore, SourceSegment
+from ..storage.records import SourceSegment
+from ..storage.store import EXACT_VECTORS, RecordStore
 from .vector_index import open_index
 
 

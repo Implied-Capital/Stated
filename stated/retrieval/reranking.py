@@ -12,7 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from ._beta import beta_cdf
-from ..storage.store import SourceSegment
+from ..storage.records import SourceSegment
 
 
 @dataclass(frozen=True)
