@@ -206,9 +206,10 @@ def _assemble(store, definitions, reports):
 def extract_revenue(tickers=None, *, ciks=None, start, end=None, db=None, workers=4):
     """Read new annual reports at quarter ends. Return the inputs for revenue_quality."""
     fields = dict(_fields(db))
-    path, _, companies, _, every, days = fields["sales"]._plan(tickers, ciks, None, start, end, "quarterly")
+    plan = fields["sales"]._plan(tickers, ciks, None, start, end, "quarterly")
+    path, days, every = plan.path, plan.days, plan.every
     with RecordStore(path, as_of=days[-1], read_only=True) as store:
-        reports = _filings(store, companies, start, days)
+        reports = _filings(store, plan.companies, start, days)
     definitions = {}
     with RecordStore(path) as store:
         for key, field in fields.items():

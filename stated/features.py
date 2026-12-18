@@ -359,10 +359,9 @@ def _schedule(store, definition, start, end):
     return start, end, dates
 
 
-def _missing_dates(store, definition, subject_id, end, dates):
-    """Scheduled dates without a value or check for this subject, before any display limit."""
+def _completed_dates(store, definition, subject_id, end):
     subject_key = store._record_key(subject_id)
-    done = {row[0] for row in store._db.execute(
+    return {row[0] for row in store._db.execute(
         f"""SELECT v.as_of FROM records v JOIN links a ON a.from_key = v.record_key
             WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') = ? AND a.relation = 'about'
               AND a.to_key = ? AND {store._seen('v')} AND {store._seen('a', link=True)}
@@ -371,6 +370,11 @@ def _missing_dates(store, definition, subject_id, end, dates):
             WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') = ? AND a.relation = 'about'
               AND a.to_key = ? AND c.as_of <= ?""",
         (definition.id, subject_key, definition.id, subject_key, end))}
+
+
+def _missing_dates(store, definition, subject_id, end, dates):
+    """Scheduled dates without a value or check for this subject, before any display limit."""
+    done = _completed_dates(store, definition, subject_id, end)
     return [day for day in dates if day not in done]
 
 
@@ -825,13 +829,16 @@ def _values(store, feature_id: str):
         (feature_id,))
 
 
-def _latest(store, feature_id: str, subject_id: str):
-    """The latest value of a definition about a subject that the store sees, or None."""
+def _latest(store, feature_id: str, subject_id: str, *, before=None):
+    """The latest visible value, optionally restricted to readings before a planned cutoff."""
+    cutoff = "AND v.as_of < ? AND a.as_of <= ?" if before else ""
+    args = (before, before) if before else ()
     row = store._db.execute(
         f"""SELECT v.id FROM records v JOIN links a ON a.from_key = v.record_key
             WHERE v.kind = 'Variable' AND json_extract(v.attributes, '$.feature') = ? AND a.relation = 'about'
               AND a.to_key = ? AND {store._seen('v')} AND {store._seen('a', link=True)}
-            ORDER BY v.as_of DESC, v.record_key DESC LIMIT 1""", (feature_id, store._record_key(subject_id))).fetchone()
+            {cutoff} ORDER BY v.as_of DESC, v.record_key DESC LIMIT 1""",
+        (feature_id, store._record_key(subject_id), *args)).fetchone()
     return None if row is None else store.read(row[0])
 
 

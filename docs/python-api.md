@@ -127,8 +127,10 @@ can incur charges. Usage includes the reader's reported cost and excludes search
 
 Use the preview above to estimate reader cost, then run the same selection.
 An estimate consults local filing dates and completed work. It makes no model
-calls and saves no definitions. It counts changes to the latest eligible filing
-across cutoffs. Empty search results, expiries and retries can change the count.
+calls and saves no definitions. A pending cutoff can reuse a saved
+reading or check from before the requested range. The estimate counts a new
+reading when a newer eligible document appears or a saved reading expires.
+Empty search results, expiries on future answers and retries can change the count.
 The dollar figure uses mean reported cost per preview call. It excludes retrieval
 and can differ from subscription charges. Without a priced sample it is `None`.
 

@@ -90,6 +90,20 @@ class LocalDocuments(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "forms"):
             Feature("raised", raised.question, bool, forms=["10-Q"], documents=self.calls)
 
+    def test_estimate_extends_a_saved_run_without_charging_for_the_same_document(self):
+        from stated import Feature
+
+        self.calls.add(self.data.assign(available="2025-02-01"))
+        raised = Feature("raised", "Did orders rise?", bool, documents=self.calls)
+        answer = '{"value":true, "text":"Higher orders.", "passages":[1]}'
+        with patch("stated.harness.ClaudeCode.answer_filing", return_value=answer) as reader:
+            raised.run(ciks=[7], start="2025-01-01", end="2025-03-31", progress=False)
+            june = dict(ciks=[7], start="2025-04-01", end="2025-06-30")
+            estimate = raised.estimate(**june)
+            self.assertEqual((estimate["pending"], estimate["estimated_readings"]), (1, 0))
+            self.assertEqual(raised.run(**june, progress=False).attrs["usage"]["calls"], 0)
+            reader.assert_called_once()
+
     def test_read_table_by_subject_and_local_long_document_search(self):
         from stated import TableFeature
 
