@@ -132,6 +132,36 @@ class PythonFeatureTests(unittest.TestCase):
         self.assertTrue(frame.equals(again))
         self.assertEqual(again.attrs["usage"]["calls"], 0)
 
+    def test_estimate_reuses_a_check_before_the_window(self):
+        from pandas import DataFrame
+
+        # June checks the same March value against a new filing. September can reuse that check.
+        self.feature.run(ciks=[1], start="2024-03-31", end="2024-06-30", progress=False)
+        self.assertEqual(self.reader.call_count, 2)
+        self.reader.reset_mock()
+        options = dict(ciks=[1], start="2024-09-30", end="2024-09-30")
+        sample = DataFrame({"raised": [True]})
+        sample.attrs["usage"] = dict(calls=1, total_cost_usd=.05)
+        estimate = self.feature.estimate(**options, sample=sample)
+        self.assertEqual(estimate, dict(companies=1, scheduled=1, pending=1, estimated_readings=0,
+                                        estimated_reader_usd=0))
+        frame = self.feature.run(**options, progress=False)
+        self.assertEqual(frame.attrs["usage"]["calls"], 0)
+        self.assertEqual(frame.raised_as_of.iloc[0].month, 3)
+        self.assertEqual(frame.raised_checked.iloc[0].month, 9)
+        self.reader.assert_not_called()
+
+    def test_estimate_respects_saved_expiry_and_backfills_before_future_readings(self):
+        self.reader.return_value = json.dumps(dict(json.loads(self.yes), expires="2024-12-31"))
+        self.feature.run(ciks=[1], start="2024-06-30", end="2024-06-30", progress=False)
+        self.reader.return_value = self.yes
+        options = dict(ciks=[1], start="2024-03-31", end="2024-12-31")
+        # March needs its own filing, September reuses June, December reaches the expiry.
+        estimate = self.feature.estimate(**options)
+        self.assertEqual((estimate["pending"], estimate["estimated_readings"]), (3, 2))
+        frame = self.feature.run(**options, progress=False)
+        self.assertEqual(frame.attrs["usage"]["calls"], 2)
+
     def test_join_a_completed_boolean_run_to_local_returns(self):
         from pandas import DataFrame
 

@@ -29,6 +29,7 @@ import tempfile
 import threading
 import time
 
+from .feature_planning import needs_reading, prior_reading
 from .store import RecordStore, _names
 from .harness import ClaudeCode, HarnessError, UsageLimit
 from .reranking import reranker_off
@@ -354,7 +355,6 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
     after the latest publication date of a document about it and whose latest reading has not expired by the
     date; return the definitions that need a session. With `forms` or `items`, only the documents they name
     are counted."""
-    from .features import _latest
     left = []
     with RecordStore(db_path, as_of=day) as db:
         where, args = db._source_scope(subject_id, forms, items, document_type)
@@ -364,19 +364,12 @@ def _confirm_unchanged(db_path: Path, subject_id: str, subject: str, day: str, d
         window_end = _expiry(published, max_age_months) if published and max_age_months else None
         counted = "document about the subject" + (" of the forms and items this run counts" if forms or items else "")
         for definition in definitions:
-            latest = _latest(db, definition.id, subject_id)
-            if latest is None:
-                left.append(definition)
-                continue
-            check = db._db.execute(
-                "SELECT as_of, expires FROM feature_checks WHERE value_key = ? AND as_of < ? ORDER BY as_of DESC "
-                "LIMIT 1", (db._record_key(latest.id), day)).fetchone()
-            read_on, expires = check or (latest.as_of, latest.attributes.get("expires"))
-            if window_end:
+            latest, read_on, expires = prior_reading(db, definition, subject_id, day)
+            if latest and window_end:
                 # Also covers an earlier run whose model omitted or miscalculated the expiry.
                 expired_unknown = read_on >= window_end and latest.attributes.get("value") is None
                 expires = None if expired_unknown else window_end
-            if (published is not None and published > read_on) or (expires is not None and expires <= day):
+            if needs_reading(day, published, read_on, expires):
                 left.append(definition)
                 continue
             db.confirm_value(latest.id, author_id=author, expires=expires)

@@ -1,7 +1,6 @@
 """Python entry point for scalar features over dated documents."""
 
-from bisect import bisect_right
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 import json
 import os
@@ -14,7 +13,8 @@ from typing import TYPE_CHECKING
 
 from .derived import Operand, from_table, saved, saved_rows, shares
 from .feature_runs import FeatureRun, SessionResult, _single, run_features
-from .features import _day, _missing_dates, check_value, scheduled_dates, table
+from .feature_planning import RunPlan
+from .features import _day, check_value, scheduled_dates, table
 from .filing_search import FilingSearch, LocalSearch
 from .harness import ClaudeCode
 from .single_reading import evidence
@@ -291,34 +291,13 @@ class Feature(Operand):
                     if definition.every != every or scheduled_dates(every, anchor, start, end) != days or (
                             definition.start not in scheduled_dates(every, anchor, definition.start, definition.start)):
                         raise ValueError(f"{self.name} has a different schedule. Choose a new feature name.")
-        return path, definition, companies, dates, every, days
-
-    def _pending(self, path, definition, dates, last):
-        """Cutoffs still without a value, and how many of them bring a document the last cutoff had not seen."""
-        readings = pending = 0
-        with RecordStore(path, as_of=last, read_only=True) as store:
-            for identity, selected in dates.items():
-                missing = set(_missing_dates(store, definition, identity, last, selected)) if definition else selected
-                pending += len(missing)
-                if not missing:
-                    continue
-                where, args = store._source_scope(identity, self.forms, (), self._document_type)
-                published = sorted(row[0] for row in store._db.execute(
-                    f"""SELECT substr(json_extract(r.attributes, '$.published'), 1, 10) FROM records r
-                        JOIN links a ON a.from_key = r.record_key WHERE {where}""", args) if row[0])
-                previous = 0
-                for day in sorted(selected):
-                    latest = bisect_right(published, day)
-                    if day in missing and latest > previous:
-                        readings += 1
-                    previous = latest
-        return pending, readings
+        return RunPlan(path, definition, companies, dates, every, days, self.forms, self._document_type)
 
     def estimate(self, tickers=None, *, ciks=None, subjects=None, universe=None, start, end=None,
                  frequency="quarterly", sample=None):
-        """Count remaining dates and distinct latest documents. A preview supplies observed reader cost."""
-        path, definition, companies, dates, _, days = self._plan(tickers, ciks, universe, start, end, frequency, subjects)
-        pending, readings = self._pending(path, definition, dates, days[-1])
+        """Count remaining dates and expected document readings. A preview supplies observed reader cost."""
+        plan = self._plan(tickers, ciks, universe, start, end, frequency, subjects)
+        pending, readings = plan.pending()
         cost = None
         if sample is not None:
             if (not isinstance(sample, _pandas().DataFrame) or "usage" not in sample.attrs
@@ -327,39 +306,39 @@ class Feature(Operand):
             usage = sample.attrs["usage"]
             if usage["calls"] and usage["total_cost_usd"] is not None:
                 cost = readings * usage["total_cost_usd"] / usage["calls"]
-        return dict(companies=len(companies), scheduled=sum(map(len, dates.values())), pending=pending,
+        return dict(companies=len(plan.companies), scheduled=plan.scheduled, pending=pending,
                     estimated_readings=readings, estimated_reader_usd=cost)
 
     def run(self, tickers=None, *, ciks=None, subjects=None, universe=None, start, end=None, frequency="quarterly",
             workers=4, progress=True):
         """Resume missing cutoffs and return one row per selected issuer and date."""
-        path, definition, companies, dates, days, usage = self._execute(
+        plan, usage = self._execute(
             tickers, ciks, universe, start, end, frequency, workers, progress, subjects)
-        with RecordStore(path, as_of=days[-1], read_only=True) as store:
-            data = table(store, [definition.id], companies, start=days[0], end=days[-1], every="day",
-                         subject_dates=dates)
-        rows = [{**companies[row[0]], **dict(zip(data.columns[2:], row[2:], strict=True))} for row in data.rows]
+        with RecordStore(plan.path, as_of=plan.days[-1], read_only=True) as store:
+            data = table(store, [plan.definition.id], plan.companies, start=plan.days[0], end=plan.days[-1],
+                         every="day", subject_dates=plan.dates)
+        rows = [{**plan.companies[row[0]], **dict(zip(data.columns[2:], row[2:], strict=True))} for row in data.rows]
         frame = self._frame(rows, usage)
         for suffix in ("as_of", "checked", "available"):
             key = f"{self.name}_{suffix}"
             frame[key] = _pandas().to_datetime(frame[key], utc=suffix == "available", format="ISO8601")
         # Selection for the local viewer only. Readings always come from the graph.
-        object.__setattr__(self, "_selection", (path, definition.id, dates))
+        object.__setattr__(self, "_selection", (plan.path, plan.definition.id, plan.dates))
         return frame
 
     def _execute(self, tickers, ciks, universe, start, end, frequency, workers, progress, subjects=None):
         if type(workers) is not int or not 1 <= workers <= 32:
             raise ValueError("workers must be an integer from 1 to 32")
-        path, definition, companies, dates, every, days = self._plan(tickers, ciks, universe, start, end, frequency, subjects)
-        with RecordStore(path) as store:
-            if not definition:
-                definition = store.define_feature(**self._spec())
-            if definition.start is None or definition.start > days[0]:
-                definition = store.schedule_feature(definition.id, every=every, start=days[0])
-        total, readings = self._pending(path, definition, dates, days[-1])
+        plan = self._plan(tickers, ciks, universe, start, end, frequency, subjects)
+        with RecordStore(plan.path) as store:
+            definition = plan.definition or store.define_feature(**self._spec())
+            if definition.start is None or definition.start > plan.days[0]:
+                definition = store.schedule_feature(definition.id, every=plan.every, start=plan.days[0])
+        plan = replace(plan, definition=definition)
+        total, readings = plan.pending()
 
         if progress:
-            print(f"{self.name}  {total:,} of {sum(map(len, dates.values())):,} cutoffs pending, "
+            print(f"{self.name}  {total:,} of {plan.scheduled:,} cutoffs pending, "
                   f"about {readings:,} documents to read", file=sys.stderr, flush=True)
         completed, lock, started = 0, Lock(), monotonic()
 
@@ -375,15 +354,15 @@ class Feature(Operand):
                               + ("" if result.done else f"  {result.detail}"), file=sys.stderr, flush=True)
 
         if total:
-            run = run_features(path, [definition.id], companies, harness=ClaudeCode(), workers=workers,
-                               start=days[0], end=days[-1], forms=self.forms, subject_dates=dates, on_result=report,
-                               document_type=self._document_type)
+            run = run_features(plan.path, [definition.id], plan.companies, harness=ClaudeCode(), workers=workers,
+                               start=plan.days[0], end=plan.days[-1], forms=plan.forms, subject_dates=plan.dates,
+                               on_result=report, document_type=plan.document_type)
         else:
             run = FeatureRun((self.name,), (), 0)
         if run.remaining:
             failed = next((s.detail for s in run.sessions if not s.done), "")
             raise RuntimeError(f"Pending dates: {run.remaining}. Rerun to resume. {failed}")
-        return path, definition, companies, dates, days, run.usage
+        return plan, run.usage
 
     def review(self, *, port=0, open_browser=True, block=True):
         """Open the last completed selection, or all saved readings for this definition in a new session."""

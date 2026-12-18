@@ -179,24 +179,24 @@ class TableFeature:
 
     def run(self, tickers=None, *, ciks=None, subjects=None, universe=None, start, end=None, frequency="quarterly",
             workers=4, progress=True):
-        path, definition, companies, dates, days, usage = self._count._execute(
+        plan, usage = self._count._execute(
             tickers, ciks, universe, start, end, frequency, workers, progress, subjects)
         rows = []
-        with RecordStore(path, as_of=days[-1], read_only=True) as store:
-            values = _values(store, definition.id)
+        with RecordStore(plan.path, as_of=plan.days[-1], read_only=True) as store:
+            values = _values(store, plan.definition.id)
             for entity, group in groupby(values, key=lambda v: v[0]):
-                if entity not in dates:
+                if entity not in plan.dates:
                     continue
                 history = list(group)
                 expanded = {}
-                for day in sorted(dates[entity]):
+                for day in sorted(plan.dates[entity]):
                     i = bisect_right(history, day, key=lambda v: v[3]) - 1
                     if i < 0:
                         raise ValueError(f"Missing table reading for {entity} on {day}")
                     if i not in expanded:
                         _, _, identity, changed, raw = history[i]
                         expanded[i] = _expand(store, json.loads(raw), changed, identity)
-                    rows.extend(dict(companies[entity], date=day, **r) for r in expanded[i])
+                    rows.extend(dict(plan.companies[entity], date=day, **r) for r in expanded[i])
         return self._frame(rows, usage)
 
     def sum(self, column, *, where=None):
