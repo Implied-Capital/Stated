@@ -8,8 +8,9 @@ import re
 
 from ..api import Feature
 from ..dates import _source_time
-from ..features.execution import run_features
 from ..features import _values
+from ..features.execution import run_features
+from ..features.planning import plan_run
 from ..frames import _pandas
 from ..harness import ClaudeCode
 from ..storage.store import RecordStore
@@ -208,7 +209,7 @@ def _assemble(store, definitions, reports):
 def extract_revenue(tickers=None, *, ciks=None, start, end=None, db=None, workers=4):
     """Read new annual reports at quarter ends. Return the inputs for revenue_quality."""
     fields = dict(_fields(db))
-    plan = fields["sales"]._plan(tickers, ciks, None, start, end, "quarterly")
+    plan = plan_run(fields["sales"], tickers=tickers, ciks=ciks, start=start, end=end, frequency="quarterly")
     path, days, every = plan.path, plan.days, plan.every
     with RecordStore(path, as_of=days[-1], read_only=True) as store:
         reports = _filings(store, plan.companies, start, days)
