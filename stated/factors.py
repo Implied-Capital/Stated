@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from .exposures import Exposure, ExposureSpec, exposures
 from .factor_fit import Fit, Sample, fit
 from .market import closes, decisions, _returns
-from .table_features import _stamp
+from .features.imported import _stamp
 
 
 @dataclass(frozen=True)

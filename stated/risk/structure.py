@@ -9,8 +9,8 @@ from .panel import _specs
 from ..exposures import exposures
 from ..features import _available, _values
 from ..market import Decision, _before
-from ..relationships import _members
-from ..table_features import _entities
+from ..features.relationships import _members
+from ..features.imported import _entities
 
 
 def _extend(panel, names, block, build, component):

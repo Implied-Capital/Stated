@@ -10,7 +10,7 @@ from uuid import UUID
 
 from .dates import _day
 from .features import _check
-from .relationships import TOLERANCE
+from .features.relationships import TOLERANCE
 
 
 @dataclass(frozen=True)

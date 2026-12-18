@@ -8,7 +8,7 @@ from scipy.integrate import quad
 from scipy.optimize import brentq
 from scipy.special import stdtr, stdtrit
 
-from ..table_features import _stamp
+from ..features.imported import _stamp
 
 
 @dataclass(frozen=True)

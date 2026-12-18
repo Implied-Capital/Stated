@@ -12,7 +12,7 @@ import json
 import re
 
 from . import tables
-from .features import _is_set, _latest, _value_type, fits
+from .definitions import _is_set, _latest, _value_type, fits
 from .relationships import TOLERANCE, members
 
 ROUNDING = 0.02  # How far over the maximum a set's members may add up and still be taken as rounding.
@@ -80,7 +80,7 @@ def locate(passages, quote: str) -> dict:
     count as one space and dashes and quote marks as their plain forms, since a model copying a passage
     rarely keeps them; the citation carries the document's own characters. ValueError when the quote is not
     in the excerpt."""
-    from .store import _LOOKALIKES
+    from ..store import _LOOKALIKES
     plain = {char: group[0] for group in _LOOKALIKES for char in group}
 
     def squash(text):

@@ -4,7 +4,7 @@ import math
 
 from .dates import _day
 from .features import _latest
-from .relationships import members
+from .features.relationships import members
 
 
 KINDS = {"customer_concentration": "customer", "proposed_acquisitions": "acquisition_target"}

@@ -3,7 +3,7 @@
 from dataclasses import replace
 import re
 
-from . import single_reading
+from . import reading as single_reading
 
 
 TOKEN = "[issuer]"

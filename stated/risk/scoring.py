@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from ..dates import _day
-from ..table_features import _stamp
+from ..features.imported import _stamp
 from .stats import diebold_mariano, family_summary, qlike
 
 

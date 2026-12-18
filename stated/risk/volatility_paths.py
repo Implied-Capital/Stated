@@ -7,7 +7,7 @@ import numpy as np
 from scipy.optimize import minimize
 from scipy.signal import lfilter
 
-from ..table_features import _stamp
+from ..features.imported import _stamp
 
 
 def _energy(x, market):

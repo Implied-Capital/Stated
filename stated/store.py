@@ -438,7 +438,7 @@ class RecordStore:
         """Check that each formula reproduces its stored value. The ID names a Model (checked over the latest
         version of each of its Variables), a feature Variable (its formula against the versions it depends
         on), or an Entity (the latest version of each feature about it, computed from one another)."""
-        from .formulas import check_model
+        from .features.formulas import check_model
         model_id, variables = self._variables_of(model_id, latest=False)
         return check_model(variables, model_id, tolerance=tolerance)
 
@@ -450,7 +450,7 @@ class RecordStore:
         gets a new version: the same attributes with the new value, carrying its `in_model` or `about` link,
         linked `updates` the old version and `depends_on` the input versions used, so the old value stays
         true of its own date."""
-        from .formulas import evaluate_model, exact, parse
+        from .features.formulas import evaluate_model, exact, parse
         model_id, variables = self._variables_of(model_id, latest=True)
         by_key = {v["key"]: v for v in variables}
         written = []
@@ -576,7 +576,7 @@ class RecordStore:
                                for m in members]
         if record.kind != "Variable":
             raise ValueError(f"{record_id} is a {record.kind}, not a Model, Entity or Variable")
-        from .formulas import parse
+        from .features.formulas import parse
         declared = [json.loads(row["attributes"]).get("key") for row in self._db.execute(
             f"""SELECT d.attributes FROM links l JOIN records d ON d.record_key = l.to_key
                 WHERE l.from_key = ? AND l.relation = 'depends_on' AND d.kind = 'Variable'
@@ -709,13 +709,13 @@ class RecordStore:
     def relationships(self, entity_id: str, *, kind: str | None = None, limit: int = 200) -> tuple["Relationship", ...]:
         """The relationships standing for an Entity as of the cutoff, from both ends: those it is the subject
         of and those linked `with` it. `kind` keeps one kind."""
-        from .relationships import standing
+        from .features.relationships import standing
         return standing(self, entity_id, kind=kind, limit=limit)
 
     def member_table(self, feature: str, *, entity_id: str | None = None, start: str | None = None,
                      end: str | None = None) -> "FeatureTable":
         """Every version of every member of a feature's set, one to a row, by subject, member and date."""
-        from .relationships import table
+        from .features.relationships import table
         return table(self, feature, entity_id=entity_id, start=start, end=end)
 
     def attach_layer(self, path: str | Path) -> "LayerAttachment":
@@ -1107,7 +1107,7 @@ class RecordStore:
 
     def import_feature(self, feature: str, source_id: str, **mapping) -> dict:
         """Map the rows of an existing CSV Source to a typed feature at their release dates."""
-        from .table_features import import_feature
+        from .features.imported import import_feature
         return import_feature(self, feature, source_id, **mapping)
 
     def ingest_table(self, *, description: str, table_text: str, author_id: str,
@@ -1359,7 +1359,7 @@ class RecordStore:
                     f"""INSERT INTO links (from_key, to_key, relation, explanation, author_id, updated_at,
                         as_of, id, created_by, layer_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, {_WRITABLE_LAYER})""",
                     (*values, self._stamp(), str(uuid4()), author_id))
-            from .relationships import check_head
+            from .features.relationships import check_head
             check_head(self, version.id)  # A set's head, patched, still agrees with its members.
         return version
 
@@ -1869,7 +1869,7 @@ class RecordStore:
     def _check_feature_value(self, kind: str, attributes: dict[str, object], current: Record | None = None) -> None:
         """A Variable naming a feature definition in `feature` holds a value of its type, and which definition
         it names is fixed."""
-        from .relationships import check as check_relationship
+        from .features.relationships import check as check_relationship
         check_relationship(self, kind, attributes, current)
         named, before = attributes.get("feature"), None if current is None else current.attributes.get("feature")
         if before is not None and named != before:
@@ -1894,7 +1894,7 @@ class RecordStore:
         """One standing value of a feature definition about a subject as of a date: a second is refused unless
         it `updates` the first, as a derived value computed again does. A session that sends its write twice, or names the same
         value twice in one write, would otherwise leave two unrelated readings of one date."""
-        from .relationships import check_head, check_link
+        from .features.relationships import check_head, check_link
         check_link(self, link)
         if link.relation != "about":
             return
