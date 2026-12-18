@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 
 from ..dates import _day, _source_time, _today
-from .definitions import _available
+from .export import _available
 from ..frames import _check_frame, _cik, _identities, _numbers, _pandas
 from ..storage.store import RecordStore
 from ..workspace import _workspace

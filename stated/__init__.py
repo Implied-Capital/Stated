@@ -25,11 +25,18 @@ from .retrieval.reranking import OpenRouterReranker, Reranker, ScoredSegment
 from .retrieval.rse import ExtractedSegment, extract_segments
 from .retrieval import RetrievalResult, retrieve
 
-__all__ = ["Documents", "Feature", "TableFeature", "join_tables", "mix_adjusted_growth", "extract_revenue", "revenue_quality", "geographic_exposure", "align_returns", "factor_returns", "Citation", "CitationPage", "Connections", "Contribution", "DocumentContext", "Expansion", "Layer", "Link", "Merge", "Passage", "Reached", "Record", "RecordPage", "RecordStore", "RelationUsage", "SourceSegment",
-           "AnswerCheck", "check_answer", "ModelCheck", "VariableCheck", "evaluate", "LayerAttachment", "LayerExport", "LayerWriter", "ContextWriter", "OpenRouterContextWriter", "write_document_context",
-           "Embedder", "OpenAIEmbedder", "OpenRouterEmbedder", "embed_source",
-           "OpenRouterReranker", "Reranker", "ScoredSegment", "ExtractedSegment", "extract_segments",
-           "RetrievalResult", "retrieve"]
+__all__ = [
+    "Documents", "Feature", "TableFeature", "join_tables",
+    "mix_adjusted_growth", "extract_revenue", "revenue_quality", "geographic_exposure", "align_returns", "factor_returns",
+    "Citation", "CitationPage", "Connections", "Contribution", "DocumentContext", "Expansion", "Layer", "Link", "Merge",
+    "Passage", "Reached", "Record", "RecordPage", "RecordStore", "RelationUsage", "SourceSegment",
+    "AnswerCheck", "check_answer", "ModelCheck", "VariableCheck", "evaluate",
+    "LayerAttachment", "LayerExport", "LayerWriter",
+    "ContextWriter", "OpenRouterContextWriter", "write_document_context",
+    "Embedder", "OpenAIEmbedder", "OpenRouterEmbedder", "embed_source",
+    "OpenRouterReranker", "Reranker", "ScoredSegment", "ExtractedSegment", "extract_segments",
+    "RetrievalResult", "retrieve",
+]
 
 
 # Keep historical module paths usable by notebooks, serialized objects and test patches.
