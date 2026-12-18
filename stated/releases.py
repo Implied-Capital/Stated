@@ -8,7 +8,8 @@ from pathlib import Path
 import re
 from uuid import UUID
 
-from .features import _check, _day
+from .dates import _day
+from .features import _check
 from .relationships import TOLERANCE
 
 

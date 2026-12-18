@@ -2,7 +2,8 @@
 
 import math
 
-from .features import _day, _latest
+from .dates import _day
+from .features import _latest
 from .relationships import members
 
 

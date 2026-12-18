@@ -7,10 +7,11 @@ import json
 
 import numpy as np
 
-from .panel import Panel
-from ..features import _available, _day, _values
+from ..dates import _day
+from ..features import _available, _values
 from ..market import _before
 from ..table_features import _entities, _stamp
+from .panel import Panel
 
 
 def schedules(store, panel, feature, *, calendar, identity="id"):

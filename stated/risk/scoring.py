@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass
 import math
 import numpy as np
 
-from ..features import _day
+from ..dates import _day
 from ..table_features import _stamp
 from .stats import diebold_mariano, family_summary, qlike
 

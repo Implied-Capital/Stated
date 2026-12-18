@@ -1,67 +1,31 @@
 """Python entry point for scalar features over dated documents."""
 
 from dataclasses import dataclass, field, replace
-from datetime import UTC, date, datetime
+from datetime import date
 import json
-import os
 from pathlib import Path
 import re
 import sys
 from threading import Lock
 from time import monotonic
-from typing import TYPE_CHECKING
 
+from .dates import _day, _today
 from .derived import Operand, from_table, saved, saved_rows, shares
-from .feature_runs import FeatureRun, SessionResult, _single, run_features
+from .documents import Documents
 from .feature_planning import RunPlan
-from .features import _day, check_value, scheduled_dates, table
+from .feature_runs import FeatureRun, SessionResult, _single, run_features
+from .features import check_value, scheduled_dates, table
 from .filing_search import FilingSearch, LocalSearch
+from .frames import _cik, _pandas
 from .harness import ClaudeCode
 from .single_reading import evidence
 from .store import RecordStore, _names
-
-if TYPE_CHECKING:
-    from .documents import Documents
-
-
-def _pandas():
-    import pandas as pd
-    return pd
-
-
-def _today():
-    return datetime.now(UTC).date().isoformat()
+from .workspace import _workspace
 
 
 def _duration(seconds):
     minutes = max(1, round(seconds / 60))
     return f"{minutes} min" if minutes < 90 else f"{minutes / 60:.1f} h"
-
-
-def _workspace(db, *, create=True):
-    from .pull import start_from_catalog
-
-    if os.environ.get("STATED_AS_OF") or os.environ.get("STATED_READ_ONLY") == "1":
-        raise ValueError("Start feature work outside a fixed-cutoff or read-only session")
-    path = db or os.environ.get("STATED_DB")
-    if not path:
-        local = Path("research.sqlite")
-        path = local if local.is_file() else Path.home() / "Stated" / local
-    path = Path(path).expanduser().resolve()
-    if not path.exists():
-        if not create:
-            raise ValueError(f"No research file at {path}. Import documents or run a feature first.")
-        print(f"Downloading the Stated filing catalog to {path}", file=sys.stderr)
-        path.parent.mkdir(exist_ok=True, parents=True)
-        start_from_catalog(path, layer="fund")
-    return path
-
-
-def _cik(value):
-    text = str(value).strip()
-    if not re.fullmatch("[0-9]{1,10}", text):
-        raise ValueError(f"Expected a numeric SEC CIK, got {value!r}")
-    return text.zfill(10)
 
 
 def _companies(store, tickers, ciks, *, catalog=False, subjects=None):
@@ -181,7 +145,7 @@ class Feature(Operand):
     categories: tuple[str, ...] | None = None
     forms: tuple[str, ...] | None = None
     db: str | Path | None = None
-    documents: "Documents | None" = field(default=None, kw_only=True)
+    documents: Documents | None = field(default=None, kw_only=True)
     _selection: tuple | None = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self):
@@ -195,7 +159,6 @@ class Feature(Operand):
         if self.categories is not None:
             object.__setattr__(self, "categories", _names(self.categories, "categories"))
         if self.documents is not None:
-            from .documents import Documents
             if not isinstance(self.documents, Documents) or self.forms is not None or self.db is not None:
                 raise ValueError("Supply a Documents collection instead of forms or db")
             object.__setattr__(self, "db", self.documents.db)

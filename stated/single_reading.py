@@ -12,8 +12,7 @@ import json
 import re
 
 from . import tables
-from .feature_runs import _is_set
-from .features import _latest, fits
+from .features import _is_set, _latest, _value_type, fits
 from .relationships import TOLERANCE, members
 
 ROUNDING = 0.02  # How far over the maximum a set's members may add up and still be taken as rounding.
@@ -105,7 +104,6 @@ def locate(passages, quote: str) -> dict:
 
 
 def prompt(definition, subject: str, day: str, excerpts, standing=None) -> str:
-    from .feature_runs import _value_type
     if tables.schema(definition):
         doc, passages = excerpts[0]
         body = "\n\n".join(f"[{i}]\n{t.strip()}" for i, (_, _, t) in enumerate(passages, 1))
@@ -347,8 +345,6 @@ def write(db, definition, subject_id: str, excerpts, answer: dict, author: str) 
 
 def group_prompt(definitions, subject, day, excerpt):
     """Ask for independently cited numbers about the same reporting period."""
-    from .feature_runs import _value_type
-
     doc, passages = excerpt
     fields = "\n".join(f"{d.key} ({_value_type(d)}): {d.instructions}" for d in definitions)
     body = "\n\n".join(f"[{i}]\n{text.strip()}" for i, (_, _, text) in enumerate(passages, 1))

@@ -4,7 +4,8 @@ from copy import copy
 from dataclasses import asdict
 import json
 
-from ..features import _day, _latest
+from ..dates import _day
+from ..features import _latest
 from ..store import RecordStore
 
 

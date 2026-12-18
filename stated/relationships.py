@@ -12,6 +12,8 @@ driver model's Variables are read by. See docs/map.md.
 from dataclasses import dataclass
 import json
 
+from .dates import _day
+
 
 @dataclass(frozen=True)
 class Relationship:
@@ -186,7 +188,7 @@ def check_head(store, value_id: str) -> None:
 def table(store, feature: str, *, entity_id: str | None = None, start: str | None = None, end: str | None = None):
     """Every version of every member written under a feature's definition that the store sees, one to a row,
     by subject, member and date: what a factor or a risk model reads. An end is a row with `ended` true."""
-    from .features import FeatureTable, _day, read
+    from .features import FeatureTable, read
     definition = read(store, feature)
     start, end = start and _day(start, "start"), end and _day(end, "end")
     subject = None if entity_id is None else store._record_key(store.resolve_id(entity_id))

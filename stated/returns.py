@@ -2,44 +2,8 @@
 
 from pathlib import Path
 
-from .api import _cik, _pandas
-
-
-def _dates(values, name):
-    pd = _pandas()
-    try:
-        dates = pd.to_datetime(values, format="ISO8601")
-        if dates.dt.tz is None and dates.notna().all() and dates.eq(dates.dt.normalize()).all():
-            return dates.astype("datetime64[ns]")
-    except (ValueError, TypeError, AttributeError):
-        pass
-    raise ValueError(f"Use YYYY-MM-DD dates without times or missing values in {name}")
-
-
-def _numbers(values, name):
-    import numpy as np
-
-    pd = _pandas()
-    if pd.api.types.is_datetime64_any_dtype(values) or isinstance(values.dtype, pd.CategoricalDtype):
-        raise ValueError(f"Use numeric or boolean values for {name}")
-    numbers = pd.to_numeric(values, errors="coerce").astype(float)
-    if (values.notna() & ~np.isfinite(numbers)).any():
-        raise ValueError(f"Expected finite numbers or blanks in {name}")
-    return numbers
-
-
-def _identities(values):
-    # Normalize once per issuer, even for a file with millions of daily observations.
-    return values.map({value: _cik(value) for value in values.unique()}).astype(str)
-
-
-def _check_frame(frame, name, required):
-    if not isinstance(frame, _pandas().DataFrame) or not frame.columns.is_unique:
-        raise ValueError(f"Supply {name} as a DataFrame with unique column names")
-    if missing := required.difference(frame.columns):
-        raise ValueError(f"Missing {name} columns: {', '.join(sorted(missing))}")
-    if frame.empty:
-        raise ValueError(f"No rows in {name}")
+from .dates import _source_time
+from .frames import _check_frame, _dates, _identities, _numbers, _pandas
 
 
 def _intervals(returns):
@@ -77,8 +41,6 @@ def _intervals(returns):
 
 def _evidence_time(stamps, name):
     """A UTC cutoff covers a day, but publication needs a specific instant."""
-    from .features import _source_time
-
     pd = _pandas()
     if isinstance(stamps.dtype, pd.DatetimeTZDtype):
         return stamps.dt.tz_convert("UTC")

@@ -8,7 +8,8 @@ import json
 import math
 from uuid import NAMESPACE_URL, uuid5
 
-from .features import _day, check_value
+from .dates import _day
+from .features import check_value
 
 
 def _stamp(value):

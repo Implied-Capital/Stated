@@ -3,7 +3,7 @@
 import json
 import re
 
-from ..features import _day
+from ..dates import _day
 
 
 def _load(path):
