@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import math
 import re
 
-from .features import _latest
+from ..features import _latest
 
 KEY = "acquisition_filings"
 FORMS = {"425", "DEFA14A", "SC TO-C", "SC14D9C", "SC TO-T", "SC 14D9",
@@ -212,9 +212,9 @@ def build(catalog, rows, destination, *, version):
     from pathlib import Path
     import sqlite3
     from tempfile import TemporaryDirectory
-    from .catalog.publishing import _pack
-    from .catalog.layers import _seal, _snapshot, apply_changes
-    from .storage.store import RecordStore
+    from ..catalog.publishing import _pack
+    from ..catalog.layers import _seal, _snapshot, apply_changes
+    from ..storage.store import RecordStore
 
     if not rows:
         return None

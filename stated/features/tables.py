@@ -4,7 +4,7 @@ from datetime import date
 import json
 import re
 
-from ..dates import _is_day
+from ..utils.dates import _is_day
 
 _TYPES = {str: "string", float: "number", int: "integer", bool: "boolean", date: "date"}
 _DTYPES = {"string": "string", "number": "Float64", "integer": "Int64", "boolean": "boolean", "date": "string"}

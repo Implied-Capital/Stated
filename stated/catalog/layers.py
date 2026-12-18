@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from ..dates import _day
+from ..utils.dates import _day
 from .layer_references import REFERENCE_VERSION, hash_references, references, resolve, write_references
 
 

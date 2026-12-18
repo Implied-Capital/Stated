@@ -66,7 +66,7 @@ class DisclosureSampleTests(unittest.TestCase):
             return rows
 
     def test_published_readings_match_the_pinned_sample(self):
-        release = json.loads((files("stated") / "base.json").read_bytes())
+        release = json.loads((files("stated.catalog") / "base.json").read_bytes())
         sample = Path(__file__).with_name("disclosure_sample.json")
         self.assertEqual(release["additions"][0]["input_sha256"], sha256(sample.read_bytes()).hexdigest())
 

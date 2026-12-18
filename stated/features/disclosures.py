@@ -2,9 +2,9 @@
 
 import math
 
-from .dates import _day
-from .features import _latest
-from .features.relationships import members
+from ..utils.dates import _day
+from ..features import _latest
+from .relationships import members
 
 
 KINDS = {"customer_concentration": "customer", "proposed_acquisitions": "acquisition_target"}

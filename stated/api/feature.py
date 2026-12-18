@@ -9,18 +9,18 @@ import sys
 from threading import Lock
 from time import monotonic
 
-from .dates import _day, _today
+from ..utils.dates import _day, _today
 from .documents import Documents
-from .features import check_value, table
-from .features.derived import Operand, from_table, saved, saved_rows, shares
-from .features.execution import FeatureRun, SessionResult, _single, run_features
-from .features.planning import plan_run, resolve_companies
-from .features.reading import evidence
-from .frames import _pandas
-from .harness import ClaudeCode
-from .retrieval.filing_search import FilingSearch, LocalSearch
-from .storage.store import RecordStore, _names
-from .workspace import _workspace
+from ..features import check_value, table
+from ..features.derived import Operand, from_table, saved, saved_rows, shares
+from ..features.execution import FeatureRun, SessionResult, _single, run_features
+from ..features.planning import plan_run, resolve_companies
+from ..features.reading import evidence
+from ..utils.frames import _pandas
+from ..agents.harness import ClaudeCode
+from ..retrieval.filing_search import FilingSearch, LocalSearch
+from ..storage.store import RecordStore, _names
+from ..storage.workspace import _workspace
 
 
 def _duration(seconds):
@@ -218,7 +218,7 @@ class Feature(Operand):
 
     def review(self, *, port=0, open_browser=True, block=True):
         """Open the last completed selection, or all saved readings for this definition in a new session."""
-        from .ui.server import run_app
+        from ..ui.server import run_app
         if self._selection:
             path, identity, dates = self._selection
             path = _workspace(path, create=False)

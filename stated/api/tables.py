@@ -7,15 +7,15 @@ from numbers import Real
 import json
 import re
 
-from .api import Feature
-from .dates import _is_day, _source_time
-from .features import _values
-from .features.derived import _Input, _period
-from .features.reading import evidence
-from .features.tables import _MARK, _RESERVED, _column, _dtype, check_value, parse, schema
-from .frames import _check_frame, _cik, _dates, _identities, _pandas
-from .storage.store import RecordStore, _names
-from .workspace import _workspace
+from .feature import Feature
+from ..utils.dates import _is_day, _source_time
+from ..features import _values
+from ..features.derived import _Input, _period
+from ..features.reading import evidence
+from ..features.tables import _MARK, _RESERVED, _column, _dtype, check_value, parse, schema
+from ..utils.frames import _check_frame, _cik, _dates, _identities, _pandas
+from ..storage.store import RecordStore, _names
+from ..storage.workspace import _workspace
 
 
 def _preview(store, definition, excerpts, answer):
@@ -165,7 +165,7 @@ class TableFeature:
 
 def join_tables(left, right, *, on, validate="one_to_one"):
     """Inner join by company, cutoff, reporting period and nonmissing row keys."""
-    from .features.derived import _period
+    from ..features.derived import _period
     pd = _pandas()
     if not isinstance(on, (str, list, tuple)):
         raise ValueError("Choose a column or sequence of columns for on")

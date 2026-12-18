@@ -32,10 +32,10 @@ from pathlib import Path
 import threading
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .retrieval.embedding import Embedder, embedder_from_environment
-from .retrieval import candidates
-from .storage.store import EXACT_VECTORS, RecordStore
-from .retrieval.vector_index import open_index
+from ..retrieval.embedding import Embedder, embedder_from_environment
+from ..retrieval import candidates
+from ..storage.store import EXACT_VECTORS, RecordStore
+from ..retrieval.vector_index import open_index
 
 
 class Library:

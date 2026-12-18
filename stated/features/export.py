@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 import json
 
-from ..dates import _day, _source_time, _today
+from ..utils.dates import _day, _source_time, _today
 from .definitions import FeatureDefinition, FeatureTable, list_definitions, read, scheduled_dates
 from .relationships import _members
 

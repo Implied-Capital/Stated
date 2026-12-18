@@ -37,7 +37,7 @@ The [CEO pay ratio benchmark](examples/pay-ratio/) checks live single readings a
 
 ## Map coverage
 
-The [base](../stated/base.json) through December 11, 2026 includes these readings.
+The [base](../stated/catalog/base.json) through December 11, 2026 includes these readings.
 Counts include unknown values. The data comes from Stated’s [published features](published-features.md)
 and twelve curated readings of filings from seven companies, plus the acquisition filing history.
 
@@ -67,7 +67,7 @@ The December 10 source files contain 5,592 growth readings and 6,506 business mi
 We left out 52 growth and 16 business mix readings across 13 issuers because
 of unresolved quotations, cross-issuer citations or missing membership.
 Each exclusion covers a whole issuer history for that feature. The
-[release manifest](../stated/base.json) lists the omissions and source hashes.
+[release manifest](../stated/catalog/base.json) lists the omissions and source hashes.
 The next daily update added one Kroger growth reading. The
 [additional disclosure sample](map.md#additional-disclosure-sample) includes
 the filing dates, excerpts and counterparties for six issuers beyond Skyworks.

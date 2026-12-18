@@ -4,14 +4,14 @@ import argparse
 import json
 from pathlib import Path
 
-from .api import Feature
-from .frames import _pandas
-from .analytics.geography import geographic_exposure
-from .analytics.returns import factor_returns
-from .analytics.revenue import revenue_quality
+from ..api import Feature
+from ..utils.frames import _pandas
+from ..analytics.geography import geographic_exposure
+from ..analytics.returns import factor_returns
+from ..analytics.revenue import revenue_quality
 
 
-_SAMPLES = Path(__file__).with_name("samples")
+_SAMPLES = Path(__file__).parents[1] / "samples"
 
 
 def transcripts():
@@ -47,7 +47,7 @@ def relative_width(rows):
 
 def _calls():
     from tempfile import TemporaryDirectory
-    from .documents import Documents
+    from ..api.documents import Documents
 
     print("Cisco Systems · FY2025 earnings calls · offline import and keyword search")
     with TemporaryDirectory() as folder:
@@ -166,7 +166,3 @@ def main(argv=None):
         run(args.example, args.returns)
     except (ImportError, OSError, ValueError) as error:
         parser.error(str(error))
-
-
-if __name__ == "__main__":
-    main()

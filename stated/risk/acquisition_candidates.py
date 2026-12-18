@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pandas as pd
 
-from ..acquisition_filings import FORMS
+from ..base_release.acquisition_filings import FORMS
 from .acquisitions import EASTERN, first_close, segments
 
 ANNOUNCE = {"1.01", "7.01", "8.01"}

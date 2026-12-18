@@ -288,7 +288,7 @@ python -m stated.base_release filings.sqlite candidate \
 Omit the CIK for a whole family from Parquet. Histories cannot overlap. The builder verifies the evidence, applies the same update an existing reader would receive and seals one base. It writes the output directory only on success. A catalog input produces a compressed catalog and a full input produces `base.sqlite`. Both produce a compressed change for existing bases, a `release.json` with coverage and hashes, and `BUILD.md` with attribution and rebuild instructions.
 
 `--skyworks` appends the three curated customer and acquisition readings from the
-[offline example](../stated/skyworks.json). The builder checks the company IDs and CIKs,
+[offline example](../stated/samples/skyworks.json). The builder checks the company IDs and CIKs,
 three filing identities and hashes, and five excerpts at their original byte offsets.
 The customer and deal point to the original base documents. The manifest records the
 example file hash and reading dates. Omit the flag to load only published features.

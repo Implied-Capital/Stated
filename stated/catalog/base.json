@@ -78,7 +78,7 @@
     {
       "curated": true,
       "cik": "0000004127",
-      "source": "stated/skyworks.json",
+      "source": "stated/samples/skyworks.json",
       "sha256": "286e6d632f32dc406b2df0ab70764fb21f72380b20fdacc755af8db6b3032a32",
       "attribution": "Stated base layer, 2026.12.10 (https://statedlabs.com/data/, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/). Selected Markdown excerpts from Skyworks filings. Original links, byte ranges and document hashes below. The readings are a curated example.",
       "companies": 1,

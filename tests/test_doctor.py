@@ -74,7 +74,7 @@ class DoctorTests(unittest.TestCase):
 
     def test_old_sqlite_missing_fts_and_incomplete_install(self):
         with patch("sqlite3.sqlite_version_info", (3, 44, 2)), patch("sqlite3.connect", side_effect=sqlite3.Error), \
-                patch("stated.doctor.__file__", str(self.folder / "doctor.py")):
+                patch("stated.doctor.__file__", str(self.folder / "cli" / "doctor.py")):
             checks = self.report(1)
         for name in ("sqlite", "fts5", "resources"):
             self.assertEqual(checks[name]["status"], "blocked")

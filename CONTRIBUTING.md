@@ -4,9 +4,10 @@ Start with the [README](README.md) and [project conventions](AGENTS.md). For a b
 
 ## Find the code
 
-Start with the public interfaces in [api.py](stated/api.py), [documents.py](stated/documents.py)
-and [tables.py](stated/tables.py). For a change to a feature run, follow the operation into
-[features/](stated/features/).
+The [Python API](stated/api/) exposes [Feature](stated/api/feature.py),
+[Documents](stated/api/documents.py) and [TableFeature](stated/api/tables.py).
+The [CLI](stated/cli/) handles commands and installation checks. For a change to a
+feature run, follow the operation into [features/](stated/features/).
 
 | Operation | Implementation |
 | --- | --- |
@@ -18,11 +19,18 @@ and [tables.py](stated/tables.py). For a change to a feature run, follow the ope
 | Evaluate read-only expressions or stored formulas | [derived.py](stated/features/derived.py) or [formulas.py](stated/features/formulas.py) |
 | Project values and evidence times onto a set of dates | [export.py](stated/features/export.py) |
 
-[Storage](stated/storage/) owns the SQLite connection and graph. Keep the research schema
-in [schema.sql](stated/schema.sql). [Catalog](stated/catalog/) handles published layers,
-updates and remote document access. [Retrieval](stated/retrieval/) selects and ranks passages.
-[Analytics](stated/analytics/) computes comparisons, returns and factor trials. The
-[risk model](stated/risk/) and [local UI](stated/ui/) remain separate packages.
+Keep the package root for Python entry points and the research [schema](stated/schema.sql).
+Put new code and resources in the package that uses them.
+
+- [Storage](stated/storage/) owns the workspace, SQLite connection and graph.
+- [Catalog](stated/catalog/) handles published layers, the base manifest, updates and remote
+  document access. [Base release](stated/base_release/) builds the published base.
+- [Retrieval](stated/retrieval/) selects and ranks passages. The [agent code](stated/agents/)
+  integrates with local harnesses and checks Ask responses.
+- [Analytics](stated/analytics/) computes comparisons, returns and factor trials.
+  The [risk model](stated/risk/) and [local UI](stated/ui/) remain separate packages.
+- [Offline examples](stated/examples/) use the bundled [sample data](stated/samples/).
+- [Utilities](stated/utils/) include shared date, DataFrame and version helpers.
 
 Use the package paths above for new internal imports. [The package entry point](stated/__init__.py)
 keeps earlier module paths available to callers. Test both paths when moving an existing interface.

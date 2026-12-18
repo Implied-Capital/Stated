@@ -13,7 +13,7 @@ import threading
 import webbrowser
 from urllib.parse import parse_qs, unquote, urlparse
 
-from ..harness import SKILLS, ClaudeCode, Codex, install_skills
+from ..agents.harness import SKILLS, ClaudeCode, Codex, install_skills
 from ..storage.store import RecordStore
 from .threads import DEFAULT_EFFORT, EFFORTS, ThreadStore, check_turn, run_turn
 

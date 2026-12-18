@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 from uuid import UUID
 
-from ..dates import _day
+from ..utils.dates import _day
 from ..features import _check
 from ..features.relationships import TOLERANCE
 

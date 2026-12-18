@@ -13,7 +13,7 @@ from urllib.error import URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from ._version import USER_AGENT
+from ..utils._version import USER_AGENT
 
 MAX_BYTES = 50_000_000
 _SKIPPED = {"script", "style", "noscript", "template", "ix:header"}

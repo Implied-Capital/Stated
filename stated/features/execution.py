@@ -31,7 +31,7 @@ import time
 
 from .definitions import _is_set, _latest, _missing_dates, _schedule, _subjects, _value_type, derive
 from .planning import needs_reading, prior_reading
-from ..harness import ClaudeCode, HarnessError, UsageLimit
+from ..agents.harness import ClaudeCode, HarnessError, UsageLimit
 from ..retrieval.reranking import reranker_off
 from ..storage.store import RecordStore, _names
 

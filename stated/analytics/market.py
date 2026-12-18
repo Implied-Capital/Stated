@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 import math
 
-from ..dates import _day
+from ..utils.dates import _day
 from ..features.imported import _availability, _rows, _stamp
 
 

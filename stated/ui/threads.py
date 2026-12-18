@@ -11,8 +11,8 @@ import sys
 import tempfile
 from uuid import uuid4
 
-from ..answers import check_answer
-from ..harness import HarnessError
+from ..agents.answers import check_answer
+from ..agents.harness import HarnessError
 from ..storage.store import RecordStore, _date
 
 _VERSION = 6
