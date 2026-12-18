@@ -1,6 +1,7 @@
 """Prepare an additive update for one filing day from published, complete issuer histories."""
 
 from dataclasses import replace
+from importlib.resources import files
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,7 +14,7 @@ from .releases import read_release
 from ..storage.store import RecordStore
 
 
-SEED = Path(__file__).parents[1] / "base.json"
+SEED = files("stated") / "base.json"
 
 
 def _selection(store, release, excluded):

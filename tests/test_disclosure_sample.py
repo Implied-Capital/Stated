@@ -1,6 +1,7 @@
 """Selected public filing excerpts. The catalog check is opt-in and outside the offline suite."""
 
 from hashlib import sha256
+from importlib.resources import files
 import json
 import io
 from pathlib import Path
@@ -65,8 +66,7 @@ class DisclosureSampleTests(unittest.TestCase):
             return rows
 
     def test_published_readings_match_the_pinned_sample(self):
-        from stated import base_disclosures
-        release = json.loads(Path(base_disclosures.__file__).with_name("base.json").read_bytes())
+        release = json.loads((files("stated") / "base.json").read_bytes())
         sample = Path(__file__).with_name("disclosure_sample.json")
         self.assertEqual(release["additions"][0]["input_sha256"], sha256(sample.read_bytes()).hexdigest())
 

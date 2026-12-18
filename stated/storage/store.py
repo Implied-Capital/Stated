@@ -7,6 +7,7 @@ from hashlib import sha256
 import csv
 import io
 from pathlib import Path
+from importlib.resources import files
 import json
 import math
 from operator import mul
@@ -300,7 +301,7 @@ _WRITABLE_LAYER = "(SELECT layer_key FROM layers WHERE writable = 1)"
 def _schema_statements() -> list[str]:
     """The statements of schema.sql, in order."""
     statements, statement = [], ""
-    for line in (Path(__file__).parents[1] / "schema.sql").read_text().splitlines(keepends=True):
+    for line in (files("stated") / "schema.sql").read_text().splitlines(keepends=True):
         statement += line
         if sqlite3.complete_statement(statement):
             statements.append(statement)
