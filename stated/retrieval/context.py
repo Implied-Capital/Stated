@@ -11,7 +11,8 @@ import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from ..storage.store import DocumentContext, RecordStore
+from ..storage.records import DocumentContext
+from ..storage.store import RecordStore
 
 # dsRAG sends the first 4,000 tokens for the title and 8,000 for the summary, and tells the model this is
 # about 3,000 and 6,000 words. Counting words keeps the core free of a tokenizer dependency.

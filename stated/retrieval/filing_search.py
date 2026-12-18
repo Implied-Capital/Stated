@@ -15,7 +15,7 @@ from ..storage.chunking import split_ranges
 from .embedding import embedder_from_environment
 from .reranking import OpenRouterReranker, render_passage, reranker_off
 from .rse import extract_segments
-from ..storage.store import DocumentContext, SourceSegment
+from ..storage.records import DocumentContext, SourceSegment
 
 
 _LIMIT = 64

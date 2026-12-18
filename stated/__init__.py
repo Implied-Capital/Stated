@@ -2,7 +2,11 @@
 
 import sys as _sys
 
-from .storage.store import Citation, CitationPage, Connections, Contribution, DocumentContext, Expansion, Layer, Link, Merge, Passage, Reached, Record, RecordPage, RecordStore, RelationUsage, SourceSegment
+from .storage.records import (
+    Citation, CitationPage, Connections, Contribution, DocumentContext, Expansion, Layer, Link, Merge,
+    Passage, Reached, Record, RecordPage, RelationUsage, SourceSegment,
+)
+from .storage.store import RecordStore
 from .api import Feature
 from .documents import Documents
 from .tables import TableFeature, join_tables

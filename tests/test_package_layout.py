@@ -21,7 +21,7 @@ class PackageLayoutTests(unittest.TestCase):
         from stated.analytics import factor_fit, factors, returns
         from stated.catalog import layer_writer, pull, releases
         from stated.retrieval import embedding, vector_index
-        from stated.storage import store
+        from stated.storage import records, store
 
         for module in (factor_fit, factors, returns, layer_writer, pull, releases, embedding, vector_index, store):
             name = module.__name__.split(".")[-1]
@@ -29,4 +29,7 @@ class PackageLayoutTests(unittest.TestCase):
                 self.assertIs(import_module("stated." + name), module)
                 self.assertIs(getattr(stated, name), module)
         self.assertIs(stated.RecordStore, store.RecordStore)
+        for cls in (records.Record, records.Link, records.Citation, records.SourceSegment, records.DocumentContext):
+            self.assertIs(getattr(stated, cls.__name__), cls)
+            self.assertIs(getattr(store, cls.__name__), cls)
         self.assertIs(stated.factor_returns, returns.factor_returns)
