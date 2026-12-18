@@ -14,7 +14,7 @@ import webbrowser
 from urllib.parse import parse_qs, unquote, urlparse
 
 from ..harness import SKILLS, ClaudeCode, Codex, install_skills
-from ..store import RecordStore
+from ..storage.store import RecordStore
 from .threads import DEFAULT_EFFORT, EFFORTS, ThreadStore, check_turn, run_turn
 
 STATIC = Path(__file__).with_name("static")
@@ -39,7 +39,7 @@ class App:
     def status(self) -> dict:
         """What the page's foot and its Ask view show: the folder, the layers, and who answers. `service` is
         where a catalog layer's documents are read and searched, which logs the questions searched."""
-        from ..hosted import service_address
+        from ..catalog.hosted import service_address
         with RecordStore(self.db_path, read_only=True) as db:
             found = db.layers()
         layers = [{"name": l.name, "version": l.version, "writable": l.writable} for l in found]
@@ -304,8 +304,8 @@ def prepare_workspace(db_path: Path | None, *, base: Path | None = None, catalog
         notes.append(f"Created your research folder at {db_path.parent}: {Path(base).resolve()} is now {db_path}")
         base = None
     if not db_path.is_file() and base is None and catalog_from is not None and not db_path.with_name("base.sqlite").is_file():
-        from ..hosted import service_address
-        from ..pull import start_from_catalog
+        from ..catalog.hosted import service_address
+        from ..catalog.pull import start_from_catalog
         db_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             started = start_from_catalog(db_path, catalog_from, layer="fund")
@@ -345,7 +345,7 @@ def serve(db_path=None, *, harness_name="claude-code", port=8765, base=None, con
     harness = HARNESSES[harness_name]()
     if not SKILLS.is_dir():
         raise ValueError(f"the bundled skills are missing from {SKILLS}")
-    from ..pull import BASE
+    from ..catalog.pull import BASE
     db_path, notes = prepare_workspace(None if db_path is None else Path(db_path), base=None if base is None else Path(base),
                                        catalog_from=None if empty else BASE)
     for note in notes:

@@ -9,7 +9,7 @@ import numpy as np
 
 from ..dates import _day
 from ..features import _available, _values
-from ..market import _before
+from ..analytics.market import _before
 from ..features.imported import _entities, _stamp
 from .panel import Panel
 

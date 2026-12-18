@@ -6,9 +6,9 @@ from pathlib import Path
 
 from .api import Feature
 from .frames import _pandas
-from .geography import geographic_exposure
-from .returns import factor_returns
-from .revenue import revenue_quality
+from .analytics.geography import geographic_exposure
+from .analytics.returns import factor_returns
+from .analytics.revenue import revenue_quality
 
 
 _SAMPLES = Path(__file__).with_name("samples")

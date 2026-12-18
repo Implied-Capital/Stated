@@ -16,3 +16,17 @@ class PackageLayoutTests(unittest.TestCase):
             with self.subTest(old=old):
                 self.assertIs(import_module("stated." + old), module)
                 self.assertIs(getattr(stated, old), module)
+
+    def test_data_and_analytics_imports(self):
+        from stated.analytics import factor_fit, factors, returns
+        from stated.catalog import layer_writer, pull, releases
+        from stated.retrieval import embedding, vector_index
+        from stated.storage import store
+
+        for module in (factor_fit, factors, returns, layer_writer, pull, releases, embedding, vector_index, store):
+            name = module.__name__.split(".")[-1]
+            with self.subTest(name=name):
+                self.assertIs(import_module("stated." + name), module)
+                self.assertIs(getattr(stated, name), module)
+        self.assertIs(stated.RecordStore, store.RecordStore)
+        self.assertIs(stated.factor_returns, returns.factor_returns)

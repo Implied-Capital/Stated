@@ -82,7 +82,7 @@ and units. Keep dates and security order aligned across all inputs.
   `business_mix` feature, matching issuer CIKs to the panel's `company`
   column. Keep leading zeros. Both share classes can use the same disclosure.
   Use `lines=` to pass a mapping of line names to unscaled member
-  [exposures](../stated/exposures.py) for another identity field or feature.
+  [exposures](../stated/analytics/exposures.py) for another identity field or feature.
   Only allocations with a reported total of one and evidence available
   before the close enter the model. Partial reports leave the prior mix
   unchanged. The first eligible reading establishes the mix. Each subsequent

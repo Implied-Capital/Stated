@@ -6,7 +6,7 @@ import json
 
 from ..dates import _day
 from ..features import _latest
-from ..store import RecordStore
+from ..storage.store import RecordStore
 
 
 # A shortcut changes the cutoff. Offer it only when its own dated reading

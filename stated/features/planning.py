@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .definitions import FeatureDefinition, _completed_dates, _latest
-from ..store import RecordStore
+from ..storage.store import RecordStore
 
 
 def prior_reading(store, definition, subject_id, day):

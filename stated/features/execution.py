@@ -32,8 +32,8 @@ import time
 from .definitions import _is_set, _latest, _missing_dates, _schedule, _subjects, _value_type, derive
 from .planning import needs_reading, prior_reading
 from ..harness import ClaudeCode, HarnessError, UsageLimit
-from ..reranking import reranker_off
-from ..store import RecordStore, _names
+from ..retrieval.reranking import reranker_off
+from ..storage.store import RecordStore, _names
 
 RETRY_MINUTES = 15  # How long to wait at a usage limit when the harness does not say when it resets.
 NEW_DOCUMENTS = 20  # How many of the documents a session has to read its prompt lists.
@@ -265,7 +265,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         return _missing_dates(db, definition, subject_id, finish, dates)
 
     if reading != "session" and filing_search is None and passage_ranges is None:
-        from ..filing_search import FilingSearch, LocalSearch
+        from ..retrieval.filing_search import FilingSearch, LocalSearch
         filing_search = LocalSearch() if document_type else FilingSearch.configured()
     first = min(begin for begin, _, _ in schedules)
     last = max(finish for _, finish, _ in schedules)

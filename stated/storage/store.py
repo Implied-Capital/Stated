@@ -300,7 +300,7 @@ _WRITABLE_LAYER = "(SELECT layer_key FROM layers WHERE writable = 1)"
 def _schema_statements() -> list[str]:
     """The statements of schema.sql, in order."""
     statements, statement = [], ""
-    for line in Path(__file__).with_name("schema.sql").read_text().splitlines(keepends=True):
+    for line in (Path(__file__).parents[1] / "schema.sql").read_text().splitlines(keepends=True):
         statement += line
         if sqlite3.complete_statement(statement):
             statements.append(statement)
@@ -353,7 +353,7 @@ class RecordStore:
         try:
             version = self._schema_version()
             if version:
-                from .layer_references import REFERENCE_VERSION
+                from ..catalog.layer_references import REFERENCE_VERSION
                 if self._db.execute("SELECT 1 FROM layers WHERE version = ? AND content_sha256 IS NULL AND NOT writable",
                                     (REFERENCE_VERSION,)).fetchone():
                     raise ValueError("This layer needs a base. Use attach-layer in a workspace with the base installed.")
@@ -431,14 +431,14 @@ class RecordStore:
 
     def export_layer(self, path: str | Path, *, version: str, base_layer: str | None = None) -> "LayerExport":
         """Write the workspace's own layer to a new database file as a sealed, published layer."""
-        from .layers import export_layer
+        from ..catalog.layers import export_layer
         return export_layer(self, path, version=version, base_layer=base_layer)
 
     def check_model(self, model_id: str, *, tolerance: float = 1e-4) -> "ModelCheck":
         """Check that each formula reproduces its stored value. The ID names a Model (checked over the latest
         version of each of its Variables), a feature Variable (its formula against the versions it depends
         on), or an Entity (the latest version of each feature about it, computed from one another)."""
-        from .features.formulas import check_model
+        from ..features.formulas import check_model
         model_id, variables = self._variables_of(model_id, latest=False)
         return check_model(variables, model_id, tolerance=tolerance)
 
@@ -450,7 +450,7 @@ class RecordStore:
         gets a new version: the same attributes with the new value, carrying its `in_model` or `about` link,
         linked `updates` the old version and `depends_on` the input versions used, so the old value stays
         true of its own date."""
-        from .features.formulas import evaluate_model, exact, parse
+        from ..features.formulas import evaluate_model, exact, parse
         model_id, variables = self._variables_of(model_id, latest=True)
         by_key = {v["key"]: v for v in variables}
         written = []
@@ -502,7 +502,7 @@ class RecordStore:
         state is unchanged, so a daily series is a forward fill. `end` defaults to the store's cutoff, or
         today, and `start` to `end`, so with neither there is one row per Entity: its current state.
         `features` names definitions by key (its current one) or ID; the default is every current one."""
-        from .features import selected
+        from ..features import selected
         if entity_id is not None and not isinstance(entity_id, str):
             raise ValueError("entity_id must be a string or None")
         definitions = selected(self, features)
@@ -576,7 +576,7 @@ class RecordStore:
                                for m in members]
         if record.kind != "Variable":
             raise ValueError(f"{record_id} is a {record.kind}, not a Model, Entity or Variable")
-        from .features.formulas import parse
+        from ..features.formulas import parse
         declared = [json.loads(row["attributes"]).get("key") for row in self._db.execute(
             f"""SELECT d.attributes FROM links l JOIN records d ON d.record_key = l.to_key
                 WHERE l.from_key = ? AND l.relation = 'depends_on' AND d.kind = 'Variable'
@@ -626,7 +626,7 @@ class RecordStore:
                        categories: Iterable[str] | None = None, formula: str | None = None,
                        replaces: str | None = None) -> "FeatureDefinition":
         """Define a feature: the instructions for one value of a subject as of a date, and the value's type."""
-        from .features import define
+        from ..features import define
         return define(self, author_id=author_id, key=key, instructions=instructions, type=type, units=units,
                       min=min, max=max, categories=categories, formula=formula, replaces=replaces)
 
@@ -634,105 +634,105 @@ class RecordStore:
                        units: str | None = None, min: int | float | None = None, max: int | float | None = None,
                        categories: Iterable[str] | None = None, formula: str | None = None) -> "FeatureDefinition":
         """Rewrite a feature definition that no value names yet."""
-        from .features import update
+        from ..features import update
         return update(self, feature_id, author_id=author_id, instructions=instructions, type=type, units=units,
                       min=min, max=max, categories=categories, formula=formula)
 
     def read_feature(self, feature: str) -> "FeatureDefinition":
         """A feature definition by ID or unique prefix, or by key for its current definition."""
-        from .features import read
+        from ..features import read
         return read(self, feature)
 
     def import_release(self, directory: str | Path, *, cik: str | None = None, dry_run: bool = False) -> dict:
         """Load published feature values with their checked evidence, or only check identities and count rows."""
-        from .release_import import import_release
+        from ..catalog.release_import import import_release
         return import_release(self, directory, cik=cik, dry_run=dry_run)
 
     def check_release(self, directory: str | Path, *, scope: str, cik: str | None = None) -> dict:
         """Read and check published evidence without importing it. Choose exceptions or all passages."""
-        from .release_import import check_release
+        from ..catalog.release_import import check_release
         return check_release(self, directory, scope=scope, cik=cik)
 
     def list_features(self, *, replaced: bool = False) -> tuple["FeatureDefinition", ...]:
         """The current feature definitions by key; with `replaced`, every definition."""
-        from .features import list_definitions
+        from ..features import list_definitions
         return list_definitions(self, replaced=replaced)
 
     def feature_table(self, features: Iterable[str] | None = None, subject_ids: Iterable[str] | None = None, *,
                       start: str, end: str | None = None, every: str = "day") -> "FeatureTable":
         """One row per subject and date, every day or weekday from `start` to `end`: each feature's latest
         value dated by then, its change and check dates and the UTC availability of its evidence, if known."""
-        from .features import table
+        from ..features import table
         return table(self, features, subject_ids, start=start, end=end, every=every)
 
     def feature_coverage(self) -> tuple["Coverage", ...]:
         """Each current feature definition with how many subjects have a value of it and its latest value's date."""
-        from .features import coverage
+        from ..features import coverage
         return coverage(self)
 
     def feature_subjects(self, feature: str) -> "FeatureSubjects":
         """A feature definition with every subject's latest value, when it last changed and was last read, the
         definitions it replaced, its values dated on or before its instructions, and the dates still due."""
-        from .features import subjects
+        from ..features import subjects
         return subjects(self, feature)
 
     def feature_series(self, feature: str, subject_id: str) -> "FeatureSeries":
         """Every value of a feature definition about one subject, in date order, and the dates checks found
         the latest value still held."""
-        from .features import series
+        from ..features import series
         return series(self, feature, subject_id)
 
     def schedule_feature(self, feature: str, *, every: str | None, start: str | None = None) -> "FeatureDefinition":
         """Set the dates a value of the feature is due for each subject (day, weekday, week, month or quarter
         from `start`), or clear them with `every` None."""
-        from .features import schedule
+        from ..features import schedule
         return schedule(self, feature, every=every, start=start)
 
     def feature_values(self, feature: str, *, entity_id: str | None = None, start: str | None = None,
                        end: str | None = None, limit: int = 1000, after: str | None = None) -> "ValuePage":
         """Every value of one feature definition with the passages it rests on, one row per value."""
-        from .features import values
+        from ..features import values
         return values(self, feature, entity_id=entity_id, start=start, end=end, limit=limit, after=after)
 
     def pending_work(self, feature: str, subject_ids: Iterable[str], *, start: str | None = None,
                      end: str | None = None, limit: int = 1000) -> "PendingWork":
         """The scheduled (subject, date) pairs that have neither a value of the feature nor a check."""
-        from .features import pending
+        from ..features import pending
         return pending(self, feature, subject_ids, start=start, end=end, limit=limit)
 
     def confirm_value(self, value_id: str, *, author_id: str, expires: str | None = None) -> "FeatureCheck":
         """Record that the latest value of a feature about its subject still holds on this store's date, and
         optionally the first date it would no longer hold with no new document."""
-        from .features import confirm
+        from ..features import confirm
         return confirm(self, value_id, author_id=author_id, expires=expires)
 
     def relationships(self, entity_id: str, *, kind: str | None = None, limit: int = 200) -> tuple["Relationship", ...]:
         """The relationships standing for an Entity as of the cutoff, from both ends: those it is the subject
         of and those linked `with` it. `kind` keeps one kind."""
-        from .features.relationships import standing
+        from ..features.relationships import standing
         return standing(self, entity_id, kind=kind, limit=limit)
 
     def member_table(self, feature: str, *, entity_id: str | None = None, start: str | None = None,
                      end: str | None = None) -> "FeatureTable":
         """Every version of every member of a feature's set, one to a row, by subject, member and date."""
-        from .features.relationships import table
+        from ..features.relationships import table
         return table(self, feature, entity_id=entity_id, start=start, end=end)
 
     def attach_layer(self, path: str | Path) -> "LayerAttachment":
         """Attach a published layer file read-only, or bring an attached layer to the file's version."""
-        from .layers import attach_layer
+        from ..catalog.layers import attach_layer
         return attach_layer(self, path)
 
     def apply_layer_changes(self, path: str | Path, *, follows: str) -> "LayerAttachment":
         """Bring an attached layer forward by a change file: a published layer file holding only what is new
         since the version it `follows`. What the layer already holds is neither read again nor removed."""
-        from .layers import apply_changes
+        from ..catalog.layers import apply_changes
         return apply_changes(self, path, follows=follows)
 
     def pull_layer(self, address: str | None = None) -> "LayerPull":
         """Bring an attached layer to the latest version its publisher lists at `address` (default: the base
         layer's), downloading and applying each change file since the version held."""
-        from .pull import BASE, pull
+        from ..catalog.pull import BASE, pull
         return pull(self, address or BASE)
 
     def seen_from(self, record_ids: Iterable[str]) -> dict[str, str | None]:
@@ -1107,7 +1107,7 @@ class RecordStore:
 
     def import_feature(self, feature: str, source_id: str, **mapping) -> dict:
         """Map the rows of an existing CSV Source to a typed feature at their release dates."""
-        from .features.imported import import_feature
+        from ..features.imported import import_feature
         return import_feature(self, feature, source_id, **mapping)
 
     def ingest_table(self, *, description: str, table_text: str, author_id: str,
@@ -1177,7 +1177,7 @@ class RecordStore:
         except KeyError:
             row = None
         if row is not None and self._path is not None:
-            from .hosted import text_elsewhere
+            from ..catalog.hosted import text_elsewhere
             body = text_elsewhere(self._path, row["id"], row["text_sha256"], row["text_bytes"], as_of=self.as_of)
             if body is not None:
                 return body
@@ -1359,7 +1359,7 @@ class RecordStore:
                     f"""INSERT INTO links (from_key, to_key, relation, explanation, author_id, updated_at,
                         as_of, id, created_by, layer_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, {_WRITABLE_LAYER})""",
                     (*values, self._stamp(), str(uuid4()), author_id))
-            from .features.relationships import check_head
+            from ..features.relationships import check_head
             check_head(self, version.id)  # A set's head, patched, still agrees with its members.
         return version
 
@@ -1869,7 +1869,7 @@ class RecordStore:
     def _check_feature_value(self, kind: str, attributes: dict[str, object], current: Record | None = None) -> None:
         """A Variable naming a feature definition in `feature` holds a value of its type, and which definition
         it names is fixed."""
-        from .features.relationships import check as check_relationship
+        from ..features.relationships import check as check_relationship
         check_relationship(self, kind, attributes, current)
         named, before = attributes.get("feature"), None if current is None else current.attributes.get("feature")
         if before is not None and named != before:
@@ -1879,7 +1879,7 @@ class RecordStore:
             return
         if kind != "Variable":
             raise ValueError("only a Variable can be a feature value")
-        from .features import check_value, read
+        from ..features import check_value, read
         try:
             definition = read(self, named) if isinstance(named, str) else None
         except (KeyError, ValueError):
@@ -1894,7 +1894,7 @@ class RecordStore:
         """One standing value of a feature definition about a subject as of a date: a second is refused unless
         it `updates` the first, as a derived value computed again does. A session that sends its write twice, or names the same
         value twice in one write, would otherwise leave two unrelated readings of one date."""
-        from .features.relationships import check_head, check_link
+        from ..features.relationships import check_head, check_link
         check_link(self, link)
         if link.relation != "about":
             return

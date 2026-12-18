@@ -9,10 +9,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import NAMESPACE_URL, uuid5
 
-from .chunking import split_ranges
+from .storage.chunking import split_ranges
 from .dates import _day, _source_time
 from .frames import _check_frame, _cik, _pandas
-from .store import RecordStore
+from .storage.store import RecordStore
 
 
 def _available(value):

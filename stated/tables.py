@@ -14,7 +14,7 @@ from .features.derived import _Input, _period
 from .features.reading import evidence
 from .features.tables import _MARK, _RESERVED, _column, _dtype, check_value, parse, schema
 from .frames import _check_frame, _cik, _dates, _identities, _pandas
-from .store import RecordStore, _names
+from .storage.store import RecordStore, _names
 from .workspace import _workspace
 
 

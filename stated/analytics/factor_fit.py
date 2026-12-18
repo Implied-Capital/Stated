@@ -4,8 +4,6 @@ from collections import Counter
 from dataclasses import dataclass
 import math
 
-import numpy as np
-
 
 @dataclass(frozen=True)
 class Sample:
@@ -36,6 +34,8 @@ class Fit:
 
 
 def _finite(value):
+    import numpy as np
+
     return isinstance(value, (float, int, np.integer, np.floating)) and not isinstance(value, bool) and math.isfinite(value)
 
 
@@ -62,6 +62,8 @@ def _paired(rows, count):
 
 
 def _solve(design, target):
+    import numpy as np
+
     # Unit-norm columns make the rank check insensitive to the choice of exposure units.
     norms = np.linalg.norm(design, axis=0)
     if np.any(norms == 0):
@@ -81,6 +83,8 @@ def fit(rows, *, controls: int, normalize=False) -> Fit:
     For a separately supplied residual return, choose zero controls. Errors are
     weighted mean squares. The R² increment uses total centered return variance.
     """
+    import numpy as np
+
     if type(controls) is not int or controls < 0 or type(normalize) is not bool:
         raise ValueError("choose a nonnegative control count and a boolean normalization flag")
     rows = list(rows)

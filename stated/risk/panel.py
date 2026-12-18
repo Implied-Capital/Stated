@@ -6,8 +6,8 @@ from dataclasses import asdict, dataclass, replace
 
 import numpy as np
 
-from ..exposures import ExposureSpec, exposures
-from ..market import closes, decisions, _returns
+from ..analytics.exposures import ExposureSpec, exposures
+from ..analytics.market import closes, decisions, _returns
 from .forecast import Session, walk_forward
 
 

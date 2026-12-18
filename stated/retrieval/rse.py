@@ -4,7 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from math import exp, isfinite
 
-from .store import DocumentContext, SourceSegment
+from ..storage.store import DocumentContext, SourceSegment
 
 
 @dataclass(frozen=True)

@@ -4,10 +4,10 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from .embedding import Embedder
-from .hosted import search as search_service, searches_everything, service_address
+from ..catalog.hosted import search as search_service, searches_everything, service_address
 from .reranking import Reranker, ScoredSegment
 from .rse import ExtractedSegment, extract_segments
-from .store import EXACT_VECTORS, RecordStore, SourceSegment
+from ..storage.store import EXACT_VECTORS, RecordStore, SourceSegment
 from .vector_index import open_index
 
 
