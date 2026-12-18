@@ -12,7 +12,7 @@ driver model's Variables are read by. See docs/map.md.
 from dataclasses import dataclass
 import json
 
-from .dates import _day
+from ..dates import _day
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,7 @@ def check(store, kind: str, attributes: dict[str, object], current=None) -> None
     if attributes.get("feature") is not None:
         raise ValueError("a relationship names its definition in `set`, and a feature's own value names it in "
                          "`feature`: one Variable is not both")
-    from .features import read
+    from .definitions import read
     try:
         definition = read(store, named) if isinstance(named, str) else None
     except (KeyError, ValueError):
@@ -61,7 +61,7 @@ def check(store, kind: str, attributes: dict[str, object], current=None) -> None
         raise ValueError(f"{current.id} is the relationship {current.attributes.get('key')}, which stays fixed")
     value, member = attributes.get("value"), attributes.get("member")
     if definition.categories is not None and definition.type == "number":  # A set over a closed list.
-        from .features import fits
+        from .definitions import fits
         if member not in definition.categories:
             raise ValueError(f"a member of {definition.key} names one of its categories in `member`, not {member!r}")
         if what != definition.key:  # One kind for the whole set, so a member has one key however it is worded.
@@ -146,7 +146,7 @@ def members(store, feature: str, subject_id: str, ended: bool = False) -> list[d
     """The members standing about a subject under a feature's definition as of the store's cutoff: each one's
     attributes with its `id` and the date it was written. With `ended`, also the latest version of each
     member that has been retired, which a member that returns must update."""
-    from .features import read
+    from .definitions import read
     return _members(store, read(store, feature).id, store._record_key(store.resolve_id(subject_id)), ended)
 
 
@@ -157,7 +157,7 @@ def check_head(store, value_id: str) -> None:
     named = head.attributes.get("feature") if head.kind == "Variable" else None
     if named is None:
         return
-    from .features import read
+    from .definitions import read
     definition = read(store, named)
     shares = definition.categories is not None and definition.type == "number"
     if not shares and definition.type != "count":
@@ -188,7 +188,7 @@ def check_head(store, value_id: str) -> None:
 def table(store, feature: str, *, entity_id: str | None = None, start: str | None = None, end: str | None = None):
     """Every version of every member written under a feature's definition that the store sees, one to a row,
     by subject, member and date: what a factor or a risk model reads. An end is a row with `ended` true."""
-    from .features import FeatureTable, read
+    from .definitions import FeatureTable, read
     definition = read(store, feature)
     start, end = start and _day(start, "start"), end and _day(end, "end")
     subject = None if entity_id is None else store._record_key(store.resolve_id(entity_id))

@@ -386,7 +386,7 @@ def _write_table(table, out):
 def _run_features(path, options, cutoff):
     """Run a feature's pending sessions, printing each session's result to stderr as it ends and the run's
     summary to stdout."""
-    from .feature_runs import derive_features, run_features
+    from .features.execution import derive_features, run_features
     from .harness import ClaudeCode, Codex, install_skills
     try:
         if cutoff:

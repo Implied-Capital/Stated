@@ -5,7 +5,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from ..table_features import _stamp
+from ..features.imported import _stamp
 from . import settings
 from .forecast import Session, _settings, walk_forward
 from .graded import GradedExposures

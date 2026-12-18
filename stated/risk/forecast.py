@@ -7,7 +7,7 @@ import numpy as np
 
 from .engine import Config, FactorModel, Peers, Sigma
 from .settings import main
-from ..table_features import _stamp
+from ..features.imported import _stamp
 
 
 @dataclass(frozen=True)

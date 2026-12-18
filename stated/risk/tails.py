@@ -7,7 +7,7 @@ import numpy as np
 from scipy.optimize import minimize
 from scipy.special import digamma, gammaln, stdtr, stdtrit
 
-from ..table_features import _stamp
+from ..features.imported import _stamp
 from .monthly import adjust_monthly, market_covariances, variance_multipliers
 from .scoring import _market_losses, _variance
 from .tail_calibration import EDGES, calibrate, market_signals

@@ -29,11 +29,11 @@ import tempfile
 import threading
 import time
 
-from .feature_planning import needs_reading, prior_reading
-from .features import _is_set, _value_type
-from .harness import ClaudeCode, HarnessError, UsageLimit
-from .reranking import reranker_off
-from .store import RecordStore, _names
+from .definitions import _is_set, _latest, _missing_dates, _schedule, _subjects, _value_type, derive
+from .planning import needs_reading, prior_reading
+from ..harness import ClaudeCode, HarnessError, UsageLimit
+from ..reranking import reranker_off
+from ..store import RecordStore, _names
 
 RETRY_MINUTES = 15  # How long to wait at a usage limit when the harness does not say when it resets.
 NEW_DOCUMENTS = 20  # How many of the documents a session has to read its prompt lists.
@@ -125,7 +125,6 @@ def derive_features(db_path: str | Path, subject_ids, *, author_id: str, start: 
     feature they read is dated, in date order, each from the inputs recorded as of that date. Running it
     again after more inputs are written brings the derived values in line: a date's newer value is the
     latest version for that date."""
-    from .features import derive
     from .formulas import parse
     db_path = Path(db_path).resolve()
     with RecordStore(db_path) as db:
@@ -215,7 +214,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         if questions:
             raise ValueError("questions choose a single reading or pair's excerpts; a session searches for itself")
     else:
-        from .single_reading import passage_limits
+        from .reading import passage_limits
         if not hasattr(harness, "answer"):
             raise ValueError(f"a single reading needs a harness that answers one request without tools; {harness.name} does not")
         if reading == "pair":
@@ -239,7 +238,6 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
                       for key in subject_ids}
         if any(names is None for names in redactions.values()):
             raise ValueError("supply a list of issuer aliases")
-    from .features import _missing_dates, _schedule, _subjects
     with RecordStore(db_path) as db:
         definitions = list({d.id: d for d in (db.read_feature(f) for f in features)}.values())
         if not definitions:
@@ -267,7 +265,7 @@ def run_features(db_path: str | Path, features, subject_ids, *, harness, workers
         return _missing_dates(db, definition, subject_id, finish, dates)
 
     if reading != "session" and filing_search is None and passage_ranges is None:
-        from .filing_search import FilingSearch, LocalSearch
+        from ..filing_search import FilingSearch, LocalSearch
         filing_search = LocalSearch() if document_type else FilingSearch.configured()
     first = min(begin for begin, _, _ in schedules)
     last = max(finish for _, finish, _ in schedules)
@@ -384,7 +382,7 @@ def _single(db_path: Path, definitions, subject_id: str, subject: str, day: str,
             passage_limit=None, *, pair=False, grouped=False, passage_ranges=None, filing_search=None, document_type=None,
             preview=None, group_support=None) -> SessionResult:
     """Read the latest filing per feature or once for a group of related numbers."""
-    from . import single_reading
+    from . import reading as single_reading
     # Preview uses the same request, citation checks and retry on a read-only connection.
     save = single_reading.write if preview is None else preview
     notes = []
@@ -508,7 +506,6 @@ def _named(db_path: Path, subject_id: str, subject: str, day: str) -> str:
 def _new_documents(db_path: Path, definitions, subject_id: str, day: str, forms, items) -> str:
     """What the session is told about the documents it has to read: those about the subject published since
     the features due were last read, newest first, or the latest ones when a feature has no value yet."""
-    from .features import _latest
     with RecordStore(db_path, as_of=day) as db:
         read_on = []
         for definition in definitions:
@@ -578,7 +575,6 @@ def _session(db_path: Path, definitions, subject_id: str, subject: str, day: str
 
 def _latest_values(db_path: Path, definitions, subject_id: str, day: str) -> list:
     """Each definition's latest value about the subject as the date sees it, or None, in the definitions' order."""
-    from .features import _latest
     with RecordStore(db_path, as_of=day) as db:
         return [_latest(db, definition.id, subject_id) for definition in definitions]
 

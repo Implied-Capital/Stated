@@ -22,7 +22,8 @@ from typing import Iterable
 import json
 from uuid import uuid4
 
-from .dates import _day, _is_day, _source_time, _today
+from . import tables
+from ..dates import _day, _is_day, _source_time, _today
 
 TYPES = ("number", "count", "boolean", "category", "date")
 EVERY = ("day", "weekday", "week", "month", "quarter")
@@ -223,7 +224,6 @@ def check_value(attributes: dict[str, object], definition: FeatureDefinition) ->
 
     if attributes.get("expires") is not None:
         _day(attributes["expires"], "expires")
-    from . import tables
     if spec := tables.schema(definition):
         tables.check_value(spec, attributes)
     value = attributes.get("value")

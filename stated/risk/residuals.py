@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from ..table_features import _stamp
+from ..features.imported import _stamp
 
 
 def _residuals(previous, current):
