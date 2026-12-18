@@ -11,14 +11,14 @@ from time import monotonic
 
 from .dates import _day, _today
 from .documents import Documents
-from .features import check_value, scheduled_dates, table
+from .features import check_value, table
 from .features.derived import Operand, from_table, saved, saved_rows, shares
 from .features.execution import FeatureRun, SessionResult, _single, run_features
-from .features.planning import RunPlan
+from .features.planning import plan_run, resolve_companies
 from .features.reading import evidence
-from .retrieval.filing_search import FilingSearch, LocalSearch
-from .frames import _cik, _pandas
+from .frames import _pandas
 from .harness import ClaudeCode
+from .retrieval.filing_search import FilingSearch, LocalSearch
 from .storage.store import RecordStore, _names
 from .workspace import _workspace
 
@@ -26,95 +26,6 @@ from .workspace import _workspace
 def _duration(seconds):
     minutes = max(1, round(seconds / 60))
     return f"{minutes} min" if minutes < 90 else f"{minutes / 60:.1f} h"
-
-
-def _companies(store, tickers, ciks, *, catalog=False, subjects=None):
-    """Resolve selectors once from the latest visible labels. All later joins use stable IDs."""
-    if subjects is not None:
-        if tickers is not None or ciks is not None or catalog:
-            raise ValueError("Choose subjects, tickers or ciks")
-        wanted = set(_names(subjects, "subjects"))
-        result = {}
-        for identity, name, label in store._db.execute(
-                f"""SELECT e.id, e.text, json_extract(e.attributes, '$.subject') FROM records e
-                    WHERE e.kind = 'Entity' AND {store._seen('e')}"""):
-            if isinstance(label, str) and label in wanted:
-                result[identity] = {"company": name, "subject": label}
-        if not wanted or len(result) != len(wanted) or {r["subject"] for r in result.values()} != wanted:
-            raise ValueError("Each subject must identify one imported entity")
-        return result
-    if not catalog and (tickers is None) == (ciks is None):
-        raise ValueError("Supply tickers or ciks, or subjects for local documents")
-    if catalog:
-        wanted = []
-    elif tickers is not None:
-        wanted = [v.strip().upper() for v in _names(tickers, "tickers")]
-    else:
-        wanted = [_cik(v) for v in ([ciks] if isinstance(ciks, (str, int)) else ciks)]
-    if not wanted and not catalog:
-        raise ValueError("Select at least one company")
-    matches = {name: [] for name in wanted}
-    labels = "NULL"
-    if tickers is not None:
-        labels = f"""(SELECT json_extract(f.attributes, '$.tickers') FROM links a
-            JOIN records f ON f.record_key = a.from_key
-            WHERE a.to_key = e.record_key AND a.relation = 'about' AND f.kind = 'Source'
-              AND json_type(f.attributes, '$.tickers') = 'array' AND {store._seen('a', link=True)}
-            ORDER BY json_extract(f.attributes, '$.published') DESC, f.record_key DESC LIMIT 1)"""
-    for identity, company, cik, symbols in store._db.execute(
-            f"""SELECT e.id, e.text, json_extract(e.attributes, '$.cik'), {labels}
-                FROM records e WHERE e.kind = 'Entity' AND {store._seen('e')}"""):
-        if not re.fullmatch("[0-9]{1,10}", str(cik)):
-            continue
-        cik = _cik(cik)
-        keys = {str(s).upper() for s in json.loads(symbols or "[]")} if tickers is not None else {cik}
-        for key in keys:
-            if catalog or key in matches:
-                matches.setdefault(key, []).append((identity, company, cik))
-    result = {}
-    for label, found in matches.items():
-        if len(found) != 1:
-            raise ValueError(f"{label} matched {len(found)} companies as of {store.as_of}. "
-                             "Check the date and the SEC CIK.")
-        identity, name, cik = found[0]
-        result[identity] = {"company": name, "cik": cik}
-    if not result:
-        raise ValueError("No companies with SEC CIKs in this workspace")
-    return result
-
-
-
-def _schedule(start, end, frequency):
-    every = {"quarterly": "quarter", "monthly": "month", "weekly": "week", "daily": "day"}.get(frequency)
-    if not every:
-        raise ValueError("frequency must be quarterly, monthly, weekly or daily")
-    anchor = {"quarter": start[:4] + "-03-31", "month": start[:4] + "-01-31"}.get(every, start)
-    days = scheduled_dates(every, anchor, start, end)
-    if not days:
-        raise ValueError(f"No {frequency} cutoffs between {start} and {end}")
-    return every, days
-
-
-def _universe(store, tickers, ciks, universe, days, subjects=None):
-    if universe is not None and (tickers is not None or ciks is not None or subjects is not None):
-        raise ValueError("Choose just one of tickers, ciks, subjects or universe")
-    if universe is None or isinstance(universe, str):
-        if universe is not None and universe != "catalog":
-            raise ValueError("Supply dated membership with date and cik columns. "
-                             "The catalog does not include historical index membership.")
-        companies = _companies(store, tickers, ciks, catalog=universe == "catalog", subjects=subjects)
-        return companies, dict.fromkeys(companies, frozenset(days))
-    if not isinstance(universe, _pandas().DataFrame) or not {"date", "cik"} <= set(universe.columns):
-        raise ValueError("universe must be a DataFrame with date and cik columns")
-    membership, allowed = {}, set(days)
-    for day, issuer in universe[["date", "cik"]].itertuples(index=False, name=None):
-        day = day.strftime("%Y-%m-%d") if isinstance(day, date) else _day(day, "date")
-        if day in allowed:
-            membership.setdefault(_cik(issuer), set()).add(day)
-    if not membership:
-        raise ValueError("No membership rows match the scheduled cutoffs")
-    companies = _companies(store, None, membership)
-    return companies, {key: membership[row["cik"]] for key, row in companies.items()}
 
 
 def _preview(store, definition, excerpts, answer):
@@ -214,7 +125,7 @@ class Feature(Operand):
             raise ValueError("as_of must not be in the future")
         path = _workspace(self.db, create=self.documents is None)
         with RecordStore(path, as_of=day, read_only=True) as store:
-            companies = _companies(store, tickers, ciks, subjects=subjects)
+            companies = resolve_companies(store, tickers, ciks, subjects=subjects)
         with RecordStore(":memory:") as draft:
             definition = draft.define_feature(**self._spec())
         search = LocalSearch() if self.documents else FilingSearch.configured()
@@ -232,34 +143,11 @@ class Feature(Operand):
                                    document_type=self._document_type))
         return rows, FeatureRun((self.name,), tuple(results), 0).usage
 
-    def _plan(self, tickers, ciks, universe, start, end, frequency, subjects=None):
-        _pandas()
-        start = _day(start, "start")
-        end = _day(_today() if end is None else end, "end")
-        if end > _today():
-            raise ValueError("end must not be in the future")
-        every, days = _schedule(start, end, frequency)
-        path = _workspace(self.db, create=self.documents is None)
-        with RecordStore(path, as_of=end, read_only=True) as store:
-            companies, dates = _universe(store, tickers, ciks, universe, days, subjects)
-            try:
-                definition = store.read_feature(self.name)
-            except KeyError:
-                definition = None
-            if definition:
-                if not self._matches(definition):
-                    raise ValueError(f"{self.name} is already defined differently. Choose a new feature name.")
-                if definition.every is not None:
-                    anchor = min(definition.start, days[0])
-                    if definition.every != every or scheduled_dates(every, anchor, start, end) != days or (
-                            definition.start not in scheduled_dates(every, anchor, definition.start, definition.start)):
-                        raise ValueError(f"{self.name} has a different schedule. Choose a new feature name.")
-        return RunPlan(path, definition, companies, dates, every, days, self.forms, self._document_type)
-
     def estimate(self, tickers=None, *, ciks=None, subjects=None, universe=None, start, end=None,
                  frequency="quarterly", sample=None):
         """Count remaining dates and expected document readings. A preview supplies observed reader cost."""
-        plan = self._plan(tickers, ciks, universe, start, end, frequency, subjects)
+        plan = plan_run(self, tickers=tickers, ciks=ciks, universe=universe, subjects=subjects,
+                        start=start, end=end, frequency=frequency)
         pending, readings = plan.pending()
         cost = None
         if sample is not None:
@@ -292,7 +180,8 @@ class Feature(Operand):
     def _execute(self, tickers, ciks, universe, start, end, frequency, workers, progress, subjects=None):
         if type(workers) is not int or not 1 <= workers <= 32:
             raise ValueError("workers must be an integer from 1 to 32")
-        plan = self._plan(tickers, ciks, universe, start, end, frequency, subjects)
+        plan = plan_run(self, tickers=tickers, ciks=ciks, universe=universe, subjects=subjects,
+                        start=start, end=end, frequency=frequency)
         with RecordStore(plan.path) as store:
             definition = plan.definition or store.define_feature(**self._spec())
             if definition.start is None or definition.start > plan.days[0]:
